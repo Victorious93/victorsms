@@ -136,4 +136,29 @@ class ArchiveBridgeTest {
         val req = """{"protocol_major":1,"request_id":"dca-n","operation":"comms.capabilities","parameters":{}}"""
         assertFalse(ask(req).has("node_id"))
     }
+
+    @Test fun archiveMmsRequiresSharedConversationAndUsesOnlyItsRecipient() {
+        val archive = ArchiveRuntime.get(ctx).archive
+        val from = "+15550100142"
+        val now = System.currentTimeMillis()
+        LiveIngest(archive).record(from, "Hello", now, Direction.IN)
+        val conversation = archive.conversations().single()
+        val identity = CallerIdentity(caller, "AA")
+        val image = java.util.Base64.getEncoder().encodeToString(byteArrayOf(-1, -40, -1, -39))
+        val params = JSONObject().put("conversation", conversation.uid).put("draftId", "mms-reply")
+            .put("channel", "mms").put("body", "").put("attachments", org.json.JSONArray().put(
+                JSONObject().put("name", "photo.jpg").put("mime", "image/jpeg").put("data_b64", image)
+            ))
+        DraftHandoff.attachStore(MemoryPendingStore())
+        assertEquals(DraftHandoff.Result.Rejected("not_found"), DraftHandoff.deliverArchive(archive, identity, params, now) { error("Unshared") })
+        archive.setAssistantAccess(conversation.id, true)
+        val redirected = JSONObject(params.toString()).put("to", org.json.JSONArray(listOf("+15550100143")))
+        assertEquals(DraftHandoff.Result.Rejected("invalid_parameters"), DraftHandoff.deliverArchive(archive, identity, redirected, now) { error("Redirected") })
+        assertEquals(DraftHandoff.Result.Accepted("mms-reply", DraftState.RECEIVED), DraftHandoff.deliverArchive(archive, identity, params, now) { })
+        val draft = checkNotNull(DraftHandoff.get(identity, "mms-reply"))
+        assertEquals(listOf(from), draft.to)
+        assertEquals("mms", draft.channel)
+        assertEquals(conversation.uid, draft.conversation)
+        assertEquals(1, draft.attachments.size)
+    }
 }
