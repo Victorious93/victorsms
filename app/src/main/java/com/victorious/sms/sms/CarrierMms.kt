@@ -47,12 +47,12 @@ internal object CarrierMms {
         return minOf(limit, MmsSendPdu.MAX_PACKET_BYTES)
     }
 
-    fun prepare(ctx: Context, key: String, address: String, requestedSim: Int?, caption: String, images: List<MmsSendPdu.Image>): Prepared {
+    fun prepare(ctx: Context, key: String, address: String, requestedSim: Int?, caption: String, attachments: List<MmsSendPdu.Media>): Prepared {
         require(keyPattern.matches(key))
         require(ctx.checkSelfPermission(Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) { "Allow SMS sending in Android settings." }
         val sim = SmsSubscriptions(ctx).resolve(requestedSim)
         val to = CarrierSms.normalize(address)
-        return Prepared(key, to, sim, MmsSendPdu.encode(to, key, caption, images, packetLimit(manager(ctx, sim.id))))
+        return Prepared(key, to, sim, MmsSendPdu.encodeMedia(to, key, caption, attachments, packetLimit(manager(ctx, sim.id))))
     }
 
     private fun file(ctx: Context, key: String): File {
