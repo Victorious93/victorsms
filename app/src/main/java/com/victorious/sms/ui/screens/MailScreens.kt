@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.victorious.mail.*
 import com.victorious.sms.mail.AttachmentInput
+import com.victorious.sms.mail.ReceivedAttachments
 import com.victorious.sms.mail.MailRepository
 import com.victorious.sms.mail.OAuthRegistry
 import com.victorious.sms.mail.StoredAccount
@@ -94,11 +95,54 @@ fun MailThreadScreen(accountId: String, threadKey: String, onReply: (mode: Strin
     val ctx = LocalContext.current; val repo = remember { MailRepository.get(ctx) }; val scope = rememberCoroutineScope()
     var msgs by remember { mutableStateOf(repo.db.messages(accountId, threadKey)) }
     var remote by remember { mutableStateOf(setOf<Long>()) }
+    var attachmentStatus by remember { mutableStateOf<String?>(null) }
+    var attachmentBusy by remember { mutableStateOf(false) }
+    var pendingSave by remember { mutableStateOf<AttachmentData?>(null) }
+    val saveAttachment = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val item = pendingSave
+        pendingSave = null
+        if (uri != null && item != null) {
+            attachmentBusy = true
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) { ReceivedAttachments.save(ctx, item, uri) }
+                    attachmentStatus = "Saved the selected attachment."
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    attachmentStatus = "Save failed; the selected destination may contain an incomplete file."
+                } finally {
+                    attachmentBusy = false
+                }
+            }
+        } else if (uri != null) {
+            attachmentStatus = "Attachment selection expired. Choose the attachment again."
+        }
+    }
+    fun shareAttachment(item: AttachmentData) {
+        if (attachmentBusy || pendingSave != null) return
+        attachmentBusy = true
+        scope.launch {
+            try {
+                val intent = withContext(Dispatchers.IO) { ReceivedAttachments.share(ctx, item) }
+                ctx.startActivity(Intent.createChooser(intent, "Save with File-Manager or share"))
+                attachmentStatus = "Choose File-Manager to save, or another trusted app to share. No save or delivery is confirmed yet."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                attachmentStatus = "Could not prepare this attachment. Use Save instead (especially for larger files)."
+            } finally {
+                attachmentBusy = false
+            }
+        }
+    }
+
     val acct = remember { repo.storedAccounts().firstOrNull { it.id == accountId } }
     LaunchedEffect(Unit) { msgs.filter { !it.seen }.forEach { m -> repo.db.markSeen(m.accountId, m.folder, m.uid); scope.launch(Dispatchers.IO) { runCatching { repo.account(accountId)?.let { ImapClient(it).setSeen(m.folder, m.uid, true) } } } } }
     Page(msgs.firstOrNull()?.subject ?: "Email", actions = { TextButton(onClick = onBack) { Text("Back", color = Cyan) } }) {
         Column(Modifier.fillMaxSize()) {
             Text("Account: ${acct?.address ?: accountId} (replies go out from this account)", color = Cyan, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+            attachmentStatus?.let { Text(it, color = Cyan, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp)) }
             LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                 items(msgs, key = { "${it.folder}/${it.uid}" }) { m ->
                     Column(Modifier.fillMaxWidth().padding(10.dp).background(CharcoalSurface, RoundedCornerShape(10.dp)).padding(10.dp)) {
@@ -111,7 +155,25 @@ fun MailThreadScreen(accountId: String, threadKey: String, onReply: (mode: Strin
                                 update = { it.loadDataWithBaseURL(null, "<html><body style='color:#ddd;font-family:sans-serif'>${r.html}</body></html>", "text/html", "utf-8", null) }, modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp, max = 400.dp))
                             if (r.blockedRemoteImages > 0) TextButton(onClick = { remote = remote + m.uid }) { Text("${r.blockedRemoteImages} remote image(s) blocked — show for this message", color = Cyan, fontSize = 12.sp) }
                         } else Text(m.text.orEmpty(), color = MaterialTheme.colorScheme.onBackground)
-                        if (m.attachments.isNotEmpty()) m.attachments.forEach { a -> Text("📎 ${a.filename} (${a.bytes.size} B)", color = Cyan, fontSize = 12.sp) }
+                        m.attachments.forEach { a ->
+                            Column {
+                                Text("📎 ${a.filename} (${a.bytes.size} B)", color = Cyan, fontSize = 12.sp)
+                                Row {
+                                    TextButton(enabled = !attachmentBusy && pendingSave == null, onClick = {
+                                        pendingSave = a
+                                        try {
+                                            saveAttachment.launch(AttachmentInput.safeName(a.filename))
+                                        } catch (_: RuntimeException) {
+                                            pendingSave = null
+                                            attachmentStatus = "No document picker is available."
+                                        }
+                                    }) { Text("Save") }
+                                    TextButton(enabled = !attachmentBusy && pendingSave == null, onClick = { shareAttachment(a) }) {
+                                        Text("Share / File-Manager")
+                                    }
+                                }
+                            }
+                        }
                         Row { listOf("reply" to "Reply", "replyall" to "Reply all", "forward" to "Forward").forEach { (k, l) -> TextButton(onClick = { onReply(k, "${m.folder}/${m.uid}") }) { Text(l, color = Cyan) } } }
                     }
                 }
