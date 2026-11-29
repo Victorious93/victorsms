@@ -86,7 +86,11 @@ object DraftHandoff {
         if ((to + cc + bcc).any { it.length > 320 || it.contains('\n') || it.contains('\r') }) return Result.Rejected("invalid_parameters")
         val body = p.optString("body"); if (body.length > 100_000 || (channel == "sms" && body.isBlank())) return Result.Rejected("invalid_parameters")
         val subject = p.optString("subject"); if (subject.length > 998 || subject.contains('\n') || subject.contains('\r')) return Result.Rejected("invalid_parameters")
-        val atts = p.optJSONArray("attachments")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { x -> Triple(x.getString("name"), x.getString("mime"), x.getString("data_b64")) } } } ?: emptyList()
+        val rawAtts = p.optJSONArray("attachments")
+        if (p.has("attachments") && rawAtts == null || (rawAtts?.length() ?: 0) > 8) return Result.Rejected("invalid_parameters")
+        val atts = runCatching {
+            rawAtts?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { x -> Triple(x.getString("name"), x.getString("mime"), x.getString("data_b64")) } } } ?: emptyList()
+        }.getOrElse { return Result.Rejected("invalid_parameters") }
         if (atts.size > 8 || atts.any { !Regex("^[A-Za-z0-9._ -]{1,128}$").matches(it.first) || it.first == ".." }) return Result.Rejected("invalid_parameters")
         if (channel == "sms" && (atts.isNotEmpty() || cc.isNotEmpty() || bcc.isNotEmpty())) return Result.Rejected("invalid_parameters")
         if (channel == "mms" && (to.size != 1 || cc.isNotEmpty() || bcc.isNotEmpty() || subject.isNotEmpty() || !validMmsAttachments(atts, body))) return Result.Rejected("invalid_parameters")
@@ -108,7 +112,7 @@ object DraftHandoff {
         val channel = if (p.has("channel")) p.opt("channel") as? String ?: return Result.Rejected("invalid_parameters") else "sms"
         if (!Regex("[a-f0-9]{32}").matches(uid) || channel !in setOf("sms", "mms") ||
             (channel == "sms" && Providers.refusal("sms", body) != null) || body.length > 1600 ||
-            (channel == "sms" && p.has("attachments")) || p.has("to") || p.has("cc") || p.has("bcc")) {
+            (channel == "sms" && p.has("attachments")) || (channel == "mms" && (p.has("to") || p.has("cc") || p.has("bcc")))) {
             return Result.Rejected("invalid_parameters")
         }
         val conversation = archive.conversationByUid(uid)?.takeIf { it.assistantAccess }
