@@ -76,9 +76,10 @@ object DraftHandoff {
     ): Result {
         val id = p.optString("draftId")
         if (id.isBlank() || !Regex("^[A-Za-z0-9._:-]{1,96}$").matches(id)) return Result.Rejected("invalid_parameters")
-        drafts[key(caller, id)]?.let {
-            return if (it.caller == caller && it.conversation == conversation) Result.Accepted(id, it.state)
-            else Result.Rejected("not_found")
+        val existing = drafts[key(caller, id)]
+        if (existing != null) {
+            if (existing.caller != caller || existing.conversation != conversation) return Result.Rejected("not_found")
+            if (existing.channel != "mms" && p.optString("channel") != "mms") return Result.Accepted(id, existing.state)
         }
         val channel = p.optString("channel"); if (channel !in setOf("sms", "email", "mms") || (channel == "mms" && conversation == null)) return Result.Rejected("invalid_parameters")
         fun list(k: String) = p.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()
@@ -95,6 +96,10 @@ object DraftHandoff {
         if (atts.size > 8 || atts.any { !Regex("^[A-Za-z0-9._ -]{1,128}$").matches(it.first) || it.first == ".." }) return Result.Rejected("invalid_parameters")
         if (channel == "sms" && (atts.isNotEmpty() || cc.isNotEmpty() || bcc.isNotEmpty())) return Result.Rejected("invalid_parameters")
         if (channel == "mms" && (to.size != 1 || cc.isNotEmpty() || bcc.isNotEmpty() || subject.isNotEmpty() || !validMmsAttachments(atts, body))) return Result.Rejected("invalid_parameters")
+        if (existing != null) {
+            return if (existing.channel == channel && existing.to == to && existing.body == body && existing.attachments == atts)
+                Result.Accepted(id, existing.state) else Result.Rejected("request_id_reused")
+        }
         val exp = minOf(p.optLong("expiresMs", nowMs + MAX_TTL_MS), nowMs + MAX_TTL_MS); if (exp <= nowMs) return Result.Rejected("expired")
         val d = IncomingDraft(id, caller, channel, to, cc, bcc, subject, body, p.optString("accountHint").takeIf { it.isNotBlank() }, atts, p.optString("contentHash"), p.optString("origin").take(128), exp, conversation = conversation)
         persist(d)
@@ -137,7 +142,7 @@ object DraftHandoff {
     }
 
     // Keep inline media well below Android Binder's shared transaction buffer. Large media requires a future scoped URI transport.
-    private const val MAX_INLINE_MEDIA = 128 * 1024
+    internal const val MAX_INLINE_MEDIA = 128 * 1024
     private const val MAX_INLINE_BASE64 = ((MAX_INLINE_MEDIA + 2) / 3) * 4 + 32
 
     internal fun decodeMmsAttachments(atts: List<Triple<String, String, String>>): List<MmsSendPdu.Media> {
