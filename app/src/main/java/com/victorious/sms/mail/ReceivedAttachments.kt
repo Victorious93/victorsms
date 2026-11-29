@@ -44,7 +44,7 @@ object ReceivedAttachments {
             val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file)
             return Intent(Intent.ACTION_SEND).setType(mime(item))
                 .putExtra(Intent.EXTRA_STREAM, uri)
-                .setClipData(ClipData.newRawUri("Selected attachment", uri))
+                .apply { clipData = ClipData.newRawUri("Selected attachment", uri) }
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } catch (e: Exception) {
             dir.deleteRecursively()
