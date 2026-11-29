@@ -68,11 +68,15 @@ not decide or run fleet actions itself.
 1. In the inbox, tap **Set up** on the banner. Android asks whether VictorSMS should be your
    default SMS app; accept, then allow the SMS (and notification) permissions.
 2. Your SMS threads appear in the inbox with a cyan **SMS** badge. Tap one to read it.
-3. Type in the box and tap **Send**. VictorSMS only sends SMS when you tap Send (or approve a
+3. For a new carrier SMS, tap the alert to open its conversation, or tap **Mark read**.
+   Each conversation has one alert. Sender and message text stay inside VictorSMS. Blocked and
+   silenced texts do not raise these alerts. Use **Settings → Incoming SMS notifications**
+   to change Android's notification settings for these alerts.
+4. Type in the box and tap **Send**. VictorSMS only sends SMS when you tap Send (or approve a
    remote request, see below).
-4. Links like `sms:` / `smsto:` from other apps open a new message. "Reply with text" on incoming
+5. Links like `sms:` / `smsto:` from other apps open a new message. "Reply with text" on incoming
    calls is supported.
-5. Incoming MMS (pictures) are downloaded and decoded when VictorSMS is the default SMS app (see **MMS** below). You can use SMS without any Matrix account:
+6. Incoming MMS (pictures) are downloaded and decoded when VictorSMS is the default SMS app (see **MMS** below). You can use SMS without any Matrix account:
    tap **Skip: use SMS only** on the sign-in screen.
    `[screenshot: sms thread]`
 
@@ -237,11 +241,10 @@ forwards; it never runs the command.
 | Permission / role | Why | Status |
 |---|---|---|
 | `SEND_SMS` | Send texts you write, and remote SMS you approve | built |
-| `POST_NOTIFICATIONS` | Remote SMS approval prompts | built |
+| `POST_NOTIFICATIONS` | Incoming SMS alerts and remote SMS approval prompts | built |
 | Default SMS role | Required by Android to receive and store SMS | built |
 | `RECEIVE_SMS`, `READ_SMS` | Receive and show your texts | built |
 | `RECEIVE_MMS`, `RECEIVE_WAP_PUSH` | Required for the default SMS role; incoming MMS download and decode | declared |
-| `POST_NOTIFICATIONS` | New-message notifications | planned |
 | Call-screening role | Filters calls using your blocklist | built |
 | Dialer role, `CALL_PHONE` | Be your phone app and place calls | built |
 | `READ_CALL_LOG` | Recents list | built |
