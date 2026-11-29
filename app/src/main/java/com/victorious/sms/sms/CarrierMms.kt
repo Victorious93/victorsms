@@ -64,6 +64,7 @@ internal object CarrierMms {
         FileProvider.getUriForFile(ctx, ctx.packageName + ".mms-send", file)
 
     /** Must be called only after the user reviews this exact prepared recipient, SIM and packet. */
+    @Synchronized
     fun submit(ctx: Context, prepared: Prepared): MmsReceipt {
         val app = ctx.applicationContext
         val (key, address, sim, packet) = prepared
@@ -81,15 +82,15 @@ internal object CarrierMms {
         require(current.id == sim.id) { "The confirmed SIM is no longer available." }
         val sms = manager(app, sim.id)
         require(packet.size <= packetLimit(sms)) { "The current carrier size limit changed." }
+        val staged = file(app, key)
+        val cacheBytes = staged.parentFile?.listFiles()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L
+        require(cacheBytes + packet.size <= 40L * 1024 * 1024) { "MMS staging is full. Review unresolved sends before continuing." }
         val (receipt, claimed) = db.claim(key, address, sim, digest, System.currentTimeMillis())
         if (!claimed) return receipt
-        val staged = file(app, key)
-        var content: Uri? = null
         try {
             check(staged.parentFile?.let { it.isDirectory || it.mkdirs() } == true)
             staged.outputStream().use { it.write(packet) }
             val payload = uri(app, staged)
-            content = payload
             app.grantUriPermission("com.android.phone", payload, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             val callback = Intent(app, MmsSentReceiver::class.java).setAction(ACTION_SENT)
                 .setData(Uri.Builder().scheme("victorsms").authority("mms-send").appendPath(key).build())
