@@ -50,4 +50,29 @@ class MmsSendPduTest {
         assertTrue(runCatching { encode(limit = exact - 1) }.isFailure)
         assertTrue(runCatching { encode(caption = "x".repeat(16 * 1024 + 1)) }.isFailure)
     }
+
+    @Test fun audioPartsPreserveLiteralMimeNameAndBytes() {
+        val samples = listOf(
+            MmsSendPdu.Media("audio/amr", "#!AMR\n".toByteArray() + byteArrayOf(0x3c, 0)),
+            MmsSendPdu.Media("audio/mpeg", "ID3".toByteArray() + ByteArray(12)),
+            MmsSendPdu.Media("audio/mp4", byteArrayOf(0, 0, 0, 20) + "ftypM4A ".toByteArray() + ByteArray(8)),
+        )
+        val packet = MmsSendPdu.encodeMedia("+15551234567", "audio-test", "voice note", samples, 100_000)
+        val decoded = MmsRetrieve.parse(packet.copyOf().apply { this[1] = 0x84.toByte() })!!
+        assertEquals(listOf("audio-1.amr", "audio-2.mp3", "audio-3.m4a"), decoded.parts.drop(1).map { it.name })
+        samples.zip(decoded.parts.drop(1)).forEach { (original, part) ->
+            assertEquals(original.mime, part.contentType)
+            assertArrayEquals(original.bytes, part.data)
+        }
+    }
+
+    @Test fun mixedAudioAndImageRespectsSizeAndRejectsUnknownOrMismatchedMedia() {
+        val audio = MmsSendPdu.Media("audio/amr", "#!AMR\n".toByteArray() + byteArrayOf(0x3c, 0))
+        val mixed = listOf(MmsSendPdu.Media(image.mime, image.bytes), audio)
+        val packet = MmsSendPdu.encodeMedia("1234567890", "mixed", "", mixed, 100_000)
+        assertTrue(runCatching { MmsSendPdu.encodeMedia("1234567890", "mixed", "", mixed, packet.size - 1) }.isFailure)
+        for (bad in listOf(audio.copy(mime = "audio/wav"), audio.copy(bytes = byteArrayOf(0)), audio.copy(mime = "audio/mp4"))) {
+            assertTrue(runCatching { MmsSendPdu.encodeMedia("1234567890", "mixed", "", listOf(bad), 100_000) }.isFailure)
+        }
+    }
 }
