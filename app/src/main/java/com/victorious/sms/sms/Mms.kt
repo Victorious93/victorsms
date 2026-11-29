@@ -9,6 +9,7 @@ import android.os.Build
 import android.telephony.SmsManager
 import androidx.core.content.FileProvider
 import java.io.File
+import java.util.UUID
 
 /** What an MMS WAP push (m-notification-ind) tells us. Parsed defensively: unknown header layouts yield null, never a guess. */
 data class MmsNotification(val transactionId: String, val contentLocation: String)
@@ -50,28 +51,77 @@ object MmsDownloader {
     const val ACTION_DONE = "com.victorious.sms.MMS_DOWNLOADED"
     fun dir(c: Context) = File(c.filesDir, "mms").also { it.mkdirs() }
 
+    internal fun validDownloadId(id: String): Boolean = id.matches(Regex("[a-f0-9]{32}"))
+
+    internal fun downloadFile(ctx: Context, id: String): File {
+        require(validDownloadId(id))
+        return File(File(ctx.cacheDir, "mms-dl"), "$id.dat")
+    }
+
     fun start(ctx: Context, n: MmsNotification) {
-        val safe = n.transactionId.replace(Regex("[^A-Za-z0-9._-]"), "_")
-        val out = File(ctx.cacheDir, "mms-dl").also { it.mkdirs() }.let { File(it, "$safe.dat") }.also { it.writeBytes(ByteArray(0)) }
-        val uri: Uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", out)
-        ctx.grantUriPermission("com.android.phone", uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        val done = PendingIntent.getBroadcast(ctx, safe.hashCode(), Intent(ACTION_DONE).setPackage(ctx.packageName).putExtra("tid", safe), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val sms = if (Build.VERSION.SDK_INT >= 31) ctx.getSystemService(SmsManager::class.java) else @Suppress("DEPRECATION") SmsManager.getDefault()
-        sms.downloadMultimediaMessage(ctx, n.contentLocation, uri, null, done)
+        val id = UUID.randomUUID().toString().replace("-", "")
+        val out = downloadFile(ctx, id)
+        var uri: Uri? = null
+        try {
+            check(out.parentFile?.let { it.isDirectory || it.mkdirs() } == true)
+            check(out.createNewFile())
+            val content = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", out)
+            uri = content
+            val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            ctx.grantUriPermission("com.android.phone", content, flags)
+            val callback = Intent(ctx, MmsDownloadedReceiver::class.java).setAction(ACTION_DONE)
+                .setData(Uri.Builder().scheme("victorsms").authority("mms-download").appendPath(id).build())
+            val done = PendingIntent.getBroadcast(ctx, 0, callback, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT)
+            val sms = if (Build.VERSION.SDK_INT >= 31) ctx.getSystemService(SmsManager::class.java) else @Suppress("DEPRECATION") SmsManager.getDefault()
+            checkNotNull(sms).downloadMultimediaMessage(ctx, n.contentLocation, content, null, done)
+        } catch (_: Exception) {
+            uri?.let { runCatching { ctx.revokeUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } }
+            out.delete()
+        }
     }
 }
 
-/** Download finished: decode the m-retrieve-conf and insert it into the system MMS store. If decoding or the insert fails, the raw PDU is
- *  kept under filesDir/mms for a later retry instead of being lost. Content is never logged. */
+/** A failed decode or provider write preserves the bounded raw PDU. The callback is explicit and keyed by a generated id. */
 class MmsDownloadedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val tid = intent.getStringExtra("tid") ?: return
-        val src = File(File(context.cacheDir, "mms-dl"), "$tid.dat")
-        if (resultCode == android.app.Activity.RESULT_OK && src.length() in 1..MmsRetrieve.MAX_PDU_BYTES.toLong()) {
-            val pdu = src.readBytes()
-            val inserted = MmsRetrieve.parse(pdu)?.let { MmsStore.insertInbox(context, it) } != null
-            if (!inserted) File(MmsDownloader.dir(context), "$tid.pdu").writeBytes(pdu)
+        if (intent.action != MmsDownloader.ACTION_DONE) return
+        val data = intent.data?.takeIf { it.scheme == "victorsms" && it.authority == "mms-download" } ?: return
+        val id = data.pathSegments.singleOrNull()?.takeIf(MmsDownloader::validDownloadId) ?: return
+        val src = MmsDownloader.downloadFile(context, id)
+        try {
+            if (resultCode == android.app.Activity.RESULT_OK && src.length() in 1..MmsRetrieve.MAX_PDU_BYTES.toLong()) {
+                val pdu = src.inputStream().use { it.readNBytesCompat(MmsRetrieve.MAX_PDU_BYTES + 1) }
+                if (pdu.size > MmsRetrieve.MAX_PDU_BYTES) return
+                val inserted = runCatching { MmsRetrieve.parse(pdu)?.let { MmsStore.insertInbox(context, it) } }.getOrNull() != null
+                if (!inserted) {
+                    // Keep the original staged file if saving the recovery copy fails.
+                    val recovery = File(MmsDownloader.dir(context), "$id.pdu")
+                    if (runCatching { recovery.writeBytes(pdu) }.isFailure) return
+                }
+            }
+            src.delete()
+        } catch (_: Exception) {
+            // Keep the staged file for diagnostics/recovery rather than crashing the receiver.
+        } finally {
+            runCatching {
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", src)
+                context.revokeUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            }
         }
-        src.delete()
+    }
+
+    private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (out.size() < max) {
+            val n = read(buffer, 0, minOf(buffer.size, max - out.size()))
+            if (n < 0) break
+            if (n == 0) {
+                val one = read()
+                if (one < 0) break
+                out.write(one)
+            } else out.write(buffer, 0, n)
+        }
+        return out.toByteArray()
     }
 }
