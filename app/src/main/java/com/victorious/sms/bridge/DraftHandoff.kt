@@ -2,6 +2,8 @@ package com.victorious.sms.bridge
 
 import com.victorious.comms.Archive
 import com.victorious.comms.Providers
+import com.victorious.sms.sms.MmsSendPdu
+import java.util.Base64
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -77,7 +79,7 @@ object DraftHandoff {
             return if (it.caller == caller && it.conversation == conversation) Result.Accepted(id, it.state)
             else Result.Rejected("not_found")
         }
-        val channel = p.optString("channel"); if (channel != "sms" && channel != "email") return Result.Rejected("invalid_parameters")
+        val channel = p.optString("channel"); if (channel !in setOf("sms", "email", "mms") || (channel == "mms" && conversation == null)) return Result.Rejected("invalid_parameters")
         fun list(k: String) = p.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()
         val to = list("to"); if (to.isEmpty() || to.size > 50) return Result.Rejected("invalid_parameters")
         val cc = list("cc"); val bcc = list("bcc")
@@ -86,6 +88,8 @@ object DraftHandoff {
         val subject = p.optString("subject"); if (subject.length > 998 || subject.contains('\n') || subject.contains('\r')) return Result.Rejected("invalid_parameters")
         val atts = p.optJSONArray("attachments")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).let { x -> Triple(x.getString("name"), x.getString("mime"), x.getString("data_b64")) } } } ?: emptyList()
         if (atts.size > 8 || atts.any { !Regex("^[A-Za-z0-9._ -]{1,128}$").matches(it.first) || it.first == ".." }) return Result.Rejected("invalid_parameters")
+        if (channel == "sms" && (atts.isNotEmpty() || cc.isNotEmpty() || bcc.isNotEmpty())) return Result.Rejected("invalid_parameters")
+        if (channel == "mms" && (to.size != 1 || cc.isNotEmpty() || bcc.isNotEmpty() || subject.isNotEmpty() || !validMmsAttachments(atts, body))) return Result.Rejected("invalid_parameters")
         val exp = minOf(p.optLong("expiresMs", nowMs + MAX_TTL_MS), nowMs + MAX_TTL_MS); if (exp <= nowMs) return Result.Rejected("expired")
         val d = IncomingDraft(id, caller, channel, to, cc, bcc, subject, body, p.optString("accountHint").takeIf { it.isNotBlank() }, atts, p.optString("contentHash"), p.optString("origin").take(128), exp, conversation = conversation)
         persist(d)
@@ -101,7 +105,10 @@ object DraftHandoff {
     ): Result {
         val uid = p.opt("conversation") as? String ?: return Result.Rejected("invalid_parameters")
         val body = p.opt("body") as? String ?: return Result.Rejected("invalid_parameters")
-        if (!Regex("[a-f0-9]{32}").matches(uid) || Providers.refusal("sms", body) != null) {
+        val channel = if (p.has("channel")) p.opt("channel") as? String ?: return Result.Rejected("invalid_parameters") else "sms"
+        if (!Regex("[a-f0-9]{32}").matches(uid) || channel !in setOf("sms", "mms") ||
+            (channel == "sms" && Providers.refusal("sms", body) != null) || body.length > 1600 ||
+            (channel == "sms" && p.has("attachments")) || p.has("to") || p.has("cc") || p.has("bcc")) {
             return Result.Rejected("invalid_parameters")
         }
         val conversation = archive.conversationByUid(uid)?.takeIf { it.assistantAccess }
@@ -109,11 +116,33 @@ object DraftHandoff {
         val to = archive.smsRecipient(conversation.id) ?: return Result.Rejected("no_sms_recipient")
         return deliver(caller, JSONObject()
             .put("draftId", p.opt("draftId"))
-            .put("channel", "sms")
+            .put("channel", channel)
             .put("to", JSONArray(listOf(to)))
             .put("body", body)
+            .put("attachments", if (channel == "mms") p.optJSONArray("attachments") ?: return Result.Rejected("invalid_parameters") else JSONArray())
             .put("origin", "Assistant reply"), nowMs, uid, notify)
     }
+
+    // Keep inline media well below Android Binder's shared transaction buffer. Large media requires a future scoped URI transport.
+    private const val MAX_INLINE_MEDIA = 128 * 1024
+    private const val MAX_INLINE_BASE64 = ((MAX_INLINE_MEDIA + 2) / 3) * 4 + 32
+
+    internal fun decodeMmsAttachments(atts: List<Triple<String, String, String>>): List<MmsSendPdu.Media> {
+        require(atts.size in 1..MmsSendPdu.MAX_ATTACHMENTS)
+        require(atts.sumOf { it.third.length.toLong() } <= MAX_INLINE_BASE64)
+        val decoded = atts.map { (name, mime, encoded) ->
+            require(name != "." && name != ".." && mime in MmsSendPdu.supportedTypes)
+            MmsSendPdu.Media(mime, Base64.getDecoder().decode(encoded))
+        }
+        require(decoded.sumOf { it.bytes.size.toLong() } <= MAX_INLINE_MEDIA)
+        return decoded
+    }
+
+    private fun validMmsAttachments(atts: List<Triple<String, String, String>>, body: String): Boolean = runCatching {
+        require(body.length <= 1600)
+        // The real SIM's carrier limit is checked again by CarrierMms before owner-approved dispatch.
+        MmsSendPdu.encodeMedia("12345", "validate", body, decodeMmsAttachments(atts), MmsSendPdu.MAX_PACKET_BYTES)
+    }.isSuccess
 
     fun status(caller: CallerIdentity, id: String, nowMs: Long = System.currentTimeMillis()): DraftState? = get(caller, id)?.let { d ->
         synchronized(d) {
