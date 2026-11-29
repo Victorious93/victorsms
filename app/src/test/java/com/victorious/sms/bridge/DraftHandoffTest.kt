@@ -61,4 +61,36 @@ class DraftHandoffTest {
 
     @Test fun surviveProcessDeathViaStore() { val st = MemoryPendingStore(); DraftHandoff.attachStore(st); DraftHandoff.deliver(dca, p("m"), 1000) { }
         DraftHandoff.attachStore(st, 1500); assertEquals(DraftState.RECEIVED, DraftHandoff.status(dca, "m", 1500)) }
+
+    private fun media(name: String = "photo.jpg", mime: String = "image/jpeg", bytes: ByteArray = byteArrayOf(-1, -40, -1, -39)) =
+        JSONArray().put(JSONObject().put("name", name).put("mime", mime).put("data_b64", java.util.Base64.getEncoder().encodeToString(bytes)))
+
+    @Test fun textSmsCannotSilentlyDropAttachmentsOrRecipients() {
+        val h = fresh()
+        for (bad in listOf(p("media").put("attachments", media()), p("cc").put("cc", JSONArray(listOf("12345"))), p("bcc").put("bcc", JSONArray(listOf("12345"))))) {
+            assertTrue(h.deliver(dca, bad, 1000) { fail("Must not show invalid draft") } is DraftHandoff.Result.Rejected)
+        }
+        assertTrue(h.pending(1000).isEmpty())
+    }
+
+    @Test fun archiveMmsDraftIsReviewOnlyAndRequiresBoundedValidMedia() {
+        val h = fresh()
+        val uid = "0123456789abcdef0123456789abcdef"
+        val request = p("mms", "mms").put("attachments", media()).put("body", "")
+        assertTrue(h.deliver(dca, request, 1000) { fail("MMS needs a conversation") } is DraftHandoff.Result.Rejected)
+        var shown = 0
+        assertTrue(h.deliver(dca, request, 1000, uid) { shown++ } is DraftHandoff.Result.Accepted)
+        assertEquals(1, shown)
+        assertEquals("mms", h.pending(1000).single().channel)
+        assertEquals(uid, h.pending(1000).single().conversation)
+        assertEquals(DraftState.RECEIVED, h.status(dca, "mms", 1000))
+        for ((id, attachments) in listOf(
+            "empty" to JSONArray(),
+            "badtype" to media(mime = "application/pdf"),
+            "badbytes" to media(bytes = byteArrayOf(1, 2, 3)),
+            "oversize" to media(bytes = byteArrayOf(-1, -40, -1) + ByteArray(128 * 1024)),
+        )) {
+            assertTrue(h.deliver(dca, p(id, "mms").put("attachments", attachments), 1000, uid) { fail("Invalid media") } is DraftHandoff.Result.Rejected)
+        }
+    }
 }
