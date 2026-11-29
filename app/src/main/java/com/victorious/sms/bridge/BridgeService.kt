@@ -95,7 +95,7 @@ class BridgeService : Service() {
                     is RemoteSmsQueue.Result.Rejected -> err(id, r.code)
                 }
             }
-            DraftCapability.OP_DELIVER, DraftCapability.OP_FROM_ARCHIVE, DraftCapability.OP_STATUS -> {
+            DraftCapability.OP_DELIVER, DraftCapability.OP_FROM_ARCHIVE, DraftCapability.OP_STATUS, DraftCapability.OP_MEDIA_TARGET -> {
                 worker.execute {
                     val reply = try {
                         when (val decision = authorizer.authorize(uid, op)) {
@@ -164,6 +164,12 @@ class BridgeService : Service() {
 
     private fun draftReply(id: String, caller: CallerIdentity, op: String, params: JSONObject): JSONObject {
         val context = applicationContext
+        if (op == DraftCapability.OP_MEDIA_TARGET) {
+            if (!params.has("conversation")) return ok(id, JSONObject().put("version", 1).put("max_inline_bytes", DraftHandoff.MAX_INLINE_MEDIA))
+            val uid = params.opt("conversation") as? String ?: return err(id, "invalid_parameters")
+            val recipient = DraftHandoff.mediaTarget(ArchiveRuntime.get(context).archive, uid) ?: return err(id, "not_found")
+            return ok(id, JSONObject().put("conversation", uid).put("recipient", recipient).put("max_inline_bytes", DraftHandoff.MAX_INLINE_MEDIA))
+        }
         DraftReview.ensureLoaded(context)
         val now = System.currentTimeMillis()
         if (op == DraftCapability.OP_STATUS) {
