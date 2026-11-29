@@ -165,9 +165,10 @@ class BridgeService : Service() {
     private fun draftReply(id: String, caller: CallerIdentity, op: String, params: JSONObject): JSONObject {
         val context = applicationContext
         if (op == DraftCapability.OP_MEDIA_TARGET) {
+            if (!params.has("conversation")) return ok(id, JSONObject().put("version", 1).put("max_inline_bytes", DraftHandoff.MAX_INLINE_MEDIA))
             val uid = params.opt("conversation") as? String ?: return err(id, "invalid_parameters")
             val recipient = DraftHandoff.mediaTarget(ArchiveRuntime.get(context).archive, uid) ?: return err(id, "not_found")
-            return ok(id, JSONObject().put("conversation", uid).put("recipient", recipient).put("max_inline_bytes", 128 * 1024))
+            return ok(id, JSONObject().put("conversation", uid).put("recipient", recipient).put("max_inline_bytes", DraftHandoff.MAX_INLINE_MEDIA))
         }
         DraftReview.ensureLoaded(context)
         val now = System.currentTimeMillis()
