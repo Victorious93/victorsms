@@ -302,11 +302,12 @@ class ReviewDraftActivity : ComponentActivity() {
                         if (media == null || media.isEmpty()) {
                             Text("Media could not be opened. Decline this draft.", color = Magenta)
                         } else {
-                            val item = media[previewIndex]
+                            val index = previewIndex
+                            val item = media[index]
                             Text("Attachment ${previewIndex + 1} of ${media.size} · ${previewed.size} reviewed", color = Cyan)
-                            key(previewIndex) {
-                                ReviewMediaItem(d.attachments[previewIndex].first, item.mime, item.bytes, !busy) {
-                                    previewed = previewed + previewIndex
+                            key(index) {
+                                ReviewMediaItem(d.attachments[index].first, item.mime, item.bytes, !busy) {
+                                    previewed = previewed + index
                                 }
                             }
                             if (item.mime == "image/gif") Text("GIF preview shows the first frame.")
