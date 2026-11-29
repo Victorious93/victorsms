@@ -2,4 +2,5 @@
 <paths>
     <files-path name="voice_notes" path="voice_notes/" />
     <cache-path name="received_attachment_shares" path="received_attachment_shares/" />
+    <cache-path name="mms_download" path="mms-dl/" />
 </paths>
