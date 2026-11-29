@@ -1,0 +1,126 @@
+package com.victorious.sms.sms
+
+import android.Manifest
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.database.sqlite.SQLiteDatabase
+import android.net.Uri
+import android.os.Build
+import android.telephony.SmsManager
+import androidx.core.content.FileProvider
+import com.victorious.sms.archive.AndroidSqlDb
+import java.io.File
+import java.security.MessageDigest
+
+class MmsSendProvider : FileProvider()
+
+internal object CarrierMms {
+    const val ACTION_SENT = "com.victorious.sms.CARRIER_MMS_SENT"
+    private val keyPattern = Regex("[a-f0-9]{32}")
+    @Volatile private var journal: MmsSendStore? = null
+
+    private fun store(ctx: Context): MmsSendStore = journal ?: synchronized(this) {
+        journal ?: run {
+            val file = ctx.applicationContext.getDatabasePath("carrier_mms.db")
+            file.parentFile?.mkdirs()
+            val db = SQLiteDatabase.openOrCreateDatabase(file, null)
+            db.enableWriteAheadLogging()
+            MmsSendStore(AndroidSqlDb(db)).also { journal = it }
+        }
+    }
+
+    data class Prepared(val key: String, val address: String, val sim: SmsSim, val packet: ByteArray)
+
+    @Suppress("DEPRECATION")
+    private fun manager(ctx: Context, id: Int): SmsManager =
+        checkNotNull(if (Build.VERSION.SDK_INT >= 31) ctx.getSystemService(SmsManager::class.java)?.createForSubscriptionId(id)
+        else SmsManager.getSmsManagerForSubscriptionId(id)) { "Android messaging is unavailable." }
+
+    private fun packetLimit(manager: SmsManager): Int {
+        val config = manager.carrierConfigValues
+        require(config.getBoolean(SmsManager.MMS_CONFIG_MMS_ENABLED, false)) { "MMS is not enabled or its carrier configuration is unavailable." }
+        val limit = config.getInt(SmsManager.MMS_CONFIG_MAX_MESSAGE_SIZE, 0)
+        require(limit > 0) { "The carrier MMS size limit is unavailable." }
+        return minOf(limit, MmsSendPdu.MAX_PACKET_BYTES)
+    }
+
+    fun prepare(ctx: Context, key: String, address: String, requestedSim: Int?, caption: String, images: List<MmsSendPdu.Image>): Prepared {
+        require(keyPattern.matches(key))
+        require(ctx.checkSelfPermission(Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) { "Allow SMS sending in Android settings." }
+        val sim = SmsSubscriptions(ctx).resolve(requestedSim)
+        val to = CarrierSms.normalize(address)
+        return Prepared(key, to, sim, MmsSendPdu.encode(to, key, caption, images, packetLimit(manager(ctx, sim.id))))
+    }
+
+    private fun file(ctx: Context, key: String): File {
+        require(keyPattern.matches(key))
+        return File(File(ctx.cacheDir, "mms-send"), "$key.dat")
+    }
+
+    private fun uri(ctx: Context, file: File): Uri =
+        FileProvider.getUriForFile(ctx, ctx.packageName + ".mms-send", file)
+
+    /** Must be called only after the user reviews this exact prepared recipient, SIM and packet. */
+    fun submit(ctx: Context, prepared: Prepared): MmsReceipt {
+        val app = ctx.applicationContext
+        val (key, address, sim, packet) = prepared
+        require(keyPattern.matches(key))
+        val digest = MessageDigest.getInstance("SHA-256").digest(packet).joinToString("") { "%02x".format(it) }
+        val db = store(app)
+        // Existing claims are never retried, even after a crash or a missing callback.
+        db.get(key)?.let {
+            require(it.address == address && it.simId == sim.id && it.digest == digest) { "MMS request changed." }
+            return it
+        }
+        require(app.checkSelfPermission(Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) { "SMS permission was revoked." }
+        val subscriptions = SmsSubscriptions(app)
+        val current = subscriptions.resolve(if (subscriptions.canRead()) sim.id else null)
+        require(current.id == sim.id) { "The confirmed SIM is no longer available." }
+        val sms = manager(app, sim.id)
+        require(packet.size <= packetLimit(sms)) { "The current carrier size limit changed." }
+        val (receipt, claimed) = db.claim(key, address, sim, digest, System.currentTimeMillis())
+        if (!claimed) return receipt
+        val staged = file(app, key)
+        var content: Uri? = null
+        try {
+            check(staged.parentFile?.let { it.isDirectory || it.mkdirs() } == true)
+            staged.outputStream().use { it.write(packet) }
+            val payload = uri(app, staged)
+            content = payload
+            app.grantUriPermission("com.android.phone", payload, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val callback = Intent(app, MmsSentReceiver::class.java).setAction(ACTION_SENT)
+                .setData(Uri.Builder().scheme("victorsms").authority("mms-send").appendPath(key).build())
+            val pending = PendingIntent.getBroadcast(app, 0, callback, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT)
+            sms.sendMultimediaMessage(app, payload, null, null, pending)
+        } catch (_: Exception) {
+            // Dispatch could have crossed the system boundary. Never retry it automatically.
+            db.markUnknown(key)
+            // Keep the staged payload and grant for a possibly in-flight platform request.
+            // The result callback revokes the grant and deletes the file.
+        }
+        return db.get(key) ?: receipt
+    }
+
+    fun recent(ctx: Context, address: String): List<MmsReceipt> = store(ctx).recent(CarrierSms.normalize(address))
+
+    fun complete(ctx: Context, intent: Intent, result: Int) {
+        if (intent.action != ACTION_SENT) return
+        val data = intent.data?.takeIf { it.scheme == "victorsms" && it.authority == "mms-send" } ?: return
+        val key = data.pathSegments.singleOrNull()?.takeIf(keyPattern::matches) ?: return
+        val db = store(ctx)
+        if (db.get(key) == null) return
+        db.complete(key, result)
+        val staged = file(ctx, key)
+        runCatching { ctx.revokeUriPermission(uri(ctx, staged), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        staged.delete()
+    }
+}
+
+class MmsSentReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        runCatching { CarrierMms.complete(context, intent, resultCode) }
+    }
+}
