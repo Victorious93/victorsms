@@ -27,12 +27,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.victorious.mail.*
+import com.victorious.sms.mail.AttachmentInput
 import com.victorious.sms.mail.MailRepository
 import com.victorious.sms.mail.OAuthRegistry
 import com.victorious.sms.mail.StoredAccount
 import com.victorious.sms.ui.theme.CharcoalSurface
 import com.victorious.sms.ui.theme.Cyan
 import com.victorious.sms.ui.theme.Magenta
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -120,7 +122,7 @@ fun MailThreadScreen(accountId: String, threadKey: String, onReply: (mode: Strin
 
 /** Compose / reply / reply-all / forward. The From identity is the selected account; Send queues in the durable outbox and shows the real state. */
 @Composable
-fun MailComposeScreen(accountId: String, mode: String, ref: String, onDone: () -> Unit) {
+fun MailComposeScreen(accountId: String, mode: String, ref: String, sharedUris: List<Uri>? = null, onDone: () -> Unit) {
     val ctx = LocalContext.current; val repo = remember { MailRepository.get(ctx) }; val scope = rememberCoroutineScope()
     val stored = remember { repo.storedAccounts() }
     var acctId by remember { mutableStateOf(accountId.ifBlank { stored.firstOrNull()?.id.orEmpty() }) }
@@ -129,12 +131,33 @@ fun MailComposeScreen(accountId: String, mode: String, ref: String, onDone: () -
     var to by remember { mutableStateOf(seed?.to?.joinToString { it.address }.orEmpty()) }; var cc by remember { mutableStateOf(seed?.cc?.joinToString { it.address }.orEmpty()) }; var bcc by remember { mutableStateOf("") }
     var subject by remember { mutableStateOf(seed?.subject.orEmpty()) }; var body by remember { mutableStateOf(seed?.body.orEmpty()) }
     var atts by remember { mutableStateOf(seed?.attachments.orEmpty()) }; var status by remember { mutableStateOf<String?>(null) }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? -> uri?.let { u ->
-        val name = ctx.contentResolver.query(u, null, null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(c.getColumnIndexOrThrow("_display_name")) else null } ?: "attachment"
-        val bytes = ctx.contentResolver.openInputStream(u)?.use { it.readBytes() }; if (bytes != null) atts = atts + AttachmentData(name, ctx.contentResolver.getType(u) ?: "application/octet-stream", bytes) } }
+    var loadingAttachments by remember { mutableStateOf(false) }
+    var sharedReviewed by remember { mutableStateOf(false) }
+    var sending by remember { mutableStateOf(false) }
+    fun attach(uris: List<Uri>, fromShare: Boolean = false) {
+        if (uris.isEmpty() || loadingAttachments || sending) return
+        loadingAttachments = true
+        status = null
+        val existing = atts
+        scope.launch {
+            try {
+                val added = withContext(Dispatchers.IO) { AttachmentInput.load(ctx, uris, existing) }
+                atts = existing + added
+                if (fromShare) sharedReviewed = true
+                status = "Attachments added. Check the recipient and files before sending."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                status = "Could not add files. Check file access and limits: 8 files, 5 MiB each, 10 MiB total."
+            } finally {
+                loadingAttachments = false
+            }
+        }
+    }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> attach(uris) }
     fun addrs(s: String) = s.split(',', ';', ' ').map { it.trim() }.filter { it.contains('@') }.map { Addr(it) }
     fun build(): Draft = Draft(UUID.randomUUID().toString(), acctId, addrs(to), addrs(cc), addrs(bcc), subject.replace('\n', ' '), body, atts, seed?.inReplyTo, seed?.references.orEmpty())
-    Page("Compose", actions = { TextButton(onClick = onDone) { Text("Cancel", color = Cyan) } }) {
+    Page("Compose email", actions = { TextButton(onClick = onDone) { Text("Cancel", color = Cyan) } }) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("From:", color = Cyan, fontSize = 12.sp)
             stored.forEach { a -> Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { acctId = a.id }) { RadioButton(acctId == a.id, { acctId = a.id }); Text("${a.displayName} <${a.address}>", color = MaterialTheme.colorScheme.onBackground) } }
@@ -142,18 +165,57 @@ fun MailComposeScreen(accountId: String, mode: String, ref: String, onDone: () -
             OutlinedTextField(to, { to = it }, label = { Text("To") }, modifier = Modifier.fillMaxWidth()); OutlinedTextField(cc, { cc = it }, label = { Text("Cc") }, modifier = Modifier.fillMaxWidth()); OutlinedTextField(bcc, { bcc = it }, label = { Text("Bcc") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(subject, { subject = it }, label = { Text("Subject") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(body, { body = it }, label = { Text("Message") }, minLines = 6, modifier = Modifier.fillMaxWidth())
-            atts.forEach { Text("📎 ${it.filename} (${it.bytes.size} B)", color = Cyan, fontSize = 12.sp) }
-            Row { TextButton(onClick = { pick.launch(arrayOf("*/*")) }) { Text("Attach file", color = Cyan) }
-                TextButton(enabled = acctId.isNotBlank(), onClick = { scope.launch(Dispatchers.IO) { runCatching { repo.db.saveDraft(build()) }; status = "Draft saved on this phone" } }) { Text("Save draft", color = Cyan) } }
+            if (sharedUris != null && !sharedReviewed) {
+                Text("Files shared to VictorSMS are reviewed here as email attachments. This is not an MMS or TextNow send.", color = Magenta, fontSize = 12.sp)
+                if (sharedUris.isEmpty()) Text("No supported shared files. Pick files manually.", color = Magenta)
+                else OutlinedButton(enabled = !loadingAttachments && !sending, onClick = { attach(sharedUris, true) }) {
+                    Text("Review and attach ${sharedUris.size} shared file(s)")
+                }
+            }
+            atts.forEachIndexed { index, item ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("📎 ${item.filename} (${item.bytes.size} B)", color = Cyan, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    TextButton(enabled = !loadingAttachments && !sending, onClick = { atts = atts.filterIndexed { i, _ -> i != index } }) { Text("Remove") }
+                }
+            }
+            Row {
+                TextButton(enabled = !loadingAttachments && !sending, onClick = { pick.launch(arrayOf("*/*")) }) { Text("Attach files", color = Cyan) }
+                TextButton(enabled = !loadingAttachments && !sending && acctId.isNotBlank(), onClick = {
+                    val draft = build()
+                    scope.launch {
+                        val saved = withContext(Dispatchers.IO) { runCatching { repo.db.saveDraft(draft) }.isSuccess }
+                        status = if (saved) "Draft saved on this phone" else "Draft could not be saved"
+                    }
+                }) { Text("Save draft", color = Cyan) }
+            }
+            if (loadingAttachments) Text("Reading selected files…", color = Cyan)
             status?.let { Text(it, color = Cyan) }
-            Button(enabled = acctId.isNotBlank() && addrs(to + "," + cc + "," + bcc).isNotEmpty(), onClick = {
-                val d = build(); status = "Sending…"
-                scope.launch(Dispatchers.IO) {
-                    // enqueue() refuses an account whose password is missing; that must be a message, not a crash.
-                    val item = runCatching { repo.outbox.enqueue(d) }.getOrElse { status = "Not sent: this account has no saved password. Re-add it in Settings → Email accounts."; return@launch }
-                    runCatching { repo.flushOutbox() }; val s = repo.db.SqlOutboxStore().get(item.draft.id)
-                    status = when (s?.state) { OutState.SENT -> "Sent"; OutState.QUEUED -> "Queued — will be sent when the connection is back (see Outbox)"; OutState.UNCERTAIN -> "Connection lost while sending — it may have been delivered. See Outbox before sending again."; else -> "Not sent: ${s?.detail}" }
-                    if (s?.state == OutState.SENT) withContext(Dispatchers.Main) { onDone() }
+            Button(enabled = !loadingAttachments && !sending && acctId.isNotBlank() && addrs(to + "," + cc + "," + bcc).isNotEmpty(), onClick = {
+                val d = build()
+                sending = true
+                status = "Sending…"
+                scope.launch {
+                    try {
+                        val result = withContext(Dispatchers.IO) {
+                            val item = repo.outbox.enqueue(d)
+                            repo.flushOutbox()
+                            repo.db.SqlOutboxStore().get(item.draft.id)
+                        }
+                        status = when (result?.state) {
+                            OutState.SENT -> "Sent"
+                            OutState.QUEUED -> "Queued — will be sent when the connection is back (see Outbox)"
+                            OutState.UNCERTAIN -> "Connection lost while sending — it may have been delivered. See Outbox before sending again."
+                            else -> "Not sent: ${result?.detail}"
+                        }
+                        if (result?.state == OutState.SENT) onDone()
+                        // A queued or uncertain message must be handled in Outbox, not resubmitted from this composer.
+                        if (result?.state != OutState.QUEUED && result?.state != OutState.UNCERTAIN) sending = false
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        status = "Send outcome unavailable. Check Outbox before trying again."
+                        // Do not allow another submission with a new id when delivery is unknown.
+                    }
                 }
             }, modifier = Modifier.fillMaxWidth()) { Text("Send") }
         }
