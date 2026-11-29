@@ -10,6 +10,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.victorious.sms.archive.PendingShare
+import com.victorious.sms.mail.AttachmentInput
 import com.victorious.sms.bridge.PendingDraftsScreen
 import com.victorious.sms.ui.screens.ConnectedAppsScreen
 import com.victorious.sms.ui.screens.CarrierSmsActivityScreen
@@ -34,14 +35,16 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // A shared FILE (WhatsApp "Export chat", a CSV from a file manager) goes to the import wizard. Shared plain TEXT with
         // no file composes a new SMS, as in other messaging apps. Nothing is saved until the owner confirms the preview.
-        val sharedFile = handleSharedFile(intent)
+        val sharedMedia = AttachmentInput.isMediaShare(intent)
+        val mediaUris = AttachmentInput.sharedUris(intent)
+        val sharedFile = !sharedMedia && handleSharedFile(intent)
         setContent {
             VictorSMSTheme {
                 val nav = rememberNavController()
                 val composeTo = intent?.getStringExtra(EXTRA_COMPOSE_TO).orEmpty()
                 val composeBody = (
                     intent?.getStringExtra(EXTRA_COMPOSE_BODY)
-                        ?: if (intent?.action == Intent.ACTION_SEND && !sharedFile) intent?.getStringExtra(Intent.EXTRA_TEXT) else null
+                        ?: if (intent?.action == Intent.ACTION_SEND && !sharedFile && !sharedMedia) intent?.getStringExtra(Intent.EXTRA_TEXT) else null
                     ).orEmpty()
                 NavHost(nav, startDestination = "splash") {
                     composable("splash") {
@@ -49,6 +52,7 @@ class MainActivity : ComponentActivity() {
                             nav.navigate(if (ok) "rooms" else "login") { popUpTo("splash") { inclusive = true } }
                             if (composeTo.isNotEmpty() || composeBody.isNotEmpty()) nav.navigate("sms_new")
                             if (sharedFile) nav.navigate("import/-1")
+                            if (sharedMedia) nav.navigate("mail_shared")
                         }
                     }
                     composable("login") {
@@ -174,6 +178,9 @@ class MainActivity : ComponentActivity() {
                     composable("mail_thread/{acc}/{key}") { e ->
                         val acc = Uri.decode(e.arguments?.getString("acc").orEmpty()); val key = Uri.decode(e.arguments?.getString("key").orEmpty())
                         com.victorious.sms.ui.screens.MailThreadScreen(acc, key, onReply = { mode, ref -> nav.navigate("mail_compose/" + Uri.encode(acc) + "/$mode/" + Uri.encode(ref)) }) { nav.popBackStack() }
+                    }
+                    composable("mail_shared") {
+                        com.victorious.sms.ui.screens.MailComposeScreen("", "new", "", sharedUris = mediaUris) { nav.popBackStack() }
                     }
                     composable("mail_compose/{acc}/{mode}/{ref}") { e ->
                         val acc = Uri.decode(e.arguments?.getString("acc").orEmpty()).takeIf { it != "-" }.orEmpty()
