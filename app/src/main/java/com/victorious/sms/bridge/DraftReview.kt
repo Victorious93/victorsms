@@ -37,6 +37,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -292,11 +293,36 @@ class ReviewDraftActivity : ComponentActivity() {
                         value = body, onValueChange = { if (it.length <= maxChars) body = it },
                         label = { Text("Message") }, enabled = !busy, modifier = Modifier.fillMaxWidth(),
                     )
-                    d.attachments.forEach { Text("Attachment: ${it.first} (${it.second})", color = Cyan) }
-                    if (d.channel == "mms") Text("Review all attachments, recipient and SIM. Carrier limits and charges apply; submission is not delivery.", color = Cyan)
+                    val media = remember(d) {
+                        if (d.channel == "mms") runCatching { DraftHandoff.decodeMmsAttachments(d.attachments) }.getOrNull() else null
+                    }
+                    var previewIndex by remember(d) { mutableStateOf(0) }
+                    var previewed by remember(d) { mutableStateOf(emptySet<Int>()) }
+                    if (d.channel == "mms") {
+                        if (media == null || media.isEmpty()) {
+                            Text("Media could not be opened. Decline this draft.", color = Magenta)
+                        } else {
+                            val index = previewIndex
+                            val item = media[index]
+                            Text("Attachment ${previewIndex + 1} of ${media.size} · ${previewed.size} reviewed", color = Cyan)
+                            key(index) {
+                                ReviewMediaItem(d.attachments[index].first, item.mime, item.bytes, !busy) {
+                                    previewed = previewed + index
+                                }
+                            }
+                            if (item.mime == "image/gif") Text("GIF preview shows the first frame.")
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(enabled = !busy && previewIndex > 0, onClick = { previewIndex-- }) { Text("Previous") }
+                                TextButton(enabled = !busy && previewIndex < media.lastIndex, onClick = { previewIndex++ }) { Text("Next") }
+                            }
+                        }
+                        Text("Preview every attachment (play audio to completion), then review the recipient and SIM. Carrier limits and charges apply; submission is not delivery.", color = Cyan)
+                    } else {
+                        d.attachments.forEach { Text("Attachment: ${it.first} (${it.second})", color = Cyan) }
+                    }
                     status?.let { Text(it, color = Magenta) }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(enabled = !busy && when (d.channel) { "sms" -> body.isNotBlank(); "mms" -> d.attachments.isNotEmpty(); else -> pick != null }, onClick = {
+                        Button(enabled = !busy && when (d.channel) { "sms" -> body.isNotBlank(); "mms" -> media != null && media.isNotEmpty() && previewed.size == media.size; else -> pick != null }, onClick = {
                             val acct = pick
                             val text = body
                             val selectedSim = sim
