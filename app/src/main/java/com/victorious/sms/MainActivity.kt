@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity() {
                     composable("splash") {
                         SplashScreen { ok ->
                             nav.navigate(if (ok) "rooms" else "login") { popUpTo("splash") { inclusive = true } }
-                            if (composeTo.isNotEmpty() || composeBody.isNotEmpty()) nav.navigate("sms_new")
+                            if (!sharedMedia && (composeTo.isNotEmpty() || composeBody.isNotEmpty())) nav.navigate("sms_new")
                             if (sharedFile) nav.navigate("import/-1")
                             if (sharedMedia) nav.navigate("mail_shared")
                         }
