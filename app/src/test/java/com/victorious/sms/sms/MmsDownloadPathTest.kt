@@ -30,9 +30,9 @@ class MmsDownloadPathTest {
         file.parentFile!!.mkdirs()
         file.writeBytes(byteArrayOf(1))
         try {
-            val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", file)
+            val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".mms-download", file)
             assertEquals("content", uri.scheme)
-            assertEquals(ctx.packageName + ".files", uri.authority)
+            assertEquals(ctx.packageName + ".mms-download", uri.authority)
             assertEquals("mms_download", uri.pathSegments.first())
         } finally {
             file.delete()
