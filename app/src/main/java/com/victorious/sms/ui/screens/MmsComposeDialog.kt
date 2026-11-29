@@ -41,13 +41,13 @@ internal fun MmsComposeDialog(address: String, requestedSim: Int?, onDismiss: ()
             try {
                 val existing = attachments
                 val added = withContext(Dispatchers.IO) { AttachmentInput.load(ctx, uris, existing) }
-                require(added.all { it.mime in setOf("image/jpeg", "image/png", "image/gif") }) { "Select JPEG, PNG or GIF files." }
+                require(added.all { it.mime in MmsSendPdu.supportedTypes }) { "Select JPEG, PNG, GIF, AMR, MP3 or M4A files." }
                 attachments = existing + added
                 status = null
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                status = e.message ?: "Could not read the selected images."
+                status = e.message ?: "Could not read the selected media."
             } finally {
                 busy = false
             }
@@ -62,11 +62,11 @@ internal fun MmsComposeDialog(address: String, requestedSim: Int?, onDismiss: ()
                 val p = prepared
                 Text("To: " + (p?.address ?: address))
                 if (p == null) {
-                    Text("Select local images. Your carrier's MMS limits and charges apply.")
+                    Text("Select local photographs or voice-note audio files. Your carrier's MMS limits and charges apply.")
                     OutlinedTextField(caption, { caption = it }, enabled = !busy, label = { Text("Caption (optional)") }, modifier = Modifier.fillMaxWidth())
-                    TextButton(enabled = !busy && attachments.size < MmsSendPdu.MAX_IMAGES, onClick = {
-                        pick.launch(arrayOf("image/jpeg", "image/png", "image/gif"))
-                    }) { Text("Select images / File-Manager") }
+                    TextButton(enabled = !busy && attachments.size < MmsSendPdu.MAX_ATTACHMENTS, onClick = {
+                        pick.launch(MmsSendPdu.supportedTypes.sorted().toTypedArray())
+                    }) { Text("Select media / File-Manager") }
                 } else {
                     Text("SIM: ${p.sim.label} · ${p.packet.size} encoded bytes")
                     Text("Caption: " + caption.ifBlank { "(none)" })
@@ -93,9 +93,9 @@ internal fun MmsComposeDialog(address: String, requestedSim: Int?, onDismiss: ()
                 scope.launch {
                     try {
                         if (p == null) {
-                            val images = attachments.map { MmsSendPdu.Image(it.mime, it.bytes) }
+                            val media = attachments.map { MmsSendPdu.Media(it.mime, it.bytes) }
                             prepared = withContext(Dispatchers.IO) {
-                                CarrierMms.prepare(ctx, UUID.randomUUID().toString().replace("-", ""), address, requestedSim, caption, images)
+                                CarrierMms.prepare(ctx, UUID.randomUUID().toString().replace("-", ""), address, requestedSim, caption, media)
                             }
                         } else {
                             val receipt = withContext(Dispatchers.IO) { CarrierMms.submit(ctx, p) }
