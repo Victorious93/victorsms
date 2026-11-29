@@ -1,3 +1,8 @@
 <resources>
     <string name="app_name">VictorSMS</string>
+    <string name="incoming_sms_channel">Incoming SMS</string>
+    <string name="incoming_sms_title">New SMS</string>
+    <string name="incoming_sms_open">Open the conversation to read and reply.</string>
+    <string name="incoming_sms_mark_read">Mark read</string>
+    <string name="incoming_sms_unavailable">This text is no longer available.</string>
 </resources>

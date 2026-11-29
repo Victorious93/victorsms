@@ -58,6 +58,12 @@
             </intent-filter>
         </receiver>
         <receiver android:name=".sms.SmsCallbackReceiver" android:exported="false" />
+        <receiver android:name=".sms.IncomingSmsReadReceiver" android:exported="false" />
+        <activity
+            android:name=".sms.IncomingSmsConversationActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="" />
         <receiver
             android:name=".sms.MmsWapPushReceiver"
             android:exported="true"

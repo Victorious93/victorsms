@@ -47,6 +47,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import com.victorious.sms.matrix.MatrixManager
@@ -158,10 +161,10 @@ fun RoomListScreen(
     val smsRepo = remember { SmsRepository(ctx) }
     var smsThreads by remember { mutableStateOf(emptyList<SmsThread>()) }
     var smsReady by remember { mutableStateOf(smsRepo.isDefaultSmsApp() && smsRepo.canRead()) }
-    LaunchedEffect(smsReady) {
-        while (true) {
-            smsThreads = withContext(Dispatchers.IO) { smsRepo.threads() }
-            kotlinx.coroutines.delay(5000)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(smsReady, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            smsRepo.observeThreads().collect { smsThreads = it }
         }
     }
     // Alias inbox: texts sent TO Don's Twilio alias numbers, polled from Twilio every 60 s.

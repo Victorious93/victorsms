@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.IBinder
 import android.provider.Telephony
 import com.victorious.sms.MainActivity
+import com.victorious.sms.block.BlockAction
 
 /** SMS_DELIVER: as default SMS app we must store incoming SMS ourselves. */
 class SmsDeliverReceiver : BroadcastReceiver() {
@@ -19,23 +20,29 @@ class SmsDeliverReceiver : BroadcastReceiver() {
         val address = parts[0].displayOriginatingAddress.orEmpty()
         val body = parts.joinToString("") { it.displayMessageBody.orEmpty() }
         val decision = com.victorious.sms.block.Blocklist(context).decideSms(address, body)
-        if (decision == com.victorious.sms.block.BlockAction.BLOCK) {
+        if (decision == BlockAction.BLOCK) {
             // Spam folder (app-private); not written to the system inbox, not mirrored.
             com.victorious.sms.block.SpamFolder(context).add(
                 com.victorious.sms.block.SpamMessage(address, body, System.currentTimeMillis()))
             return
         }
-        context.contentResolver.insert(Telephony.Sms.Inbox.CONTENT_URI, ContentValues().apply {
+        val read = if (decision == BlockAction.SILENCE) 1 else 0
+        val receivedAt = System.currentTimeMillis()
+        val stored = context.contentResolver.insert(Telephony.Sms.Inbox.CONTENT_URI, ContentValues().apply {
             put(Telephony.Sms.ADDRESS, address); put(Telephony.Sms.BODY, body)
-            put(Telephony.Sms.DATE, System.currentTimeMillis()); put(Telephony.Sms.READ, if (decision == com.victorious.sms.block.BlockAction.SILENCE) 1 else 0)
+            put(Telephony.Sms.DATE, receivedAt)
+            put(Telephony.Sms.READ, read)
+            put(Telephony.Sms.SEEN, read)
         })
+        if (stored != null && decision == BlockAction.ALLOW) {
+            runCatching { IncomingSmsNotifications.postForStoredMessage(context, stored) }
+        }
         // Opt-in archive copy (off by default). Runs after delivery, off this thread; a failure here never affects delivery.
         val hold = if (com.victorious.sms.archive.LiveArchive.isEnabled(context)) goAsync() else null
-        com.victorious.sms.archive.LiveArchive.recordIncoming(context, address, body, System.currentTimeMillis()) { hold?.finish() }
+        com.victorious.sms.archive.LiveArchive.recordIncoming(context, address, body, receivedAt) { hold?.finish() }
         // Fleet SMS trigger (whitelist AND code word). Never logs secrets. Off by default.
         Thread { runCatching { com.victorious.sms.fleet.SmsRemoteTrigger.maybeForward(context, address, body) } }.start()
         com.victorious.sms.relay.RelayNode.get(context).mirrorIncoming(address, body) // opt-in per peer only
-        // Fleet SMS trigger (whitelist + code word -> forward to droidcommand-AI) is planned, not here.
     }
 }
 
