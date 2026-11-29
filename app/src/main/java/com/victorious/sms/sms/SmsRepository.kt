@@ -2,10 +2,11 @@ package com.victorious.sms.sms
 
 import android.Manifest
 import android.app.role.RoleManager
-import android.database.ContentObserver
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -18,13 +19,17 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import java.util.UUID
 
 data class SmsThread(val threadId: Long, val address: String, val snippet: String, val dateMs: Long, val unread: Boolean = false)
 data class SmsMessage(
     val id: Long, val address: String, val body: String, val dateMs: Long, val outgoing: Boolean,
     val receipt: SmsSendReceipt? = null,
+    val unread: Boolean = false,
 )
+
+internal data class SmsInboxEntry(val id: Long, val threadId: Long, val address: String, val dateMs: Long, val unread: Boolean)
 
 /** Reads SMS threads from the Telephony provider and sends via SmsManager (user-initiated only). */
 class SmsRepository(private val context: Context) {
@@ -52,31 +57,71 @@ class SmsRepository(private val context: Context) {
         context.contentResolver.query(
             Telephony.Sms.CONTENT_URI,
             arrayOf(Telephony.Sms.THREAD_ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.READ, Telephony.Sms.TYPE),
-            null, null, "${Telephony.Sms.DATE} DESC",
+            null, null, "${Telephony.Sms.DATE} DESC, ${Telephony.Sms._ID} DESC",
         )?.use { c ->
             var n = 0
             while (c.moveToNext() && n++ < limit) {
                 val tid = c.getLong(0)
-                if (tid !in seen) seen[tid] = SmsThread(tid, c.getString(1).orEmpty(), c.getString(2).orEmpty(), c.getLong(3), unread = c.getInt(4) == 0 && c.getInt(5) == Telephony.Sms.MESSAGE_TYPE_INBOX)
+                val unread = c.getInt(4) == 0 && c.getInt(5) == Telephony.Sms.MESSAGE_TYPE_INBOX
+                val latest = seen[tid]
+                if (latest == null) {
+                    seen[tid] = SmsThread(tid, c.getString(1).orEmpty(), c.getString(2).orEmpty(), c.getLong(3), unread)
+                } else if (unread && !latest.unread) {
+                    seen[tid] = latest.copy(unread = true)
+                }
             }
         }
         return seen.values.toList()
     }
+
+    fun observeThreads(): Flow<List<SmsThread>> =
+        smsChanges().map { runCatching { threads() }.getOrDefault(emptyList()) }.flowOn(Dispatchers.IO)
 
     fun messages(threadId: Long): List<SmsMessage> {
         if (!canRead()) return emptyList()
         val out = mutableListOf<SmsMessage>()
         context.contentResolver.query(
             Telephony.Sms.CONTENT_URI,
-            arrayOf(Telephony.Sms._ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.TYPE),
-            "${Telephony.Sms.THREAD_ID} = ?", arrayOf(threadId.toString()), "${Telephony.Sms.DATE} ASC",
+            arrayOf(Telephony.Sms._ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.TYPE, Telephony.Sms.READ),
+            "${Telephony.Sms.THREAD_ID} = ?", arrayOf(threadId.toString()), "${Telephony.Sms.DATE} ASC, ${Telephony.Sms._ID} ASC",
         )?.use { c ->
             while (c.moveToNext()) {
+                val incoming = c.getInt(4) == Telephony.Sms.MESSAGE_TYPE_INBOX
                 out += SmsMessage(c.getLong(0), c.getString(1).orEmpty(), c.getString(2).orEmpty(), c.getLong(3),
-                    c.getInt(4) != Telephony.Sms.MESSAGE_TYPE_INBOX)
+                    outgoing = !incoming, unread = incoming && c.getInt(5) == 0)
             }
         }
         return out
+    }
+
+    internal fun inboxEntry(id: Long): SmsInboxEntry? {
+        if (id <= 0 || !isDefaultSmsApp() || !canRead()) return null
+        return context.contentResolver.query(
+            Telephony.Sms.Inbox.CONTENT_URI,
+            arrayOf(Telephony.Sms._ID, Telephony.Sms.THREAD_ID, Telephony.Sms.ADDRESS, Telephony.Sms.DATE, Telephony.Sms.READ),
+            "${Telephony.Sms._ID} = ?", arrayOf(id.toString()), null,
+        )?.use { c ->
+            if (c.moveToFirst()) SmsInboxEntry(c.getLong(0), c.getLong(1), c.getString(2).orEmpty(), c.getLong(3), c.getInt(4) == 0)
+            else null
+        }
+    }
+
+    /** Returns true when the thread has no unread SMS left. A newer inbox row keeps its unread state. */
+    internal fun markReadThrough(threadId: Long, id: Long): Boolean {
+        if (threadId <= 0 || id <= 0 || !isDefaultSmsApp() || !canRead()) return false
+        val unreadInThread = "${Telephony.Sms.THREAD_ID} = ? AND ${Telephony.Sms.READ} = 0" +
+            " AND ${Telephony.Sms.TYPE} = ${Telephony.Sms.MESSAGE_TYPE_INBOX}"
+        context.contentResolver.update(
+            Telephony.Sms.Inbox.CONTENT_URI,
+            ContentValues().apply {
+                put(Telephony.Sms.READ, 1)
+                put(Telephony.Sms.SEEN, 1)
+            },
+            "$unreadInThread AND ${Telephony.Sms._ID} <= ?", arrayOf(threadId.toString(), id.toString()),
+        )
+        return context.contentResolver.query(
+            Telephony.Sms.Inbox.CONTENT_URI, arrayOf(Telephony.Sms._ID), unreadInThread, arrayOf(threadId.toString()), null,
+        )?.use { !it.moveToFirst() } == true
     }
 
     /** Refreshes a conversation when Android's inbox or a tracked carrier send changes. */

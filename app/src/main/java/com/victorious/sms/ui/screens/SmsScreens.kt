@@ -31,7 +31,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.victorious.sms.sms.CarrierMms
+import com.victorious.sms.sms.IncomingSmsNotifications
 import com.victorious.sms.sms.MmsReceipt
 import com.victorious.sms.sms.SmsMessage
 import com.victorious.sms.sms.SmsRepository
@@ -53,6 +57,7 @@ import java.util.UUID
 @Composable
 fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", onBack: () -> Unit) {
     val ctx = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val repo = remember { SmsRepository(ctx) }
     val subscriptions = remember { SmsSubscriptions(ctx) }
     val scope = rememberCoroutineScope()
@@ -82,9 +87,19 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
         draft = text
         requestKey = UUID.randomUUID().toString()
     }
-    LaunchedEffect(threadId, to) {
+    LaunchedEffect(threadId, to, lifecycle) {
         msgs = emptyList()
-        repo.observeMessages(threadId, to).collect { msgs = it }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            repo.observeMessages(threadId, to).collect { messages ->
+                msgs = messages
+                val throughId = messages.filter { it.unread }.maxOfOrNull { it.id }
+                if (threadId > 0 && throughId != null) {
+                    withContext(Dispatchers.IO) {
+                        runCatching { IncomingSmsNotifications.markRead(ctx, threadId, throughId) }
+                    }
+                }
+            }
+        }
     }
     // Alias messages with this person (both directions), fetched from Twilio. Never logged.
     LaunchedEffect(to, twilio.aliases) {

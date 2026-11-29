@@ -12,6 +12,7 @@ import androidx.navigation.compose.rememberNavController
 import com.victorious.sms.archive.PendingShare
 import com.victorious.sms.mail.AttachmentInput
 import com.victorious.sms.bridge.PendingDraftsScreen
+import com.victorious.sms.sms.IncomingSmsNotifications
 import com.victorious.sms.ui.screens.ConnectedAppsScreen
 import com.victorious.sms.ui.screens.CarrierSmsActivityScreen
 import com.victorious.sms.ui.screens.ImportWizardScreen
@@ -79,6 +80,7 @@ class MainActivity : ComponentActivity() {
                                 "Email outbox" to { nav.navigate("mail_outbox") },
                                 "Scheduled texts" to { nav.navigate("scheduled") },
                                 "SMS activity" to { nav.navigate("sms_activity") },
+                                "Incoming SMS notifications" to { IncomingSmsNotifications.openSettings(this@MainActivity) },
                                 "Drafts to review" to { nav.navigate("pending_drafts") },
                                 "Saved conversations (import)" to { nav.navigate("saved") },
                                 "Blocking & spam" to { nav.navigate("blocking") },
