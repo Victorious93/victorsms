@@ -73,13 +73,14 @@ class PairingPolicyTest {
     }
 
     @Test fun aSavedConversationDraftRequiresBothDraftAndArchiveGrants() {
-        val op = DraftCapability.OP_FROM_ARCHIVE
-        for (group in listOf(OpGroup.DRAFT, OpGroup.ARCHIVE_READ)) {
-            val partial = approved.copy(groups = setOf(group))
-            assertEquals(AuthDecision.Denied("permission_denied"), PairingPolicy.decide(true, listOf(id), listOf(partial), op).decision)
+        for (op in listOf(DraftCapability.OP_FROM_ARCHIVE, DraftCapability.OP_MEDIA_TARGET)) {
+            for (group in listOf(OpGroup.DRAFT, OpGroup.ARCHIVE_READ)) {
+                val partial = approved.copy(groups = setOf(group))
+                assertEquals(AuthDecision.Denied("permission_denied"), PairingPolicy.decide(true, listOf(id), listOf(partial), op).decision)
+            }
+            val granted = approved.copy(groups = setOf(OpGroup.DRAFT, OpGroup.ARCHIVE_READ))
+            assertTrue(PairingPolicy.decide(true, listOf(id), listOf(granted), op).decision is AuthDecision.Allowed)
         }
-        val granted = approved.copy(groups = setOf(OpGroup.DRAFT, OpGroup.ARCHIVE_READ))
-        assertTrue(PairingPolicy.decide(true, listOf(id), listOf(granted), op).decision is AuthDecision.Allowed)
     }
 
     @Test fun certFormatNormalized() =

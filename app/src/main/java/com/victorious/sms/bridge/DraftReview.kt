@@ -1,6 +1,7 @@
 package com.victorious.sms.bridge
 
 import android.Manifest
+import android.app.Activity
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -56,6 +57,7 @@ import com.victorious.mail.OutState
 import com.victorious.sms.archive.ArchiveRuntime
 import com.victorious.sms.mail.MailRepository
 import com.victorious.sms.mail.StoredAccount
+import com.victorious.sms.sms.CarrierMms
 import com.victorious.sms.sms.SmsRepository
 import com.victorious.sms.sms.SmsSubmission
 import com.victorious.sms.sms.SmsSubmissionState
@@ -118,7 +120,26 @@ object DraftReview {
                 return DraftState.DECLINED to "The saved conversation or its SMS recipient changed."
             }
         }
+        if (d.channel == "mms") {
+            if (d.conversation == null || d.to.size != 1 || d.cc.isNotEmpty() || d.bcc.isNotEmpty() || d.subject.isNotEmpty()) {
+                return DraftState.FAILED to "Invalid conversation MMS draft."
+            }
+            val prepared = try {
+                CarrierMms.prepare(ctx, DraftHandoff.sha(DraftHandoff.key(d.caller, d.draftId) + "|" + d.caller.certSha256).take(32),
+                    d.to.single(), sim, body, DraftHandoff.decodeMmsAttachments(d.attachments))
+            } catch (_: Exception) {
+                return DraftState.FAILED to "MMS could not be prepared. Check the selected SIM, media format and carrier limit."
+            }
+            val receipt = CarrierMms.submit(ctx, prepared)
+            return when {
+                receipt.result == Activity.RESULT_OK -> DraftState.SUBMITTED to receipt.status()
+                receipt.result != null -> DraftState.FAILED to receipt.status()
+                receipt.uncertain -> DraftState.UNKNOWN to receipt.status()
+                else -> DraftState.SUBMITTED to "MMS handed to Android; check carrier status in the SMS conversation. Delivery is not confirmed."
+            }
+        }
         if (d.channel == "sms") {
+            if (d.attachments.isNotEmpty() || d.cc.isNotEmpty() || d.bcc.isNotEmpty()) return DraftState.FAILED to "Text SMS cannot carry these attachments or extra recipient fields."
             if (body.isBlank()) return DraftState.FAILED to "Enter a text message first."
             val repo = SmsRepository(ctx)
             val results = d.to.mapIndexed { index, to ->
@@ -136,7 +157,7 @@ object DraftReview {
         val repo = MailRepository.get(ctx)
         val acct = accountId ?: return DraftState.FAILED to "no sending account is set up in VictorSMS"
         val atts = d.attachments.map { AttachmentData(it.first, it.second, Base64.decode(it.third, Base64.DEFAULT)) }
-        val draft = Draft("handoff-${d.draftId}", acct, d.to.map { Addr(it) }, d.cc.map { Addr(it) }, d.bcc.map { Addr(it) }, d.subject, body, atts)
+        val draft = Draft("handoff-" + DraftHandoff.sha(DraftHandoff.key(d.caller, d.draftId) + "|" + d.caller.certSha256), acct, d.to.map { Addr(it) }, d.cc.map { Addr(it) }, d.bcc.map { Addr(it) }, d.subject, body, atts)
         val queued = repo.outbox.enqueue(draft)                                           // idempotent by id: a second Send tap cannot enqueue twice
         repo.flushOutbox()
         val item = repo.db.SqlOutboxStore().get(queued.draft.id)
@@ -246,7 +267,7 @@ class ReviewDraftActivity : ComponentActivity() {
                         Button(onClick = { finish() }) { Text("Close") }
                         return@Column
                     }
-                    Text(if (d.channel == "sms") "Review SMS draft" else "Review email draft", color = Cyan, fontWeight = FontWeight.Bold)
+                    Text(when (d.channel) { "sms" -> "Review SMS draft"; "mms" -> "Review MMS draft"; else -> "Review email draft" }, color = Cyan, fontWeight = FontWeight.Bold)
                     Text("${d.origin.ifBlank { "Draft" }} via ${d.caller.packageName}", color = MaterialTheme.colorScheme.onBackground)
                     var body by rememberSaveable(d.draftId) { mutableStateOf(d.body) }
                     val maxChars = if (d.conversation != null) Providers.of("sms").maxBodyChars else 100_000
@@ -272,9 +293,10 @@ class ReviewDraftActivity : ComponentActivity() {
                         label = { Text("Message") }, enabled = !busy, modifier = Modifier.fillMaxWidth(),
                     )
                     d.attachments.forEach { Text("Attachment: ${it.first} (${it.second})", color = Cyan) }
+                    if (d.channel == "mms") Text("Review all attachments, recipient and SIM. Carrier limits and charges apply; submission is not delivery.", color = Cyan)
                     status?.let { Text(it, color = Magenta) }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(enabled = !busy && if (d.channel == "sms") body.isNotBlank() else pick != null, onClick = {
+                        Button(enabled = !busy && when (d.channel) { "sms" -> body.isNotBlank(); "mms" -> d.attachments.isNotEmpty(); else -> pick != null }, onClick = {
                             val acct = pick
                             val text = body
                             val selectedSim = sim
