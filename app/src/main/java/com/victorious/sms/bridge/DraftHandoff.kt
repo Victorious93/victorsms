@@ -16,6 +16,7 @@ object DraftCapability {
     const val OP_DELIVER = "message.draft.deliver"
     const val OP_FROM_ARCHIVE = "message.draft.from_archive"
     const val OP_STATUS = "message.draft.status"
+    const val OP_MEDIA_TARGET = "message.draft.media_target"
     val deliver = CapabilityDescriptor(OP_DELIVER, kind = "action", remoteAllowed = true, requiresConfirm = true)
     val fromArchive = CapabilityDescriptor(OP_FROM_ARCHIVE, kind = "action", remoteAllowed = true, requiresConfirm = true)
     val status = CapabilityDescriptor(OP_STATUS, kind = "read", remoteAllowed = true, requiresConfirm = false)
@@ -103,6 +104,13 @@ object DraftHandoff {
         return Result.Accepted(id, d.state)
     }
 
+    /** Resolve the current destination for a paired Drafts + Archive read caller; never resolve an unshared conversation. */
+    internal fun mediaTarget(archive: Archive, uid: String): String? {
+        if (!Regex("[a-f0-9]{32}").matches(uid)) return null
+        val conversation = archive.conversationByUid(uid)?.takeIf { it.assistantAccess } ?: return null
+        return archive.smsRecipient(conversation.id)
+    }
+
     /** The conversation UID selects a recipient locally. Call only after checking both Drafts and Archive read. */
     fun deliverArchive(
         archive: Archive, caller: CallerIdentity, p: JSONObject, nowMs: Long, notify: (IncomingDraft) -> Unit,
@@ -118,6 +126,7 @@ object DraftHandoff {
         val conversation = archive.conversationByUid(uid)?.takeIf { it.assistantAccess }
             ?: return Result.Rejected("not_found")
         val to = archive.smsRecipient(conversation.id) ?: return Result.Rejected("no_sms_recipient")
+        if (channel == "mms" && (p.opt("expected_recipient") as? String) != to) return Result.Rejected("recipient_changed")
         return deliver(caller, JSONObject()
             .put("draftId", p.opt("draftId"))
             .put("channel", channel)
