@@ -61,7 +61,7 @@ object MmsSendPdu {
         return out.toByteArray()
     }
 
-    private fun matchesSignature(item: Media): Boolean {
+    internal fun matchesSignature(item: Media): Boolean {
         val b = item.bytes
         fun at(offset: Int, text: String): Boolean = b.size >= offset + text.length && text.indices.all { b[offset + it] == text[it].code.toByte() }
         return when (item.mime) {
