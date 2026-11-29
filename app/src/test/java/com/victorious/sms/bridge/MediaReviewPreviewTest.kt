@@ -23,7 +23,7 @@ class MediaReviewPreviewTest {
     @Test fun audioSourceOnlyReadsWithinStoredBytes() {
         val source = MediaReviewPreview.AudioBytes(byteArrayOf(1, 2, 3, 4))
         val buffer = ByteArray(6)
-        assertEquals(4L, source.size)
+        assertEquals(4L, source.getSize())
         assertEquals(2, source.readAt(2, buffer, 1, 4))
         assertArrayEquals(byteArrayOf(0, 3, 4, 0, 0, 0), buffer)
         assertEquals(-1, source.readAt(4, buffer, 0, 1))
