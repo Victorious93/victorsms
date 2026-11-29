@@ -115,6 +115,14 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
+        <receiver android:name=".sms.MmsSentReceiver" android:exported="false" />
+        <provider
+            android:name=".sms.MmsSendProvider"
+            android:authorities="${applicationId}.mms-send"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/mms_send_paths" />
+        </provider>
         <provider
             android:name=".sms.MmsDownloadProvider"
             android:authorities="${applicationId}.mms-download"

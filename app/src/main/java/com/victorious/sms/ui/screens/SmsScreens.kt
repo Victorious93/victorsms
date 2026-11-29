@@ -31,6 +31,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.victorious.sms.sms.CarrierMms
+import com.victorious.sms.sms.MmsReceipt
 import com.victorious.sms.sms.SmsMessage
 import com.victorious.sms.sms.SmsRepository
 import com.victorious.sms.sms.SmsSubmission
@@ -61,6 +63,14 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
     var sending by remember { mutableStateOf(false) }
     var selectedSim by remember(to) { mutableStateOf(subscriptions.preferred(to)) }
     var status by remember { mutableStateOf<String?>(null) }
+    var showMms by remember { mutableStateOf(false) }
+    var mmsReceipts by remember(to) { mutableStateOf(emptyList<MmsReceipt>()) }
+    LaunchedEffect(to) {
+        while (true) {
+            mmsReceipts = withContext(Dispatchers.IO) { runCatching { CarrierMms.recent(ctx, to) }.getOrDefault(emptyList()) }
+            delay(3_000)
+        }
+    }
     val twilio = remember { com.victorious.sms.twilio.TwilioCredentials(ctx) }
     var identity by remember(to) { mutableStateOf(twilio.resolve(to)) }
     var aliasMsgs by remember { mutableStateOf(emptyList<SmsMessage>()) }
@@ -160,6 +170,12 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
                 }, enabled = !sending)
             }
         }
+        if (identity == com.victorious.sms.twilio.Identity.Sim && to.isNotBlank()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(enabled = !sending, onClick = { showMms = true }) { Text("Photo MMS", color = Cyan) }
+                mmsReceipts.firstOrNull()?.let { Text(it.status() + " · " + it.simLabel, fontSize = 11.sp, modifier = Modifier.weight(1f)) }
+            }
+        }
         if (identity is com.victorious.sms.twilio.Identity.Alias) {
             OutlinedTextField(mediaUrl, { mediaUrl = it.trim() }, label = { Text("MMS image URL (public https, optional)") }, singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp))
@@ -204,6 +220,8 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
             }) { Text("Send") }
         }
     }
+
+    if (showMms) MmsComposeDialog(to, selectedSim, onDismiss = { showMms = false }, onStatus = { status = it })
 
     if (pickIdentity) {
         val options = listOf(com.victorious.sms.twilio.Identity.Sim) + twilio.aliases.sorted().map { com.victorious.sms.twilio.Identity.Alias(it) }
