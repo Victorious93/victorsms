@@ -28,25 +28,44 @@ object MmsStore {
             m.from?.let { put(Telephony.Mms.THREAD_ID, Telephony.Threads.getOrCreateThreadId(ctx, setOf(it) + m.to.toSet())) }
         }
         val msgUri = runCatching { cr.insert(Telephony.Mms.Inbox.CONTENT_URI, v) }.getOrNull() ?: return null
-        val id = msgUri.lastPathSegment?.toLongOrNull() ?: return null
-        val partUri = Uri.parse("content://mms/$id/part")
-        m.parts.forEachIndexed { i, p ->
-            val pv = ContentValues().apply {
-                put(Telephony.Mms.Part.MSG_ID, id); put(Telephony.Mms.Part.SEQ, i)
-                put(Telephony.Mms.Part.CONTENT_TYPE, p.contentType)
-                p.name?.let { put(Telephony.Mms.Part.NAME, it); put(Telephony.Mms.Part.FILENAME, it) }
-                p.contentLocation?.let { put(Telephony.Mms.Part.CONTENT_LOCATION, it) }
-                p.contentId?.let { put(Telephony.Mms.Part.CONTENT_ID, it) }
-                p.charset?.let { put(Telephony.Mms.Part.CHARSET, it) }
-                p.text()?.let { put(Telephony.Mms.Part.TEXT, it) }
-            }
-            val u = runCatching { cr.insert(partUri, pv) }.getOrNull() ?: return@forEachIndexed
-            if (!p.isText && p.contentType != "application/smil") runCatching { cr.openOutputStream(u)?.use { it.write(p.data) } }
+        val id = msgUri.lastPathSegment?.toLongOrNull()
+        if (id == null || id <= 0) {
+            runCatching { cr.delete(msgUri, null, null) }
+            return null
         }
-        val addrUri = Uri.parse("content://mms/$id/addr")
-        fun addr(a: String, type: Int) = runCatching { cr.insert(addrUri, ContentValues().apply { put(Telephony.Mms.Addr.ADDRESS, a); put(Telephony.Mms.Addr.TYPE, type); put(Telephony.Mms.Addr.CHARSET, UTF8) }) }
-        m.from?.let { addr(it, PDU_FROM) }
-        m.to.forEach { addr(it, PDU_TO) }
-        return id
+        // The telephony provider does not expose a transaction spanning message, parts and addresses.
+        // Treat any failed write as an incomplete insert, remove it best-effort, and let the caller retain the raw PDU.
+        return try {
+            val partUri = Uri.parse("content://mms/$id/part")
+            m.parts.forEachIndexed { i, p ->
+                val pv = ContentValues().apply {
+                    put(Telephony.Mms.Part.MSG_ID, id); put(Telephony.Mms.Part.SEQ, i)
+                    put(Telephony.Mms.Part.CONTENT_TYPE, p.contentType)
+                    p.name?.let { put(Telephony.Mms.Part.NAME, it); put(Telephony.Mms.Part.FILENAME, it) }
+                    p.contentLocation?.let { put(Telephony.Mms.Part.CONTENT_LOCATION, it) }
+                    p.contentId?.let { put(Telephony.Mms.Part.CONTENT_ID, it) }
+                    p.charset?.let { put(Telephony.Mms.Part.CHARSET, it) }
+                    p.text()?.let { put(Telephony.Mms.Part.TEXT, it) }
+                    if (p.contentType == "application/smil") put(Telephony.Mms.Part.TEXT, String(p.data, charsetFor(p.charset)))
+                }
+                val u = checkNotNull(cr.insert(partUri, pv)) { "MMS part insert failed" }
+                if (!p.isText && p.contentType != "application/smil") {
+                    val output = checkNotNull(cr.openOutputStream(u)) { "MMS part stream unavailable" }
+                    output.use { it.write(p.data) }
+                }
+            }
+            val addrUri = Uri.parse("content://mms/$id/addr")
+            fun addr(a: String, type: Int) {
+                checkNotNull(cr.insert(addrUri, ContentValues().apply {
+                    put(Telephony.Mms.Addr.ADDRESS, a); put(Telephony.Mms.Addr.TYPE, type); put(Telephony.Mms.Addr.CHARSET, UTF8)
+                })) { "MMS address insert failed" }
+            }
+            m.from?.let { addr(it, PDU_FROM) }
+            m.to.forEach { addr(it, PDU_TO) }
+            id
+        } catch (_: Exception) {
+            runCatching { cr.delete(msgUri, null, null) }
+            null
+        }
     }
 }

@@ -115,6 +115,13 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
+        <provider
+            android:name=".sms.MmsDownloadProvider"
+            android:authorities="${applicationId}.mms-download"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/mms_download_paths" />
+        </provider>
         <service
             android:name=".phone.VictorInCallService"
             android:exported="true"
