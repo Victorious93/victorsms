@@ -47,6 +47,9 @@ class MmsWapPushReceiver : BroadcastReceiver() {
     }
 }
 
+/** Separate, non-exported provider for temporary carrier downloads only. */
+class MmsDownloadProvider : FileProvider()
+
 object MmsDownloader {
     const val ACTION_DONE = "com.victorious.sms.MMS_DOWNLOADED"
     fun dir(c: Context) = File(c.filesDir, "mms").also { it.mkdirs() }
@@ -65,7 +68,7 @@ object MmsDownloader {
         try {
             check(out.parentFile?.let { it.isDirectory || it.mkdirs() } == true)
             check(out.createNewFile())
-            val content = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", out)
+            val content = FileProvider.getUriForFile(ctx, "${ctx.packageName}.mms-download", out)
             uri = content
             val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             ctx.grantUriPermission("com.android.phone", content, flags)
@@ -104,7 +107,7 @@ class MmsDownloadedReceiver : BroadcastReceiver() {
             // Keep the staged file for diagnostics/recovery rather than crashing the receiver.
         } finally {
             runCatching {
-                val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", src)
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.mms-download", src)
                 context.revokeUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             }
         }
