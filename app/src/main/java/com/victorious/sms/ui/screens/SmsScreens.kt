@@ -172,7 +172,7 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
         }
         if (identity == com.victorious.sms.twilio.Identity.Sim && to.isNotBlank()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(enabled = !sending, onClick = { showMms = true }) { Text("Photo MMS", color = Cyan) }
+                TextButton(enabled = !sending, onClick = { showMms = true }) { Text("Photo / audio MMS", color = Cyan) }
                 mmsReceipts.firstOrNull()?.let { Text(it.status() + " · " + it.simLabel, fontSize = 11.sp, modifier = Modifier.weight(1f)) }
             }
         }
