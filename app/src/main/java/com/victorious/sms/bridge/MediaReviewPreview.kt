@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.victorious.sms.sms.MmsSendPdu
 import com.victorious.sms.ui.theme.Cyan
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -43,6 +44,8 @@ internal object MediaReviewPreview {
 
     fun image(bytes: ByteArray): Bitmap? {
         if (bytes.isEmpty() || bytes.size > DraftHandoff.MAX_INLINE_MEDIA) return null
+        // Check the signature ourselves: a permissive decoder (including test doubles) is not a format check.
+        if (listOf("image/jpeg", "image/png", "image/gif").none { MmsSendPdu.matchesSignature(MmsSendPdu.Media(it, bytes)) }) return null
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         val sample = sampleSize(bounds.outWidth, bounds.outHeight) ?: return null
