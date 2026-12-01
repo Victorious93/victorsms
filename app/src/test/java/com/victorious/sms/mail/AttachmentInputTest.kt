@@ -55,5 +55,11 @@ class AttachmentInputTest {
         assertEquals("ab.jpg", AttachmentInput.safeName("a/b.jpg"))
         assertEquals("ab.jpg", AttachmentInput.safeName("a\nb.jpg"))
         assertEquals(180, AttachmentInput.safeName("x".repeat(200)).length)
+        val wide = AttachmentInput.safeName("日本語".repeat(50) + ".pdf")
+        assertTrue(wide.toByteArray(Charsets.UTF_8).size <= AttachmentInput.MAX_NAME_BYTES)
+        assertTrue(wide.endsWith(".pdf") && wide.startsWith("日本語"))
+        val emoji = AttachmentInput.safeName("👍".repeat(170))
+        assertTrue(emoji.toByteArray(Charsets.UTF_8).size <= AttachmentInput.MAX_NAME_BYTES)
+        assertEquals(emoji, String(emoji.toByteArray(Charsets.UTF_8), Charsets.UTF_8)) // no split surrogate pair
     }
 }

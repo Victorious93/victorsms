@@ -4,6 +4,9 @@ import org.json.JSONObject
 
 /** One SIP account provisioned by `victor-voip add-device`. Always TLS + required SRTP; the server certificate is PINNED (self-hosted servers). */
 data class SipConfig(val domain: String, val port: Int, val username: String, val password: String, val displayName: String, val serverCertSha256: String) {
+    /** Never prints the password or the pin, so an accidental log or crash report can't leak them. */
+    override fun toString(): String = "SipConfig(domain=$domain, port=$port, username=$username, displayName=$displayName, password=<redacted>, serverCertSha256=<redacted>)"
+
     companion object {
         private val HOST = Regex("^[A-Za-z0-9.-]{1,253}$")
         /** Strict parse: anything that would weaken security (non-TLS, SRTP not required, no pin) is REFUSED, not downgraded. */
