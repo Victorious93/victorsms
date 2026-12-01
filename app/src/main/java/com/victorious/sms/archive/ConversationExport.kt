@@ -25,9 +25,14 @@ object ConversationExport {
     ): Result<Int> = runCatching {
         val archive = ArchiveRuntime.get(context).archive
         val stream = open(target) ?: error("Android could not open that file for writing.")
-        stream.bufferedWriter(Charsets.UTF_8).use { w ->
+        // Close the picked file's stream ourselves: some OutputStreamWriter versions (including older JDK 17 builds) skip closing
+        // the underlying stream when the final flush fails, which leaked the document's file descriptor on a failed export.
+        stream.use { raw ->
+            val w = raw.bufferedWriter(Charsets.UTF_8)
             if (format == ExportFormat.CSV) w.append(BOM)
-            Exporter.write(archive, conversation, format, w, options).messages
+            val count = Exporter.write(archive, conversation, format, w, options).messages
+            w.flush()
+            count
         }
     }
 }
