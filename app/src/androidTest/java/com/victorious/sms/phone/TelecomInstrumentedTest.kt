@@ -7,6 +7,7 @@ import android.telecom.PhoneAccount
 import android.telecom.TelecomManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -29,7 +30,10 @@ class TelecomInstrumentedTest {
         assumeTrue("device has no Telecom", pm.hasSystemFeature(PackageManager.FEATURE_TELECOM) || pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY))
         SipConnectionService.register(ctx)
         val telecom = ctx.getSystemService(TelecomManager::class.java)
-        val acct = telecom.getPhoneAccount(SipConnectionService.handle(ctx))
+        // getPhoneAccount needs READ_PHONE_NUMBERS; borrow it from the shell for this read only (the app is not granted it).
+        val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
+        ui.adoptShellPermissionIdentity(android.Manifest.permission.READ_PHONE_NUMBERS, android.Manifest.permission.READ_PHONE_STATE)
+        val acct = try { telecom.getPhoneAccount(SipConnectionService.handle(ctx)) } finally { ui.dropShellPermissionIdentity() }
         assertNotNull("PhoneAccount not registered", acct)
         assertTrue(acct!!.hasCapabilities(PhoneAccount.CAPABILITY_CALL_PROVIDER))
         assertTrue(acct.supportsUriScheme(PhoneAccount.SCHEME_SIP))
