@@ -133,10 +133,16 @@ fun SipSettingsScreen(onBack: () -> Unit) {
             Text("Calls over your own server (victor-voip). Only TLS with required SRTP and a pinned server certificate is accepted.", color = MaterialTheme.colorScheme.onBackground)
             cfg?.let { Text("Account ${it.username} @ ${it.domain}:${it.port}\nStatus: $status", color = Cyan) }
             if (!com.victorious.sms.voip.SipCalls.engineAvailable) Text("This build has no VoIP engine (Linphone build required), so calls cannot be placed yet.", color = Magenta)
-            OutlinedTextField(text, { text = it }, label = { Text("Provisioning JSON") }, minLines = 5, modifier = Modifier.fillMaxWidth())
+            // voip edition: guided setup (scan QR or paste, review server + pin, test connection, confirm). Not present in the standard edition.
+            val provisioning = androidx.compose.runtime.remember { runCatching { Class.forName("com.victorious.sms.voip.SipProvisioningActivity") }.isSuccess }
+            if (provisioning) Button(onClick = {
+                ctx.startActivity(android.content.Intent().setClassName(ctx, "com.victorious.sms.voip.SipProvisioningActivity"))
+            }) { Text(if (cfg == null) "Set up (scan QR or paste)" else "Replace account (scan QR or paste)") }
+            androidx.compose.runtime.LaunchedEffect(status) { cfg = store.load() }
+            if (!provisioning) OutlinedTextField(text, { text = it }, label = { Text("Provisioning JSON") }, minLines = 5, modifier = Modifier.fillMaxWidth())
             msg?.let { Text(it, color = Magenta) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(enabled = text.isNotBlank(), onClick = {
+                if (!provisioning) Button(enabled = text.isNotBlank(), onClick = {
                     store.save(text).onSuccess { cfg = it; text = ""; msg = null; com.victorious.sms.phone.SipConnectionService.register(ctx); com.victorious.sms.voip.SipCalls.start(ctx) }.onFailure { msg = "Refused: ${it.message}" }
                 }) { Text("Save and register") }
                 if (cfg != null) OutlinedButton(onClick = { com.victorious.sms.voip.SipCalls.stop(); store.clear(); cfg = null }) { Text("Remove", color = Magenta) }
