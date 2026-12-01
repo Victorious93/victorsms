@@ -12,7 +12,7 @@ import android.provider.Telephony
 object MmsStore {
     private const val PDU_FROM = 137; private const val PDU_TO = 151; private const val UTF8 = 106
 
-    fun insertInbox(ctx: Context, m: MmsMessage, nowMs: Long = System.currentTimeMillis()): Long? {
+    fun insertInbox(ctx: Context, m: MmsMessage, nowMs: Long = System.currentTimeMillis(), read: Boolean = false): Long? {
         val cr = ctx.contentResolver
         val v = ContentValues().apply {
             put(Telephony.Mms.MESSAGE_BOX, Telephony.Mms.MESSAGE_BOX_INBOX)
@@ -20,7 +20,7 @@ object MmsStore {
             put(Telephony.Mms.MMS_VERSION, 0x12)
             put(Telephony.Mms.DATE, m.dateSec ?: (nowMs / 1000))
             put(Telephony.Mms.DATE_SENT, m.dateSec ?: 0L)
-            put(Telephony.Mms.READ, 0); put(Telephony.Mms.SEEN, 0)
+            put(Telephony.Mms.READ, if (read) 1 else 0); put(Telephony.Mms.SEEN, if (read) 1 else 0)
             put(Telephony.Mms.CONTENT_TYPE, m.contentType)
             m.subject?.let { put(Telephony.Mms.SUBJECT, it); put(Telephony.Mms.SUBJECT_CHARSET, UTF8) }
             m.messageId?.let { put(Telephony.Mms.MESSAGE_ID, it) }
