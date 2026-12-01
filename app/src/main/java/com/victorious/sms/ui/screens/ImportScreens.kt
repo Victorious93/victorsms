@@ -323,7 +323,8 @@ fun SavedConversationScreen(id: Long, onUpdate: () -> Unit, onBack: () -> Unit, 
     var exportOpen by remember { mutableStateOf(false) }
     var exportFormat by remember { mutableStateOf(ExportFormat.CSV) }
     var exportBots by remember { mutableStateOf(true) }
-    var exportSafe by remember { mutableStateOf(false) }
+    // On by default: bodies and senders come from other people, so a CSV must not run their text as formulas.
+    var exportSafe by remember { mutableStateOf(true) }
     fun picked(f: ExportFormat): (Uri?) -> Unit = { uri ->
         if (uri != null) scope.launch {
             val r = withContext(Dispatchers.IO) { ConversationExport.exportTo(ctx, id, f, ExportOptions(spreadsheetSafe = exportSafe && f == ExportFormat.CSV, includeBotMessages = exportBots), uri) }
