@@ -64,9 +64,27 @@ object AttachmentInput {
         return out.toByteArray()
     }
 
-    fun safeName(name: String?): String =
-        name.orEmpty().filterNot { it.isISOControl() || it == '/' || it == '\\' }.trim().take(180)
-            .takeIf { it.isNotBlank() && it != "." && it != ".." } ?: "attachment"
+    /** Android file names are limited to 255 UTF-8 bytes; stay well under that and keep a short extension. */
+    internal const val MAX_NAME_BYTES = 200
+
+    fun safeName(name: String?): String {
+        val cleaned = name.orEmpty().filterNot { it.isISOControl() || it == '/' || it == '\\' }.trim().take(180)
+            .takeIf { it.isNotBlank() && it != "." && it != ".." } ?: return "attachment"
+        return fitBytes(cleaned).takeIf { it.isNotBlank() && it != "." && it != ".." } ?: "attachment"
+    }
+
+    private fun fitBytes(name: String): String {
+        fun bytes(s: String) = s.toByteArray(Charsets.UTF_8).size
+        if (bytes(name) <= MAX_NAME_BYTES) return name
+        val dot = name.lastIndexOf('.')
+        val ext = if (dot > 0 && name.length - dot <= 16 && bytes(name.substring(dot)) <= 32) name.substring(dot) else ""
+        var stem = if (ext.isEmpty()) name else name.substring(0, dot)
+        while (stem.isNotEmpty() && bytes(stem) + bytes(ext) > MAX_NAME_BYTES) {
+            // Drop one code point at a time so a surrogate pair is never split.
+            stem = stem.substring(0, stem.offsetByCodePoints(stem.length, -1))
+        }
+        return (stem.trimEnd() + ext)
+    }
 
     /** Call on an IO dispatcher, only after an owner action. A failed batch adds no attachments. */
     fun load(ctx: Context, selected: List<Uri>, existing: List<AttachmentData>): List<AttachmentData> {

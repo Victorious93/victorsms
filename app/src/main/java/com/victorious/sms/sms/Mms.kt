@@ -8,6 +8,10 @@ import android.net.Uri
 import android.os.Build
 import android.telephony.SmsManager
 import androidx.core.content.FileProvider
+import com.victorious.sms.block.BlockAction
+import com.victorious.sms.block.Blocklist
+import com.victorious.sms.block.SpamFolder
+import com.victorious.sms.block.SpamMessage
 import java.io.File
 import java.util.UUID
 
@@ -84,23 +88,81 @@ object MmsDownloader {
     }
 }
 
-/** A failed decode or provider write preserves the bounded raw PDU. The callback is explicit and keyed by a generated id. */
+/**
+ * What happens to one downloaded MMS PDU. Pure enough to unit-test: the block decision, the spam copy and the provider insert are
+ * injected. A blocked sender's MMS is never written to the system inbox (same rule as SMS); a silenced one is stored already read.
+ * A PDU that cannot be decoded or stored is kept as a bounded recovery copy.
+ */
+internal object MmsIngest {
+    const val MAX_RECOVERY_FILES = 20
+    const val MAX_RECOVERY_BYTES = 32L * 1024 * 1024
+
+    enum class Outcome { STORED, BLOCKED, RECOVERY_KEPT, RECOVERY_FAILED }
+
+    fun process(
+        context: Context, id: String, pdu: ByteArray,
+        decide: (String, String) -> BlockAction = { from, text -> Blocklist(context).decideSms(from, text) },
+        spam: (String, String) -> Unit = { from, text -> SpamFolder(context).add(SpamMessage(from, text, System.currentTimeMillis())) },
+        insert: (MmsMessage, Boolean) -> Long? = { m, read -> MmsStore.insertInbox(context, m, read = read) },
+    ): Outcome {
+        val message = runCatching { MmsRetrieve.parse(pdu) }.getOrNull()
+        if (message != null) {
+            val from = message.from.orEmpty()
+            val text = listOfNotNull(message.subject).plus(message.parts.mapNotNull { runCatching { it.text() }.getOrNull() })
+                .joinToString("\n")
+            val action = runCatching { decide(from, text) }.getOrDefault(BlockAction.ALLOW)
+            if (action == BlockAction.BLOCK) {
+                runCatching { spam(from, ("[MMS] " + text).trim()) }
+                return Outcome.BLOCKED
+            }
+            if (runCatching { insert(message, action == BlockAction.SILENCE) }.getOrNull() != null) return Outcome.STORED
+        }
+        return if (keepRecovery(context, id, pdu)) Outcome.RECOVERY_KEPT else Outcome.RECOVERY_FAILED
+    }
+
+    /** Oldest recovery copies are dropped first so a stream of malformed MMS cannot fill the phone's storage. */
+    internal fun keepRecovery(context: Context, id: String, pdu: ByteArray): Boolean = runCatching {
+        require(MmsDownloader.validDownloadId(id) && pdu.size <= MAX_RECOVERY_BYTES)
+        val dir = MmsDownloader.dir(context)
+        val existing = dir.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(".pdu") }
+            .sortedWith(compareBy<File> { it.lastModified() }.thenBy { it.name }).toMutableList()
+        var total = existing.sumOf { it.length() }
+        while (existing.isNotEmpty() && (existing.size >= MAX_RECOVERY_FILES || total + pdu.size > MAX_RECOVERY_BYTES)) {
+            val oldest = existing.removeAt(0)
+            total -= oldest.length()
+            oldest.delete()
+        }
+        File(dir, "$id.pdu").writeBytes(pdu)
+    }.isSuccess
+}
+
+/** A failed decode or provider write preserves a bounded raw PDU. The callback is explicit and keyed by a generated id. */
 class MmsDownloadedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != MmsDownloader.ACTION_DONE) return
         val data = intent.data?.takeIf { it.scheme == "victorsms" && it.authority == "mms-download" } ?: return
         val id = data.pathSegments.singleOrNull()?.takeIf(MmsDownloader::validDownloadId) ?: return
+        val result = resultCode
+        val app = context.applicationContext
+        // Decoding up to 8 MiB and writing parts to the telephony provider must not run on the main thread.
+        val pending = goAsync()
+        executor.execute {
+            try {
+                handle(app, id, result)
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+
+    private fun handle(context: Context, id: String, result: Int) {
         val src = MmsDownloader.downloadFile(context, id)
         try {
-            if (resultCode == android.app.Activity.RESULT_OK && src.length() in 1..MmsRetrieve.MAX_PDU_BYTES.toLong()) {
+            if (result == android.app.Activity.RESULT_OK && src.length() in 1..MmsRetrieve.MAX_PDU_BYTES.toLong()) {
                 val pdu = src.inputStream().use { it.readNBytesCompat(MmsRetrieve.MAX_PDU_BYTES + 1) }
                 if (pdu.size > MmsRetrieve.MAX_PDU_BYTES) return
-                val inserted = runCatching { MmsRetrieve.parse(pdu)?.let { MmsStore.insertInbox(context, it) } }.getOrNull() != null
-                if (!inserted) {
-                    // Keep the original staged file if saving the recovery copy fails.
-                    val recovery = File(MmsDownloader.dir(context), "$id.pdu")
-                    if (runCatching { recovery.writeBytes(pdu) }.isFailure) return
-                }
+                // Keep the original staged file if saving the recovery copy fails.
+                if (MmsIngest.process(context, id, pdu) == MmsIngest.Outcome.RECOVERY_FAILED) return
             }
             src.delete()
         } catch (_: Exception) {
@@ -111,6 +173,10 @@ class MmsDownloadedReceiver : BroadcastReceiver() {
                 context.revokeUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             }
         }
+    }
+
+    private companion object {
+        val executor: java.util.concurrent.ExecutorService = java.util.concurrent.Executors.newSingleThreadExecutor()
     }
 
     private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {

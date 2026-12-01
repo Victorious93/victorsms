@@ -56,5 +56,7 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Voip unit tests
+        run: ./gradlew :app:testVoipDebugUnitTest --stacktrace
       - name: Assemble voip debug
         run: ./gradlew assembleVoipDebug --stacktrace
