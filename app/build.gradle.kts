@@ -112,6 +112,8 @@ dependencies {
     "standardImplementation"(libs.twilio.voice.android)
     "standardImplementation"(libs.firebase.messaging)
     "voipImplementation"("org.linphone:linphone-sdk-android:5.3.+")   // GPLv3; repo: download.linphone.org/maven_repository
+    // QR scanner for SIP provisioning (voip edition only). Apache-2.0; pulls com.google.zxing:core (Apache-2.0).
+    "voipImplementation"("com.journeyapps:zxing-android-embedded:4.3.0")
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation("junit:junit:4.13.2")
     // Android SQLite on the JVM (native mode) to verify the archive adapter; not a device.
