@@ -63,6 +63,8 @@ class MailRepository private constructor(private val context: Context) {
     } catch (e: Exception) { "${e.javaClass.simpleName}: ${e.message?.take(160)}" }
 
     /** Incremental sync of INBOX for every account. A failure in one account never blocks the others or the outbox. */
+    // Serialized: the background job and a manual refresh must not race on the same folder's sync state.
+    @Synchronized
     fun syncAll(): Map<String, String?> = storedAccounts().associate { s ->
         s.id to try {
             val acc = toAccount(s) ?: return@associate s.id to "no stored password"

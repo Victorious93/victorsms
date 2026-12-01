@@ -17,7 +17,8 @@ data class ExportOptions(
     /**
      * Prefix a cell that starts with `=`, `+`, `-`, `@`, tab or carriage return with an apostrophe so a spreadsheet shows it as text
      * instead of running it as a formula. Off by default because it changes the stored text: a file written with it on does not
-     * round-trip byte for byte.
+     * round-trip byte for byte. The app's export screen turns it on for CSV by default: message bodies, senders and provider ids
+     * come from other people and imported files, so they are untrusted spreadsheet input.
      */
     val spreadsheetSafe: Boolean = false,
     /** Text a bot drafted and the owner approved is part of the history; turn this off to export only the two people's own words. */
@@ -86,7 +87,7 @@ object Exporter {
 
     private fun fields(m: StoredMessage, options: ExportOptions): List<String> = listOf(
         Instant.ofEpochMilli(m.ts).toString(), m.direction.db, safe(m.sender, options), safe(m.body, options),
-        m.providerId.orEmpty(), m.author, m.origin,
+        safe(m.providerId.orEmpty(), options), m.author, m.origin,
     )
 
     private fun csvRow(m: StoredMessage, options: ExportOptions) = fields(m, options).joinToString(",") { csvCell(it) }

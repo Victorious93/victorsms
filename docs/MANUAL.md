@@ -369,6 +369,17 @@ While at least one email account is set up, Android checks INBOX for new mail ab
 
 Server: `VictorLinux/voip` (`victor-voip`), see its README. Phone: VictorSMS can parse the provisioning JSON that `victor-voip add-device` prints (TLS + required SRTP + pinned server certificate only; anything weaker is refused). In the **voip edition** the Linphone call engine now **pins the server certificate**: before registering, VictorSMS connects to your server, reads the certificate it presents, and registers only if its SHA-256 matches the pin from `add-device` (either the certificate fingerprint or the public-key fingerprint). A self-signed server is accepted only when it matches the pin; on a mismatch, an unreachable server or a bad pin, nothing is registered and the status line says why (it never shows the pin, password or certificate). Linphone is then given only that pinned certificate as its trusted root, and the phone's normal certificate store is not used. The edition compiles, but the engine, Telecom integration (`SipConnectionService`, own phone account) and the Settings → SIP / VoIP screen are **untested on a device and against a real server**. A server certificate issued by a CA whose certificate the server does not send may be refused (it fails closed). The standard edition has no SIP engine and says so. Linphone is GPLv3: enabling it requires relicensing VictorSMS (you chose this) and conflicts with the proprietary Twilio Voice SDK already linked, which needs a decision before release.
 
+### Setting up the SIP account (voip edition)
+
+Settings → **SIP / VoIP** → **Set up (scan QR or paste)** opens a guided setup screen (voip edition only; the standard edition keeps the plain paste box):
+
+1. On your server run `victor-voip add-device`. Either **Scan QR code** (the camera opens; VictorSMS asks for camera permission only then) or paste the JSON it printed. A `victor-voip:` prefix or a Markdown code fence around the JSON is accepted; anything over 4 KB, or anything that is not TLS + required SRTP + a valid SHA-256 pin, is refused with a short reason that never repeats what you pasted.
+2. Review the **server** (`host:port`), the **account**, and the **certificate pin** shown as `AB:CD:…` (the format `openssl x509 -fingerprint -sha256` prints). The password is never shown.
+3. Optional but recommended: **Test connection**. VictorSMS connects over TLS, reads the certificate the server presents and checks it against the pin (`CertPin`, the same check the call engine uses). It reports "Connected" or "Refused: <reason>"; no data is sent and nothing is trusted on a mismatch.
+4. Tick **This pin matches what victor-voip printed** and tap **Confirm and save**. The account is stored encrypted (Android Keystore, `EncryptedSharedPreferences`), then the phone account is registered and the engine starts.
+
+The screen blocks screenshots, and neither the password nor the pin is ever logged. Status: built and unit-tested on the JVM (parsing and validation); the screen, the scanner and the test connection have **not** been run on a device or against a real server.
+
 ## Conversation archive and import (built; not yet tried on a phone)
 
 *Victorious Framework. Status: the screens and engine are built and tested on a computer (JVM, an Android-SQLite simulation and a Compose
