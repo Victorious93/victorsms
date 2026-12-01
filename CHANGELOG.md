@@ -15,6 +15,7 @@
 - **CSV export:** *Safe to open in a spreadsheet* is now on by default, and it also covers the `id` column. Message text from other people can no longer run as a spreadsheet formula unless you untick it.
 - **Email attachments:** very long non-English file names are shortened to fit Android's file-name limit, so *Share / File-Manager* no longer fails on them.
 - **Mail sync:** the background job and a manual refresh no longer sync the same inbox at the same time.
+- **Export file handle:** a failed export now always closes the file you picked. On some Java/Android versions the file stayed open when the last write failed (an existing test caught it on JDK 17.0.16).
 - **CI:** the VoIP edition's unit tests now run in CI, not only its build.
 - Unit and Robolectric tests only. None of this has run on a real phone.
 
