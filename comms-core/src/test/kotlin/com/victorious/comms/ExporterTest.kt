@@ -78,6 +78,16 @@ class ExporterTest {
         assertTrue("ordinary text is untouched", safe.contains("has, a comma and a \"quote\""))
     }
 
+    @Test fun spreadsheetSafeAlsoCoversTheProviderIdAndSenderColumns() {
+        val (a, _) = newArchive()
+        val c = importInto(a, Fx.csv(tricky()))
+        a.recordLive(c, Direction.IN, "+15550001111", "@evil", "hello", ts = Fx.BASE + 20_000_000, providerId = "=HYPERLINK(\"http://x\")")
+        val rows = Csv.parse(export(a, c, ExportFormat.CSV, ExportOptions(spreadsheetSafe = true))).drop(1)
+        val live = rows.single { it[3] == "hello" }
+        assertEquals("'=HYPERLINK(\"http://x\")", live[4])
+        assertTrue(rows.none { it.any { cell -> cell.isNotEmpty() && cell[0] in "=+@" } })
+    }
+
     @Test fun botTextCanBeLeftOutAndIsLabelledWhenKept() {
         val (a, _) = newArchive()
         val conv = LiveIngest(a).run { record("+1 (555) 010-0151", "hi", Fx.BASE, Direction.IN); a.conversations().single().id }
