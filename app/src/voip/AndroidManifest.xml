@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- voip edition only: scan or paste a victor-voip provisioning code, confirm the pin, test, save encrypted. -->
+        <activity
+            android:name=".voip.SipProvisioningActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.VictorSMS" />
+    </application>
+</manifest>
