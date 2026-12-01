@@ -38,7 +38,7 @@ class SipProvisioningTest {
     @Test fun errorMessagesNeverEchoSecretsOrInput() {
         val missingPort = org.json.JSONObject(doc()).apply { remove("port") }.toString()
         val broken = "{\"password\":\"$pw\", \"server_cert_sha256\":\"$pin\""   // unterminated
-        for (raw in listOf(missingPort, broken, doc("password" to "short-$pin"))) {
+        for (raw in listOf(missingPort, broken, doc("port" to "x$pin"))) {
             val m = SipProvisioning.parse(raw).exceptionOrNull()?.message.orEmpty()
             assertTrue(m.isNotBlank())
             assertFalse(m, m.contains(pw) || m.contains(pin) || m.contains("sip.example.org"))
