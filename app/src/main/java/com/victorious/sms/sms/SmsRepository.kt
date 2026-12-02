@@ -29,10 +29,14 @@ data class SmsMessage(
     val unread: Boolean = false,
 )
 
-internal data class SmsInboxEntry(val id: Long, val threadId: Long, val address: String, val dateMs: Long, val unread: Boolean)
+internal data class SmsInboxEntry(
+    val id: Long, val threadId: Long, val address: String, val dateMs: Long, val unread: Boolean, val mms: Boolean = false,
+)
 
 /** Reads SMS threads from the Telephony provider and sends via SmsManager (user-initiated only). */
 class SmsRepository(private val context: Context) {
+    private companion object { const val MMS_FROM = 137 }
+
 
     fun isDefaultSmsApp(): Boolean = Telephony.Sms.getDefaultSmsPackage(context) == context.packageName
 
@@ -123,6 +127,56 @@ class SmsRepository(private val context: Context) {
             Telephony.Sms.Inbox.CONTENT_URI, arrayOf(Telephony.Sms._ID), unreadInThread, arrayOf(threadId.toString()), null,
         )?.use { !it.moveToFirst() } == true
     }
+
+    /** A received MMS row. Its date is in seconds in the provider; the sender comes from the address table (type From). */
+    internal fun mmsInboxEntry(id: Long): SmsInboxEntry? {
+        if (id <= 0 || !isDefaultSmsApp() || !canRead()) return null
+        val row = runCatching {
+            context.contentResolver.query(
+                Telephony.Mms.Inbox.CONTENT_URI,
+                arrayOf(Telephony.Mms._ID, Telephony.Mms.THREAD_ID, Telephony.Mms.DATE, Telephony.Mms.READ),
+                "${Telephony.Mms._ID} = ?", arrayOf(id.toString()), null,
+            )?.use { c -> if (c.moveToFirst()) arrayOf(c.getLong(0), c.getLong(1), c.getLong(2), c.getLong(3)) else null }
+        }.getOrNull() ?: return null
+        val from = runCatching {
+            context.contentResolver.query(
+                android.net.Uri.parse("content://mms/$id/addr"), arrayOf(Telephony.Mms.Addr.ADDRESS),
+                "${Telephony.Mms.Addr.TYPE} = ?", arrayOf(MMS_FROM.toString()), null,
+            )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        }.getOrNull().orEmpty()
+        return SmsInboxEntry(row[0], row[1], from, row[2] * 1000, row[3] == 0L, mms = true)
+    }
+
+    /** Marks this thread's received MMS up to [id] read. Newer MMS keep their unread state. */
+    internal fun markMmsReadThrough(threadId: Long, id: Long) {
+        if (threadId <= 0 || id <= 0 || !isDefaultSmsApp() || !canRead()) return
+        context.contentResolver.update(
+            Telephony.Mms.Inbox.CONTENT_URI,
+            ContentValues().apply {
+                put(Telephony.Mms.READ, 1)
+                put(Telephony.Mms.SEEN, 1)
+            },
+            "${Telephony.Mms.THREAD_ID} = ? AND ${Telephony.Mms.READ} = 0 AND ${Telephony.Mms._ID} <= ?",
+            arrayOf(threadId.toString(), id.toString()),
+        )
+    }
+
+    /** True when the thread still has an unread received SMS. */
+    internal fun hasUnreadSms(threadId: Long): Boolean = runCatching {
+        context.contentResolver.query(
+            Telephony.Sms.Inbox.CONTENT_URI, arrayOf(Telephony.Sms._ID),
+            "${Telephony.Sms.THREAD_ID} = ? AND ${Telephony.Sms.READ} = 0 AND ${Telephony.Sms.TYPE} = ${Telephony.Sms.MESSAGE_TYPE_INBOX}",
+            arrayOf(threadId.toString()), null,
+        )?.use { it.moveToFirst() } == true
+    }.getOrDefault(false)
+
+    /** True when the thread still has an unread received MMS. A provider without MMS counts as none. */
+    internal fun hasUnreadMms(threadId: Long): Boolean = runCatching {
+        context.contentResolver.query(
+            Telephony.Mms.Inbox.CONTENT_URI, arrayOf(Telephony.Mms._ID),
+            "${Telephony.Mms.THREAD_ID} = ? AND ${Telephony.Mms.READ} = 0", arrayOf(threadId.toString()), null,
+        )?.use { it.moveToFirst() } == true
+    }.getOrDefault(false)
 
     /** Refreshes a conversation when Android's inbox or a tracked carrier send changes. */
     fun observeMessages(threadId: Long, address: String): Flow<List<SmsMessage>> =

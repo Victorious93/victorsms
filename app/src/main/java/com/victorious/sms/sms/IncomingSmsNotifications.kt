@@ -59,9 +59,24 @@ internal object IncomingSmsNotifications {
 
     @Synchronized
     fun postForStoredMessage(context: Context, stored: Uri) {
-        val notifications = manager(context)
-        if (!notifications.areNotificationsEnabled()) return
+        if (!manager(context).areNotificationsEnabled()) return
         val entry = SmsRepository(context).inboxEntry(ContentUris.parseId(stored)) ?: return
+        post(context, entry)
+    }
+
+    /**
+     * Same alert for a received MMS that the block list allowed (silenced and blocked MMS never get here). One alert per
+     * conversation is shared with SMS, so a picture and a text from the same thread replace each other instead of stacking.
+     */
+    @Synchronized
+    fun postForStoredMms(context: Context, mmsId: Long) {
+        if (!manager(context).areNotificationsEnabled()) return
+        val entry = SmsRepository(context).mmsInboxEntry(mmsId) ?: return
+        post(context, entry)
+    }
+
+    private fun post(context: Context, entry: SmsInboxEntry) {
+        val notifications = manager(context)
         if (!entry.unread || entry.threadId <= 0 || entry.address.isBlank()) return
         createChannel(context)
         if (notifications.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE) return
@@ -73,6 +88,7 @@ internal object IncomingSmsNotifications {
         val markRead = PendingIntent.getBroadcast(context, 0,
             Intent(context, IncomingSmsReadReceiver::class.java).setAction(MARK_READ).setData(target),
             PendingIntent.FLAG_IMMUTABLE)
+        // The same generic words for SMS and MMS: neither the kind of message, the sender nor any content is shown.
         val label = context.getString(R.string.incoming_sms_title)
         val publicVersion = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_sms_alert)
@@ -99,20 +115,37 @@ internal object IncomingSmsNotifications {
     // Serialize posting and clearing so a newly delivered text cannot lose its alert to an older read action.
     @Synchronized
     fun markRead(context: Context, threadId: Long, throughId: Long) {
-        if (SmsRepository(context).markReadThrough(threadId, throughId)) {
+        val repo = SmsRepository(context)
+        if (repo.markReadThrough(threadId, throughId) && !repo.hasUnreadMms(threadId)) {
             manager(context).cancel(tag(threadId), NOTIFICATION_ID)
         }
     }
 
-    fun resolveTarget(context: Context, target: Uri?): SmsInboxEntry? {
-        if (target?.scheme != "victorsms" || target.authority != "incoming-sms") return null
-        val id = target.pathSegments.firstOrNull()?.toLongOrNull() ?: return null
-        return SmsRepository(context).inboxEntry(id)?.takeIf { entry ->
-            entry.threadId > 0 && entry.address.isNotBlank() && targetUri(entry) == target
+    /** The alert's own Mark read: marks the SMS or MMS it points at (and older ones in the thread), never newer ones. */
+    @Synchronized
+    fun markRead(context: Context, entry: SmsInboxEntry) {
+        if (!entry.mms) return markRead(context, entry.threadId, entry.id)
+        val repo = SmsRepository(context)
+        repo.markMmsReadThrough(entry.threadId, entry.id)
+        if (!repo.hasUnreadMms(entry.threadId) && !repo.hasUnreadSms(entry.threadId)) {
+            manager(context).cancel(tag(entry.threadId), NOTIFICATION_ID)
         }
     }
 
-    private fun targetUri(entry: SmsInboxEntry): Uri = Uri.Builder().scheme("victorsms").authority("incoming-sms")
+    fun resolveTarget(context: Context, target: Uri?): SmsInboxEntry? {
+        if (target?.scheme != "victorsms" || target.authority !in setOf(SMS_TARGET, MMS_TARGET)) return null
+        val id = target.pathSegments.firstOrNull()?.toLongOrNull() ?: return null
+        val repo = SmsRepository(context)
+        val entry = if (target.authority == MMS_TARGET) repo.mmsInboxEntry(id) else repo.inboxEntry(id)
+        return entry?.takeIf { e ->
+            e.threadId > 0 && e.address.isNotBlank() && targetUri(e) == target
+        }
+    }
+
+    private const val SMS_TARGET = "incoming-sms"
+    private const val MMS_TARGET = "incoming-mms"
+
+    private fun targetUri(entry: SmsInboxEntry): Uri = Uri.Builder().scheme("victorsms").authority(if (entry.mms) MMS_TARGET else SMS_TARGET)
         .appendPath(entry.id.toString()).appendPath(entry.threadId.toString()).appendPath(entry.dateMs.toString()).build()
 
     private fun tag(threadId: Long): String = "incoming_sms:$threadId"
@@ -127,7 +160,7 @@ class IncomingSmsReadReceiver : BroadcastReceiver() {
             try {
                 runCatching {
                     val entry = IncomingSmsNotifications.resolveTarget(context, intent.data) ?: return@runCatching
-                    IncomingSmsNotifications.markRead(context, entry.threadId, entry.id)
+                    IncomingSmsNotifications.markRead(context, entry)
                 }
             } finally {
                 pending.finish()
