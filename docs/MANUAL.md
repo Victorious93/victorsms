@@ -71,7 +71,11 @@ not decide or run fleet actions itself.
 3. For a new carrier SMS, tap the alert to open its conversation, or tap **Mark read**.
    Each conversation has one alert. Sender and message text stay inside VictorSMS. Blocked and
    silenced texts do not raise these alerts. Use **Settings → Incoming SMS notifications**
-   to change Android's notification settings for these alerts.
+   to change Android's notification settings for these alerts. A received MMS (picture or
+   voice note) raises the same alert, with the same words, and shares the conversation's one
+   alert. Its **Mark read** marks that MMS and older ones in the conversation read and needs the
+   phone unlocked. VictorSMS's own conversation screen does not show MMS content yet, so open
+   it in another SMS app or use **Mark read**.
 4. Type in the box and tap **Send**. VictorSMS only sends SMS when you tap Send (or approve a
    remote request, see below).
 5. Links like `sms:` / `smsto:` from other apps open a new message. "Reply with text" on incoming
@@ -359,7 +363,11 @@ A paired DroidCommand can hand an SMS/email **draft** to VictorSMS (pair it unde
 
 ## MMS
 
-VictorSMS parses the MMS WAP push and starts the carrier download (`SmsManager.downloadMultimediaMessage`). When the download finishes, it decodes the message (sender, recipients, subject, date, text and attachment parts) and inserts it into the phone's MMS store, so it shows up like any other MMS. If decoding or the insert fails, the raw message is kept on the phone for a later retry and is never guessed at. **Not implemented:** sending MMS from the SIM (alias MMS goes through Twilio). Needs a SIM with MMS service to verify on a real phone.
+VictorSMS parses the MMS WAP push and starts the carrier download (`SmsManager.downloadMultimediaMessage`). When the download finishes, it decodes the message (sender, recipients, subject, date, text and attachment parts) and inserts it into the phone's MMS store, so it shows up like any other MMS. If decoding or the insert fails, the raw message is kept on the phone for a later retry and is never guessed at (at most 20 copies / 32 MiB, oldest dropped first). MMS from a number or keyword set to *Block* go to the spam folder instead (text only); *Silence* stores them as read with no alert.
+
+**Sending carrier MMS** (pictures and voice notes, from the conversation's MMS composer or an approved assistant draft): just before handing the MMS to Android, VictorSMS saves it in the phone's MMS store as *outbox*, with its caption, attachments, recipient and the SIM it goes out on. Android does not do this for the default SMS app. When Android reports the result, the message moves to *sent* or *failed* once. If the phone already has a row for the same message, VictorSMS reuses it instead of adding a second copy. "Sent" means the carrier accepted it, not that it was delivered.
+
+Needs a SIM with MMS service to verify on a real phone. None of this has run on one yet.
 
 ## Background mail sync
 

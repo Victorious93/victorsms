@@ -8,6 +8,12 @@
 - Track Android send callbacks and carrier delivery reports for every SMS segment. The conversation and **Settings → SMS activity** show sending, sent, partial, failed and unknown outcomes.
 - Preserve the selected recipient and SIM for a scheduled text. If the recipient changes or the selected SIM becomes inactive, the text is held back.
 
+### Added (carrier MMS, 2 December 2026)
+
+- **Sent MMS are saved:** pictures and voice notes you send over the carrier now appear in the phone's MMS store (and other SMS apps). They are saved as *outbox* with the SIM used, then marked *sent* or *failed* when Android reports the result. A message the phone already saved is never added twice. Fixes review bug 9.
+- **Incoming MMS alert:** an allowed received MMS raises the same private alert as an SMS. It shows no sender, content or message type, uses one alert per conversation, and *Mark read* needs the phone unlocked. Blocked and silenced MMS stay quiet.
+- Robolectric tests against an in-memory MMS provider. Nothing here has run on a real phone or carrier.
+
 ### Fixed (review of #33–#51, 1 December 2026)
 
 - **Blocked senders' MMS:** a downloaded MMS from a number or keyword rule set to *Block* is no longer written to the system inbox; it goes to the app-private spam folder like a blocked SMS (text only, media is not kept). *Silence* stores it as already read.
