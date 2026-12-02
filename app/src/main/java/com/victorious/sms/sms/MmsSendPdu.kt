@@ -42,23 +42,37 @@ object MmsSendPdu {
         out.write(0x8A); out.write(0x80) // personal
         out.write(0x84); out.write(0xA3) // application/vnd.wap.multipart.mixed
         out.uintvar(attachments.size + if (text.isNotEmpty()) 1 else 0)
-        if (text.isNotEmpty()) out.part(0x83, "caption.txt", text, utf8 = true)
+        if (text.isNotEmpty()) out.part(0x83, CAPTION_NAME, text, utf8 = true)
         attachments.forEachIndexed { index, item ->
             require(item.mime in supportedTypes) { "Unsupported MMS media type." }
             require(matchesSignature(item)) { "Media data does not match its declared format." }
-            val suffix = when (item.mime) {
-                "image/jpeg" -> "jpg"
-                "image/png" -> "png"
-                "image/gif" -> "gif"
-                "audio/amr" -> "amr"
-                "audio/mpeg" -> "mp3"
-                else -> "m4a"
-            }
-            val name = (if (item.mime.startsWith("image/")) "image-" else "audio-") + "${index + 1}.$suffix"
+            val name = partName(index, item.mime)
             out.part(media[item.mime], name, item.bytes, literalType = item.mime)
             require(out.size() <= maxBytes) { "Encoded MMS exceeds the carrier size limit." }
         }
         return out.toByteArray()
+    }
+
+    const val CAPTION_NAME = "caption.txt"
+
+    /** The part name [encodeMedia] gives attachment [index]; the sent-MMS record uses the same names. */
+    fun partName(index: Int, mime: String): String {
+        val suffix = when (mime) {
+            "image/jpeg" -> "jpg"
+            "image/png" -> "png"
+            "image/gif" -> "gif"
+            "audio/amr" -> "amr"
+            "audio/mpeg" -> "mp3"
+            else -> "m4a"
+        }
+        return (if (mime.startsWith("image/")) "image-" else "audio-") + "${index + 1}.$suffix"
+    }
+
+    /** The parts of the packet [encodeMedia] builds, in the same order, for the provider record. */
+    fun parts(caption: String, attachments: List<Media>): List<MmsStore.OutgoingPart> {
+        val text = caption.toByteArray(Charsets.UTF_8)
+        return listOfNotNull(if (text.isNotEmpty()) MmsStore.OutgoingPart("text/plain", CAPTION_NAME, text) else null) +
+            attachments.mapIndexed { i, m -> MmsStore.OutgoingPart(m.mime, partName(i, m.mime), m.bytes) }
     }
 
     internal fun matchesSignature(item: Media): Boolean {
