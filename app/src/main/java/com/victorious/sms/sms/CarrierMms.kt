@@ -121,6 +121,8 @@ internal object CarrierMms {
 
     internal fun journal(ctx: Context): MmsSendStore = store(ctx.applicationContext)
 
+    internal fun resetForTests() { journal = null }
+
     fun recent(ctx: Context, address: String): List<MmsReceipt> = store(ctx).recent(CarrierSms.normalize(address))
 
     fun complete(ctx: Context, intent: Intent, result: Int) {

@@ -104,6 +104,7 @@ internal object MmsIngest {
         decide: (String, String) -> BlockAction = { from, text -> Blocklist(context).decideSms(from, text) },
         spam: (String, String) -> Unit = { from, text -> SpamFolder(context).add(SpamMessage(from, text, System.currentTimeMillis())) },
         insert: (MmsMessage, Boolean) -> Long? = { m, read -> MmsStore.insertInbox(context, m, read = read) },
+        notify: (Long) -> Unit = { id -> IncomingSmsNotifications.postForStoredMms(context, id) },
     ): Outcome {
         val message = runCatching { MmsRetrieve.parse(pdu) }.getOrNull()
         if (message != null) {
@@ -115,7 +116,12 @@ internal object MmsIngest {
                 runCatching { spam(from, ("[MMS] " + text).trim()) }
                 return Outcome.BLOCKED
             }
-            if (runCatching { insert(message, action == BlockAction.SILENCE) }.getOrNull() != null) return Outcome.STORED
+            val stored = runCatching { insert(message, action == BlockAction.SILENCE) }.getOrNull()
+            if (stored != null) {
+                // Only an allowed MMS alerts; a silenced one is stored read and stays quiet, like SMS.
+                if (action == BlockAction.ALLOW) runCatching { notify(stored) }
+                return Outcome.STORED
+            }
         }
         return if (keepRecovery(context, id, pdu)) Outcome.RECOVERY_KEPT else Outcome.RECOVERY_FAILED
     }
