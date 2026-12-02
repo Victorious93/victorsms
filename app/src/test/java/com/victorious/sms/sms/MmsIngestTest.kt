@@ -60,6 +60,20 @@ class MmsIngestTest {
         assertTrue(seen.contains("WIN a prize"))
     }
 
+    @Test fun onlyAnAllowedStoredMmsRaisesTheAlert() {
+        val alerts = mutableListOf<Long>()
+        for ((action, expectAlert) in listOf(BlockAction.ALLOW to true, BlockAction.SILENCE to false, BlockAction.BLOCK to false)) {
+            alerts.clear()
+            MmsIngest.process(ctx, id, pdu("+15550004444", "pic"), decide = { _, _ -> action }, spam = { _, _ -> },
+                insert = { _, _ -> 42L }, notify = { alerts += it })
+            assertEquals(action.name, if (expectAlert) listOf(42L) else emptyList<Long>(), alerts)
+        }
+        alerts.clear()
+        MmsIngest.process(ctx, id, pdu("+15550004444", "pic"), decide = { _, _ -> BlockAction.ALLOW }, spam = { _, _ -> },
+            insert = { _, _ -> null }, notify = { alerts += it })
+        assertTrue("no alert when the provider refused the MMS", alerts.isEmpty())
+    }
+
     @Test fun undecodablePduKeepsOneBoundedRecoveryCopy() {
         val out = MmsIngest.process(ctx, id, byteArrayOf(1, 2, 3), decide = { _, _ -> BlockAction.ALLOW }, spam = { _, _ -> }, insert = { _, _ -> 1L })
         assertEquals(MmsIngest.Outcome.RECOVERY_KEPT, out)

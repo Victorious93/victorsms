@@ -32,7 +32,10 @@ internal object CarrierMms {
         }
     }
 
-    data class Prepared(val key: String, val address: String, val sim: SmsSim, val packet: ByteArray)
+    data class Prepared(
+        val key: String, val address: String, val sim: SmsSim, val packet: ByteArray,
+        val parts: List<MmsStore.OutgoingPart> = emptyList(),
+    )
 
     @Suppress("DEPRECATION")
     private fun manager(ctx: Context, id: Int): SmsManager =
@@ -52,7 +55,8 @@ internal object CarrierMms {
         require(ctx.checkSelfPermission(Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) { "Allow SMS sending in Android settings." }
         val sim = SmsSubscriptions(ctx).resolve(requestedSim)
         val to = CarrierSms.normalize(address)
-        return Prepared(key, to, sim, MmsSendPdu.encodeMedia(to, key, caption, attachments, packetLimit(manager(ctx, sim.id))))
+        val packet = MmsSendPdu.encodeMedia(to, key, caption, attachments, packetLimit(manager(ctx, sim.id)))
+        return Prepared(key, to, sim, packet, MmsSendPdu.parts(caption, attachments))
     }
 
     private fun file(ctx: Context, key: String): File {
@@ -87,6 +91,8 @@ internal object CarrierMms {
         require(cacheBytes + packet.size <= 40L * 1024 * 1024) { "MMS staging is full. Review unresolved sends before continuing." }
         val (receipt, claimed) = db.claim(key, address, sim, digest, System.currentTimeMillis())
         if (!claimed) return receipt
+        // Default SMS app: Android does not save this MMS for us, so record it in the outbox first (never logged).
+        recordOutgoing(app, db, prepared)
         try {
             check(staged.parentFile?.let { it.isDirectory || it.mkdirs() } == true)
             staged.outputStream().use { it.write(packet) }
@@ -105,6 +111,18 @@ internal object CarrierMms {
         return db.get(key) ?: receipt
     }
 
+    /** Writes the provider outbox row once per claimed key. A failure here never blocks or repeats the send. */
+    internal fun recordOutgoing(ctx: Context, db: MmsSendStore, prepared: Prepared) {
+        if (prepared.parts.isEmpty() || db.providerId(prepared.key) != null) return
+        runCatching {
+            MmsStore.insertOutgoing(ctx, prepared.key, prepared.address, prepared.sim.id, prepared.parts)?.let { db.attachProvider(prepared.key, it) }
+        }
+    }
+
+    internal fun journal(ctx: Context): MmsSendStore = store(ctx.applicationContext)
+
+    internal fun resetForTests() { journal = null }
+
     fun recent(ctx: Context, address: String): List<MmsReceipt> = store(ctx).recent(CarrierSms.normalize(address))
 
     fun complete(ctx: Context, intent: Intent, result: Int) {
@@ -113,7 +131,9 @@ internal object CarrierMms {
         val key = data.pathSegments.singleOrNull()?.takeIf(keyPattern::matches) ?: return
         val db = store(ctx)
         if (db.get(key) == null) return
-        db.complete(key, result)
+        if (db.complete(key, result)) {
+            db.providerId(key)?.let { MmsStore.finishOutgoing(ctx, it, result == android.app.Activity.RESULT_OK) }
+        }
         val staged = file(ctx, key)
         runCatching { ctx.revokeUriPermission(uri(ctx, staged), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         staged.delete()

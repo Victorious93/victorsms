@@ -33,6 +33,18 @@ internal class MmsSendStore(private val db: SqlDb) {
             result INTEGER, uncertain INTEGER NOT NULL DEFAULT 0
         )""")
         db.exec("CREATE INDEX IF NOT EXISTS mms_sends_address ON mms_sends(address, created_at)")
+        // Added with the sent-MMS provider record; older journals gain the column in place.
+        if (db.rows("PRAGMA table_info(mms_sends)").none { it["name"] == "provider_id" }) {
+            db.exec("ALTER TABLE mms_sends ADD COLUMN provider_id INTEGER")
+        }
+    }
+
+    /** The Telephony MMS row that mirrors this send, if VictorSMS wrote one. */
+    fun providerId(key: String): Long? =
+        db.one("SELECT provider_id FROM mms_sends WHERE request_key=?", key)?.get("provider_id")?.toLongOrNull()
+
+    fun attachProvider(key: String, id: Long) {
+        db.update("UPDATE mms_sends SET provider_id=? WHERE request_key=? AND provider_id IS NULL", id, key)
     }
 
     fun claim(key: String, address: String, sim: SmsSim, digest: String, now: Long): Pair<MmsReceipt, Boolean> = db.tx {
