@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.4.0 — debug-signed pre-release, 3 December 2026
+
+Everything below shipped in this pre-release. Nothing in it has run on a real device.
+Highlights: carrier MMS (send, receive, inline in the conversation), per-message SIM selection and send-outcome tracking, the remote action log, Matrix rooms ordered by latest activity, and review fixes.
+
 ### Changed (remote action log covers more, 3 December 2026)
 
 - The remote action log now also records settings export and import (including your approve or deny), desktop drafts (received, then your Send or Decline), and assistant archive reads. Repeated identical reads from one app merge into a single line with a count.
