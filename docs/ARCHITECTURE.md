@@ -219,7 +219,7 @@ Spec: `Victorious93/droidcommand-AI` `docs/specs/UNIFIED_BACKUP.md` (DCA #236).
 - **Unified inbox:** SMS threads plus Matrix rooms from every account, with a source badge.
   Bridged-network detection is a hero-user-id prefix heuristic (`BridgeDetector`); the
   `m.bridge` / `uk.half-shot.bridge` state event is read first and the heuristic is the fallback
-  (`MatrixManager.bridgeSource`). Matrix rooms are still ordered by name, not by recency.
+  (`MatrixManager.bridgeSource`). Matrix rooms are ordered by the time of their latest event (`Room.latestEvent`, `RoomRecency`); rooms with no event sort last by name. Future timestamps are capped at now + 5 minutes. Not run against a real homeserver.
 - Bridges are self-hosted (AGPL-3.0, server-side only); see `docs/BRIDGES.md`.
 - The fleet SMS trigger (whitelist + code word → droidcommand-AI) is built (`SmsRemoteTrigger`,
   called after delivery in `SmsDeliverReceiver`). Off by default; forwards only. Not device-tested.
