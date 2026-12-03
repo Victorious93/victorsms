@@ -182,6 +182,16 @@ class SmsRepository(private val context: Context) {
     fun observeMessages(threadId: Long, address: String): Flow<List<SmsMessage>> =
         smsChanges().combine(CarrierSms.revisions) { _, _ -> conversationMessages(threadId, address) }.flowOn(Dispatchers.IO)
 
+    /** MMS for one conversation, refreshed when the system MMS store or a tracked MMS send changes. */
+    internal fun observeMms(threadId: Long): Flow<List<MmsThreadItem>> = callbackFlow {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) { trySend(Unit) }
+        }
+        val registered = runCatching { context.contentResolver.registerContentObserver(Telephony.Mms.CONTENT_URI, true, observer) }.isSuccess
+        trySend(Unit)
+        awaitClose { if (registered) context.contentResolver.unregisterContentObserver(observer) }
+    }.conflate().map { runCatching { MmsThreadReader(context).read(threadId) }.getOrDefault(emptyList()) }.flowOn(Dispatchers.IO)
+
     private fun smsChanges(): Flow<Unit> = callbackFlow {
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) { trySend(Unit) }

@@ -69,6 +69,8 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
     var selectedSim by remember(to) { mutableStateOf(subscriptions.preferred(to)) }
     var status by remember { mutableStateOf<String?>(null) }
     var showMms by remember { mutableStateOf(false) }
+    var mmsItems by remember(threadId) { mutableStateOf(emptyList<com.victorious.sms.sms.MmsThreadItem>()) }
+    val mmsReader = remember { com.victorious.sms.sms.MmsThreadReader(ctx) }
     var mmsReceipts by remember(to) { mutableStateOf(emptyList<MmsReceipt>()) }
     LaunchedEffect(to) {
         while (true) {
@@ -101,6 +103,16 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
             }
         }
     }
+    LaunchedEffect(threadId, lifecycle) {
+        if (threadId > 0) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            repo.observeMms(threadId).collect { items ->
+                mmsItems = items
+                // Reading the thread marks its received MMS read, like its texts.
+                val last = items.filter { !it.outgoing }.maxOfOrNull { it.id }
+                if (last != null) withContext(Dispatchers.IO) { runCatching { repo.markMmsReadThrough(threadId, last); IncomingSmsNotifications.markRead(ctx, repo.mmsInboxEntry(last) ?: return@runCatching) } }
+            }
+        }
+    }
     // Alias messages with this person (both directions), fetched from Twilio. Never logged.
     LaunchedEffect(to, twilio.aliases) {
         while (twilio.isSet() && twilio.aliases.isNotEmpty() && to.isNotBlank()) {
@@ -115,7 +127,7 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
             delay(30_000)
         }
     }
-    val shown = (msgs + aliasMsgs).distinctBy { it.id }.sortedBy { it.dateMs }
+    val shown = mergeThread((msgs + aliasMsgs).distinctBy { it.id }, mmsItems)
     val now = receiptClock(msgs.mapNotNull { it.receipt })
     Column(Modifier.fillMaxSize().background(Charcoal).safeDrawingPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -135,7 +147,14 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp))
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), reverseLayout = true) {
-            items(shown.asReversed(), key = { it.id }) { m ->
+            items(shown.asReversed(), key = { it.key }) { entry ->
+                val mmsItem = entry.mms
+                if (mmsItem != null) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                        horizontalAlignment = if (mmsItem.outgoing) Alignment.End else Alignment.Start) { MmsBubble(mmsItem, mmsReader) }
+                    return@items
+                }
+                val m = entry.sms!!
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                     horizontalAlignment = if (m.outgoing) Alignment.End else Alignment.Start) {
                     Text(m.body, color = MaterialTheme.colorScheme.onBackground,
@@ -274,3 +293,14 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
         )
     }
 }
+
+
+/** One row of the thread: a text or an MMS. [key] is unique across both, since their ids come from different tables. */
+internal class ThreadEntry(val sms: SmsMessage?, val mms: com.victorious.sms.sms.MmsThreadItem?) {
+    val key: String get() = if (mms != null) "m${mms.id}" else "s${sms!!.id}"
+    val dateMs: Long get() = mms?.dateMs ?: sms!!.dateMs
+}
+
+/** Texts and MMS in date order; equal times keep texts before MMS so the order is stable. */
+internal fun mergeThread(sms: List<SmsMessage>, mms: List<com.victorious.sms.sms.MmsThreadItem>): List<ThreadEntry> =
+    (sms.map { ThreadEntry(it, null) } + mms.map { ThreadEntry(null, it) }).sortedWith(compareBy<ThreadEntry> { it.dateMs }.thenBy { if (it.mms != null) 1 else 0 })
