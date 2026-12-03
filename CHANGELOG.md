@@ -8,6 +8,11 @@
 - Track Android send callbacks and carrier delivery reports for every SMS segment. The conversation and **Settings → SMS activity** show sending, sent, partial, failed and unknown outcomes.
 - Preserve the selected recipient and SIM for a scheduled text. If the recipient changes or the selected SIM becomes inactive, the text is held back.
 
+### Added (MMS in the conversation view, 2 December 2026)
+
+- Received and sent MMS now show inline in the conversation, merged with texts by date: picture thumbnails (tap to enlarge), a play button for voice notes and audio, caption text, a placeholder for unsupported parts, and *sending / sent / failed* with the SIM for your own MMS. MMS from blocked numbers are hidden. Reading the conversation marks its received MMS read.
+- Reads are bounded (pictures 4 MiB, audio 1 MiB, 16 parts, 200 MMS), off the main thread, and only when an item is shown. Robolectric tests; not run on a real phone.
+
 ### Added (carrier MMS, 2 December 2026)
 
 - **Sent MMS are saved:** pictures and voice notes you send over the carrier now appear in the phone's MMS store (and other SMS apps). They are saved as *outbox* with the SIM used, then marked *sent* or *failed* when Android reports the result. A message the phone already saved is never added twice. Fixes review bug 9.
