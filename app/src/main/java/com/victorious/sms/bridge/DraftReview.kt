@@ -85,6 +85,12 @@ object DraftReview {
         }
     }
 
+    /** One audit line for the owner's decision on a desktop draft. Names the app and the outcome only; never the text or the recipient. */
+    fun audit(ctx: Context, d: IncomingDraft, outcome: String) {
+        AuditTrail.ensureLoaded(ctx)
+        AuditTrail.record(d.caller.packageName, if (d.conversation == null) DraftCapability.OP_DELIVER else DraftCapability.OP_FROM_ARCHIVE, outcome)
+    }
+
     fun intent(ctx: Context, d: IncomingDraft): Intent =
         Intent(ctx, ReviewDraftActivity::class.java)
             .setData(Uri.Builder().scheme("victorsms").authority("draft")
@@ -331,7 +337,9 @@ class ReviewDraftActivity : ComponentActivity() {
                                 try {
                                     outcome = withContext(Dispatchers.IO) {
                                         DraftHandoff.approve(d.draftId, System.currentTimeMillis(), d.caller.packageName) { x ->
-                                            DraftReview.submit(applicationContext, x, acct, text, selectedSim)
+                                            DraftReview.submit(applicationContext, x, acct, text, selectedSim).also { result ->
+                                                DraftReview.audit(applicationContext, x, AuditOutcomes.draftApproval(result.first))
+                                            }
                                         }
                                     }
                                     status = d.detail
@@ -349,7 +357,10 @@ class ReviewDraftActivity : ComponentActivity() {
                             busy = true
                             scope.launch {
                                 try {
-                                    withContext(Dispatchers.IO) { DraftHandoff.decline(d.draftId, d.caller.packageName) }
+                                    withContext(Dispatchers.IO) {
+                                        DraftHandoff.decline(d.draftId, d.caller.packageName)
+                                        DraftReview.audit(applicationContext, d, "declined")
+                                    }
                                     NotificationManagerCompat.from(this@ReviewDraftActivity).cancel(DraftReview.notificationId(d))
                                     finish()
                                 } catch (e: CancellationException) {

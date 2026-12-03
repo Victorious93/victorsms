@@ -130,13 +130,26 @@ object ConfigOps {
     }
 
     fun approve(context: Context, importId: String) {
-        decide(importId, true, System.currentTimeMillis()) { AppConfigStore(context).apply(it) }
+        val before = pending[importId]
+        val wasPending = before?.state == ImportState.PENDING
+        val state = decide(importId, true, System.currentTimeMillis()) { AppConfigStore(context).apply(it) }
         NotificationManagerCompat.from(context).cancel(importId.hashCode())
+        if (wasPending) audit(context, before?.callerPackage, state)
     }
 
     fun deny(context: Context, importId: String) {
-        decide(importId, false, System.currentTimeMillis()) {}
+        val before = pending[importId]
+        val wasPending = before?.state == ImportState.PENDING
+        val state = decide(importId, false, System.currentTimeMillis()) {}
         NotificationManagerCompat.from(context).cancel(importId.hashCode())
+        if (wasPending) audit(context, before?.callerPackage, state)
+    }
+
+    /** One audit line for the owner's decision. Names the app and the outcome only; never the changed values. */
+    private fun audit(context: Context, callerPackage: String?, state: ImportState?) {
+        val outcome = AuditOutcomes.importDecision(state) ?: return
+        AuditTrail.ensureLoaded(context)
+        AuditTrail.record(callerPackage ?: "unknown", ConfigCapabilities.IMPORT, outcome)
     }
 
     private fun sweep(nowMs: Long) {

@@ -260,9 +260,10 @@ You can deny any optional permission; the related feature simply stays off.
 ## Fleet integration
 
 - **Remote control is OFF by default.** You must enable it in settings and can revoke it any time.
-  Remote texts and relay calls are written to an audit log (Settings → Remote action log; built,
-  not compiled or device-tested). It records who asked, what, and the outcome, never numbers or
-  message text. Config import, draft hand-over and archive reads are not logged yet.
+  Remote texts, relay calls, settings export and import, desktop drafts and assistant archive reads
+  are written to an audit log (Settings → Remote action log; built, not device-tested). It records
+  who asked, what, and the outcome, never numbers, message text or setting values. Requests from
+  apps that are not paired or not allowed are not logged yet.
 - **SMS-triggered flow (built, not device-tested):** Settings → SMS remote-command trigger
   (off by default). An incoming SMS is treated as a fleet trigger only when **both** are true:
   1. the sender is on your **sender whitelist**, **and**

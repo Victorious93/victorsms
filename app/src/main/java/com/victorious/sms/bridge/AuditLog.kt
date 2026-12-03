@@ -104,6 +104,27 @@ class AuditLog(private val store: PendingStore, private val maxEntries: Int = MA
     }
 }
 
+/** The outcome words written to the audit log, in one place so every flow names the same thing the same way. */
+object AuditOutcomes {
+    /** The owner pressed Send on a desktop draft. DECLINED here means the app's permission was withdrawn first. */
+    fun draftApproval(state: DraftState): String = when (state) {
+        DraftState.SUBMITTED -> "approved_submitted"
+        DraftState.DECLINED -> "blocked_by_policy"
+        else -> "approved_" + state.name.lowercase()
+    }
+
+    /** The state a config import reached when the owner decided, or null when nothing was decided (so nothing is logged). */
+    fun importDecision(state: ImportState?): String? = when (state) {
+        ImportState.APPLIED -> "approved"
+        ImportState.DENIED -> "denied"
+        ImportState.EXPIRED -> "expired"
+        ImportState.PENDING, null -> null
+    }
+
+    /** A read-style reply: "ok", or "rejected_<code>". */
+    fun reply(ok: Boolean, error: String?): String = if (ok) "ok" else "rejected_" + (error?.takeIf { it.isNotBlank() } ?: "unknown")
+}
+
 /**
  * Process-wide audit log for remote actions. Recording never throws and never blocks the action it describes:
  * if the log is unavailable the action still proceeds. Before [ensureLoaded] (and in plain unit tests) it is a no-op.

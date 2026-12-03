@@ -642,11 +642,14 @@ where it was written; the pull request's CI is the first compile). Never run on 
 
 - `bridge/AuditLog.kt`: `AuditLog` (bounded, durable, on `PendingStore`) and `AuditTrail` (process-wide; a no-op until
   loaded; recording never throws, so a log failure cannot block the action).
-- Hooks: `RemoteSmsQueue.submit/approve/deny` and `RemoteCallQueue.submit/approve/deny`. One line per decision; a
-  repeated approve or deny of an already-decided request writes nothing.
+- Hooks: `RemoteSmsQueue.submit/approve/deny`, `RemoteCallQueue.submit/approve/deny`, `ConfigOps.approve/deny`, the
+  `config.export` / `config.import` / draft-deliver / archive-read branches of `BridgeService`, and the draft Send and
+  Decline buttons (`DraftReview.audit`). One line per decision; a repeated approve or deny of an already-decided
+  request writes nothing. Outcome words live in `AuditOutcomes`.
 - Stored fields: time, source (package name or `phone:<name>`), op, outcome, merge count. Fields are stripped of control
   characters and cut to 64 characters because peers choose some of them. No number, no body.
 - Storage: `EncryptedPendingStore("audit_log")`, falling back to memory if the Keystore is unavailable (as the queues do).
-- Not covered: config import, draft hand-over, archive reads, and authorization failures (`not_paired`). Logging
-  unauthenticated callers would let any app fill the log, so that needs a separate rate limit first.
+- Not covered: authorization failures (`not_paired`, `permission_denied`) and the read-only status polls
+  (`sms.send.status`, `message.draft.status`, `config.import.status`). Logging unauthenticated callers would let any
+  app fill the log, so that needs a separate rate limit first. Repeated archive reads by one app merge into one counted line.
 - Screen: Settings → Remote action log (`AuditLogScreen`).
