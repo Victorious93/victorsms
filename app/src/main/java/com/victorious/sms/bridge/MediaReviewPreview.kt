@@ -53,8 +53,8 @@ internal object MediaReviewPreview {
     }
 
     /** Local, read-only playback source. Never writes a temporary audio file. */
-    class AudioBytes(private val bytes: ByteArray) : MediaDataSource() {
-        init { require(bytes.isNotEmpty() && bytes.size <= DraftHandoff.MAX_INLINE_MEDIA) }
+    class AudioBytes(private val bytes: ByteArray, maxBytes: Int = DraftHandoff.MAX_INLINE_MEDIA) : MediaDataSource() {
+        init { require(bytes.isNotEmpty() && bytes.size <= maxBytes) }
 
         override fun getSize(): Long = bytes.size.toLong()
 
@@ -92,13 +92,13 @@ internal fun ReviewMediaItem(name: String, mime: String, bytes: ByteArray, enabl
                 Text(if (finished) "Image preview failed. Decline this draft." else "Loading image preview…")
             }
         } else {
-            ReviewAudioItem(bytes, enabled, onPreviewed)
+            ReviewAudioItem(bytes, enabled, onPreviewed = onPreviewed)
         }
     }
 }
 
 @Composable
-private fun ReviewAudioItem(bytes: ByteArray, enabled: Boolean, onPreviewed: () -> Unit) {
+internal fun ReviewAudioItem(bytes: ByteArray, enabled: Boolean, maxBytes: Int = DraftHandoff.MAX_INLINE_MEDIA, onPreviewed: () -> Unit) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val player = remember(bytes) { arrayOfNulls<MediaPlayer>(1) }
     var active by remember(bytes) { mutableStateOf(false) }
@@ -131,7 +131,7 @@ private fun ReviewAudioItem(bytes: ByteArray, enabled: Boolean, onPreviewed: () 
                 status = "Preparing audio…"
                 media.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-                media.setDataSource(MediaReviewPreview.AudioBytes(bytes))
+                media.setDataSource(MediaReviewPreview.AudioBytes(bytes, maxBytes))
                 media.setOnPreparedListener { ready ->
                     if (player[0] === ready) {
                         try {
