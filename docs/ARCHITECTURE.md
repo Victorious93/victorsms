@@ -180,8 +180,9 @@ Spec: `Victorious93/droidcommand-AI` `docs/specs/UNIFIED_BACKUP.md` (DCA #236).
 - **Op groups:** `READ` (capabilities, `node.status.get`, thread list/read, status) and `SEND`
   (`sms.send`). Nothing is granted by default.
 - **Settings → Connected apps:** approve or revoke each app individually, tick op groups, or forget it.
-- Current state: authorization is real; op handlers return `not_implemented` and the send
-  confirmation dialog is not built yet.
+- Current state: authorization is real and the handlers are built (status, `sms.send`, config
+  export/import, archive read, draft hand-over). Remote sends show an on-device approval screen
+  (`ApproveSendActivity`). Any other op returns `not_implemented`. Not device-tested.
 
 ## 13. Remote `sms.send` (implemented, not device-tested)
 
@@ -209,18 +210,19 @@ Spec: `Victorious93/droidcommand-AI` `docs/specs/UNIFIED_BACKUP.md` (DCA #236).
 
 - **Default SMS role:** `RoleManager.ROLE_SMS` on Android 10+, `ACTION_CHANGE_DEFAULT` before.
 - **Required components:** `SmsDeliverReceiver` (`SMS_DELIVER`, `BROADCAST_SMS`; writes to the
-  Inbox provider), `MmsWapPushReceiver` (`WAP_PUSH_DELIVER`, `BROADCAST_WAP_PUSH`; stub, MMS
-  download planned), `HeadlessSmsSendService` (`RESPOND_VIA_MESSAGE`,
+  Inbox provider), `MmsWapPushReceiver` (`WAP_PUSH_DELIVER`, `BROADCAST_WAP_PUSH`; parses the
+  notification and starts the carrier download, see `MmsDownloader`; needs a SIM to verify), `HeadlessSmsSendService` (`RESPOND_VIA_MESSAGE`,
   `SEND_RESPOND_VIA_MESSAGE`), `ComposeSmsActivity` (`SEND`/`SENDTO` for sms/smsto/mms/mmsto).
 - **Read:** `SmsRepository` queries `Telephony.Sms` (latest row per `thread_id`, polled every 5 s).
 - **Send:** `SmsManager.sendMultipartTextMessage`, then written to `Sms.Sent`. Sends are always
   user-initiated (Send button, respond-via-message, or an approved remote `sms.send`).
 - **Unified inbox:** SMS threads plus Matrix rooms from every account, with a source badge.
-  Bridged-network detection is a hero-user-id prefix heuristic (`BridgeDetector`); reading
-  `m.bridge` state is planned. Matrix rooms are not yet ordered by recency.
+  Bridged-network detection is a hero-user-id prefix heuristic (`BridgeDetector`); the
+  `m.bridge` / `uk.half-shot.bridge` state event is read first and the heuristic is the fallback
+  (`MatrixManager.bridgeSource`). Matrix rooms are still ordered by name, not by recency.
 - Bridges are self-hosted (AGPL-3.0, server-side only); see `docs/BRIDGES.md`.
-- The fleet SMS trigger (whitelist + code word → droidcommand-AI) is still planned and is not in
-  `SmsDeliverReceiver`.
+- The fleet SMS trigger (whitelist + code word → droidcommand-AI) is built (`SmsRemoteTrigger`,
+  called after delivery in `SmsDeliverReceiver`). Off by default; forwards only. Not device-tested.
 
 ## 15. Per-ABI APKs
 
@@ -632,3 +634,19 @@ budgeted context from it, and only from conversations the owner switched on (see
   which is how the round trip is tested. `ConversationExport` (`:app`) writes to the `Uri` the owner picked, adds a BOM to CSV only, and reports a failed or half-written file. **Not TextNow's format**: that format is unpublished and unsampled here.
   The file is plaintext on disk, and anything the owner exports leaves the app's protection (the archive is already excluded from cloud backup; an exported file is not).
 
+
+## Remote action audit log (Victorious Framework, added 2026-12-03)
+
+Status: **Implemented; JVM tests written but NOT RUN; app code NOT COMPILED** (no Android SDK or dependency access
+where it was written; the pull request's CI is the first compile). Never run on a device.
+
+- `bridge/AuditLog.kt`: `AuditLog` (bounded, durable, on `PendingStore`) and `AuditTrail` (process-wide; a no-op until
+  loaded; recording never throws, so a log failure cannot block the action).
+- Hooks: `RemoteSmsQueue.submit/approve/deny` and `RemoteCallQueue.submit/approve/deny`. One line per decision; a
+  repeated approve or deny of an already-decided request writes nothing.
+- Stored fields: time, source (package name or `phone:<name>`), op, outcome, merge count. Fields are stripped of control
+  characters and cut to 64 characters because peers choose some of them. No number, no body.
+- Storage: `EncryptedPendingStore("audit_log")`, falling back to memory if the Keystore is unavailable (as the queues do).
+- Not covered: config import, draft hand-over, archive reads, and authorization failures (`not_paired`). Logging
+  unauthenticated callers would let any app fill the log, so that needs a separate rate limit first.
+- Screen: Settings → Remote action log (`AuditLogScreen`).
