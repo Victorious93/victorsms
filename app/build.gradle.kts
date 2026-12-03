@@ -20,8 +20,8 @@ android {
         applicationId = "com.victorious.sms"
         minSdk = 26
         targetSdk = 36
-        versionCode = 300
-        versionName = "0.3.0"
+        versionCode = 400
+        versionName = "0.4.0"
         // Instrumented tests (app/src/androidTest): real Android Keystore, TLS and Telecom on an emulator or phone.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
