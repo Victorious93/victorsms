@@ -388,6 +388,7 @@ sealed class InboxEntry {
         override val subtitle get() = r.accountId
         override val source get() = r.source
         override val accountLabel get() = r.accountId
+        override val dateMs get() = r.lastActivityMs
     }
     /** An email conversation (thread) in one account. Replies always use this account. */
     data class Mail(val r: com.victorious.mail.InboxRow) : InboxEntry() {
