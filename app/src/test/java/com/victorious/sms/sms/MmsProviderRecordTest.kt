@@ -229,6 +229,9 @@ class MmsProviderRecordTest {
             if (seg.size == 2 && seg[1] == "addr") {
                 return db.query("addr", projection, "msg_id = ${seg[0].toLong()}" + (selection?.let { " AND ($it)" } ?: ""), args, null, null, sortOrder)
             }
+            if (seg.size == 2 && seg[1] == "part") {
+                return db.query("part", projection, "mid = ${seg[0].toLong()}" + (selection?.let { " AND ($it)" } ?: ""), args, null, null, sortOrder)
+            }
             val where = listOfNotNull(box(uri)?.let { "msg_box = $it" }, selection?.let { "($it)" }).joinToString(" AND ").ifEmpty { null }
             return db.query("pdu", projection, where, args, null, null, sortOrder)
         }
