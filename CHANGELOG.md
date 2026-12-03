@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed (Matrix rooms ordered by latest activity, 3 December 2026)
+
+- Matrix rooms are now ordered by the time of their latest message instead of by name. Rooms with no messages sort last, by name.
+- **The unified inbox changes:** Matrix rooms used to carry no date, so they always sat below every text and email. They now sit among them by time, like the other sources.
+- A homeserver or bridge that reports a time in the future cannot pin a room to the top: times are capped at 5 minutes ahead of the phone's clock.
+- 9 JVM tests. The SDK call (`Room.latestEvent`) has not run against a real homeserver or on a device.
+
 ### Added (remote action log, 3 December 2026)
 
 - **Settings → Remote action log** lists remote requests newest first: who asked (a fleet app or a paired phone), what (`sms.send` or `relay.call.place`), and what happened (*requested*, *rejected_<reason>*, *approved_<state>*, *denied*, *expired*, *blocked_by_policy*). It never records phone numbers or message text.
