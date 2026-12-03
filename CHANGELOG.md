@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 0.4.0 — debug-signed pre-release, 3 December 2026
+## 0.4.0 — debug-signed pre-release, 3 December 2026 (commit `2e0672a`)
 
 Everything below shipped in this pre-release. Nothing in it has run on a real device.
 Highlights: carrier MMS (send, receive, inline in the conversation), per-message SIM selection and send-outcome tracking, the remote action log, Matrix rooms ordered by latest activity, and review fixes.

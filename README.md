@@ -19,7 +19,7 @@ Works on its own; fleet integration (droidcommand-AI) is optional
 
 **Package id:** `com.victorious.sms` (standard edition). The voip edition uses `com.victorious.sms.voip` and can be installed beside it.
 
-> **Testing status:** CI builds the standard debug APK and runs the unit tests (`mail-core`, `comms-core`, and the app). Nothing has been tested on a real device, or against a live Twilio account, a Matrix homeserver, or the PC AI stack. The latest published APKs ([v0.3.0](https://github.com/Victorious93/victorsms/releases/tag/v0.3.0)) were built from commit `b5c0c4a`; anything merged after that is in `main` but **not** in them.
+> **Testing status:** CI builds the standard debug APK and runs the unit tests (`mail-core`, `comms-core`, and the app). Nothing has been tested on a real device, or against a live Twilio account, a Matrix homeserver, or the PC AI stack. The latest published APKs ([v0.4.0](https://github.com/Victorious93/victorsms/releases/tag/v0.4.0)) were built from commit `2e0672a`; anything merged after that is in `main` but **not** in them.
 
 ## Features
 
@@ -50,16 +50,16 @@ No screenshots have been captured yet. Real ones will be added after testing on 
 
 **Debug-signed pre-release, not finished software.** It is signed with this repo's public debug key. Sideload only; not Play Store or production-signed. Install only if you understand the risk. The APKs attached to the release were not run on any device or emulator.
 
-- Latest release: [v0.3.0](https://github.com/Victorious93/victorsms/releases/tag/v0.3.0) (pre-release, published 26 November 2026, built from commit [`b5c0c4a`](https://github.com/Victorious93/victorsms/commit/b5c0c4af84d240410ca98ea9ef756d84443547ba))
+- Latest release: [v0.4.0](https://github.com/Victorious93/victorsms/releases/tag/v0.4.0) (pre-release, published 3 December 2026, built from commit [`2e0672a`](https://github.com/Victorious93/victorsms/commit/2e0672aa9a2c0b3baf5399a46423fdc5cfc30957))
 - Per-ABI debug APKs (standard edition only; file names changed from v0.2.0):
-  - [`app-standard-arm64-v8a-debug.apk`](https://github.com/Victorious93/victorsms/releases/download/v0.3.0/app-standard-arm64-v8a-debug.apk) — arm64-v8a, about 95 MB
-  - [`app-standard-armeabi-v7a-debug.apk`](https://github.com/Victorious93/victorsms/releases/download/v0.3.0/app-standard-armeabi-v7a-debug.apk) — armeabi-v7a, about 68 MB
-  - [`app-standard-x86_64-debug.apk`](https://github.com/Victorious93/victorsms/releases/download/v0.3.0/app-standard-x86_64-debug.apk) — x86_64, about 101 MB
-- Checksums: [`SHA256SUMS`](https://github.com/Victorious93/victorsms/releases/download/v0.3.0/SHA256SUMS) — verify with `sha256sum -c SHA256SUMS`
+  - [`app-standard-arm64-v8a-debug.apk`](https://github.com/Victorious93/victorsms/releases/download/v0.4.0/app-standard-arm64-v8a-debug.apk) — arm64-v8a, about 95 MB
+  - [`app-standard-armeabi-v7a-debug.apk`](https://github.com/Victorious93/victorsms/releases/download/v0.4.0/app-standard-armeabi-v7a-debug.apk) — armeabi-v7a, about 68 MB
+  - [`app-standard-x86_64-debug.apk`](https://github.com/Victorious93/victorsms/releases/download/v0.4.0/app-standard-x86_64-debug.apk) — x86_64, about 101 MB
+- Checksums: [`SHA256SUMS`](https://github.com/Victorious93/victorsms/releases/download/v0.4.0/SHA256SUMS) — verify with `sha256sum -c SHA256SUMS`
 
-> **What `v0.3.0` contains:** everything merged through pull request #39 (commit `b5c0c4a`): the email inbox, the two editions, the conversation archive and Import Center, the assistant connector, live archive recording, export, scheduled texts and the assistant draft review, plus the fixes listed in the [changelog](CHANGELOG.md). It does **not** contain anything merged after that commit. None of it has run on a real device.
+> **What `v0.4.0` contains:** everything merged through pull request #60 (commit `2e0672a`). Compared with `v0.3.0` that adds carrier MMS, per-message SIM selection and send-outcome tracking, the remote action log, Matrix rooms ordered by latest activity, and review fixes; the [changelog](CHANGELOG.md) lists each change. The `SHA256SUMS` file matches all three APKs. None of it has run on a real device.
 
-Older pre-releases, [v0.2.0](https://github.com/Victorious93/victorsms/releases/tag/v0.2.0) and [v0.1.0-debug](https://github.com/Victorious93/victorsms/releases/tag/v0.1.0-debug), are still available. They use the older file names `app-<abi>-debug.apk`.
+Older pre-releases, [v0.3.0](https://github.com/Victorious93/victorsms/releases/tag/v0.3.0), [v0.2.0](https://github.com/Victorious93/victorsms/releases/tag/v0.2.0) and [v0.1.0-debug](https://github.com/Victorious93/victorsms/releases/tag/v0.1.0-debug), are still available. They use the older file names `app-<abi>-debug.apk`.
 
 ## Build from source
 
