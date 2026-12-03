@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed (remote action log covers more, 3 December 2026)
+
+- The remote action log now also records settings export and import (including your approve or deny), desktop drafts (received, then your Send or Decline), and assistant archive reads. Repeated identical reads from one app merge into a single line with a count.
+- Still not logged: requests from apps that are not paired or lack permission, and read-only status polls. The log never records numbers, message text or setting values.
+- 6 JVM tests (`AuditOutcomesTest`). Not run on a device.
+
 ### Changed (Matrix rooms ordered by latest activity, 3 December 2026)
 
 - Matrix rooms are now ordered by the time of their latest message instead of by name. Rooms with no messages sort last, by name.
