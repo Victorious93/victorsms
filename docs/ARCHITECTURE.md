@@ -180,8 +180,9 @@ Spec: `Victorious93/droidcommand-AI` `docs/specs/UNIFIED_BACKUP.md` (DCA #236).
 - **Op groups:** `READ` (capabilities, `node.status.get`, thread list/read, status) and `SEND`
   (`sms.send`). Nothing is granted by default.
 - **Settings → Connected apps:** approve or revoke each app individually, tick op groups, or forget it.
-- Current state: authorization is real; op handlers return `not_implemented` and the send
-  confirmation dialog is not built yet.
+- Current state: authorization is real and the handlers are built (status, `sms.send`, config
+  export/import, archive read, draft hand-over). Remote sends show an on-device approval screen
+  (`ApproveSendActivity`). Any other op returns `not_implemented`. Not device-tested.
 
 ## 13. Remote `sms.send` (implemented, not device-tested)
 
@@ -209,18 +210,19 @@ Spec: `Victorious93/droidcommand-AI` `docs/specs/UNIFIED_BACKUP.md` (DCA #236).
 
 - **Default SMS role:** `RoleManager.ROLE_SMS` on Android 10+, `ACTION_CHANGE_DEFAULT` before.
 - **Required components:** `SmsDeliverReceiver` (`SMS_DELIVER`, `BROADCAST_SMS`; writes to the
-  Inbox provider), `MmsWapPushReceiver` (`WAP_PUSH_DELIVER`, `BROADCAST_WAP_PUSH`; stub, MMS
-  download planned), `HeadlessSmsSendService` (`RESPOND_VIA_MESSAGE`,
+  Inbox provider), `MmsWapPushReceiver` (`WAP_PUSH_DELIVER`, `BROADCAST_WAP_PUSH`; parses the
+  notification and starts the carrier download, see `MmsDownloader`; needs a SIM to verify), `HeadlessSmsSendService` (`RESPOND_VIA_MESSAGE`,
   `SEND_RESPOND_VIA_MESSAGE`), `ComposeSmsActivity` (`SEND`/`SENDTO` for sms/smsto/mms/mmsto).
 - **Read:** `SmsRepository` queries `Telephony.Sms` (latest row per `thread_id`, polled every 5 s).
 - **Send:** `SmsManager.sendMultipartTextMessage`, then written to `Sms.Sent`. Sends are always
   user-initiated (Send button, respond-via-message, or an approved remote `sms.send`).
 - **Unified inbox:** SMS threads plus Matrix rooms from every account, with a source badge.
-  Bridged-network detection is a hero-user-id prefix heuristic (`BridgeDetector`); reading
-  `m.bridge` state is planned. Matrix rooms are not yet ordered by recency.
+  Bridged-network detection is a hero-user-id prefix heuristic (`BridgeDetector`); the
+  `m.bridge` / `uk.half-shot.bridge` state event is read first and the heuristic is the fallback
+  (`MatrixManager.bridgeSource`). Matrix rooms are still ordered by name, not by recency.
 - Bridges are self-hosted (AGPL-3.0, server-side only); see `docs/BRIDGES.md`.
-- The fleet SMS trigger (whitelist + code word → droidcommand-AI) is still planned and is not in
-  `SmsDeliverReceiver`.
+- The fleet SMS trigger (whitelist + code word → droidcommand-AI) is built (`SmsRemoteTrigger`,
+  called after delivery in `SmsDeliverReceiver`). Off by default; forwards only. Not device-tested.
 
 ## 15. Per-ABI APKs
 
