@@ -74,8 +74,7 @@ not decide or run fleet actions itself.
    to change Android's notification settings for these alerts. A received MMS (picture or
    voice note) raises the same alert, with the same words, and shares the conversation's one
    alert. Its **Mark read** marks that MMS and older ones in the conversation read and needs the
-   phone unlocked. VictorSMS's own conversation screen does not show MMS content yet, so open
-   it in another SMS app or use **Mark read**.
+   phone unlocked. Opening the alert shows the MMS in the conversation (see below).
 4. Type in the box and tap **Send**. VictorSMS only sends SMS when you tap Send (or approve a
    remote request, see below).
 5. Links like `sms:` / `smsto:` from other apps open a new message. "Reply with text" on incoming
@@ -368,6 +367,8 @@ VictorSMS parses the MMS WAP push and starts the carrier download (`SmsManager.d
 **Sending carrier MMS** (pictures and voice notes, from the conversation's MMS composer or an approved assistant draft): just before handing the MMS to Android, VictorSMS saves it in the phone's MMS store as *outbox*, with its caption, attachments, recipient and the SIM it goes out on. Android does not do this for the default SMS app. When Android reports the result, the message moves to *sent* or *failed* once. If the phone already has a row for the same message, VictorSMS reuses it instead of adding a second copy. "Sent" means the carrier accepted it, not that it was delivered.
 
 Needs a SIM with MMS service to verify on a real phone. None of this has run on one yet.
+
+**MMS in the conversation:** received and sent MMS appear inline, mixed with texts in date order. Pictures show as small thumbnails (tap for a larger view); voice notes and audio have a play button that stops when you leave the screen; captions show as text; anything else shows as "[Unsupported attachment]" and is never opened. Your own MMS show *sending*, *sent* or *failed* and the SIM used. MMS from a blocked number are hidden. Files are read only when shown, with size limits (pictures 4 MiB, audio 1 MiB, text 5,000 characters). Needs a real phone to verify.
 
 ## Background mail sync
 

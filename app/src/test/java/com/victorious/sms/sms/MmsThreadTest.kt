@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.Application
 import android.content.ContentValues
 import android.content.pm.ProviderInfo
-import android.graphics.Bitmap
 import android.provider.Telephony
 import androidx.test.core.app.ApplicationProvider
 import com.victorious.sms.ui.screens.mergeThread
@@ -58,8 +57,9 @@ class MmsThreadTest {
         return id
     }
 
+    // A real PNG from the JDK: Robolectric's Bitmap.compress does not write a decodable file.
     private fun png(w: Int, h: Int): ByteArray = ByteArrayOutputStream().also {
-        Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it)
+        javax.imageio.ImageIO.write(java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", it)
     }.toByteArray()
 
     @Test fun readsTextImageAudioAndPlaceholderPartsInOrderAndSkipsSmil() {
