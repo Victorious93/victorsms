@@ -29,6 +29,8 @@ data class RoomSummary(
     val name: String,
     val room: Room,
     val source: MessageSource = MessageSource.MATRIX,
+    /** Time of the room's latest event in milliseconds, 0 when unknown. Used to order the inbox. */
+    val lastActivityMs: Long = 0L,
 )
 
 private class Account(val id: String, val client: Client, val sync: SyncService, val poller: Job)
@@ -136,9 +138,11 @@ class MatrixManager(private val context: Context) {
                 val list = c.rooms().filter { it.membership() == Membership.JOINED }
                     .map { r ->
                         val heroes = runCatching { r.heroes().map { h -> h.userId } }.getOrDefault(emptyList())
-                        RoomSummary(id, r.id(), r.displayName() ?: r.id(), r, bridgeSource(c, id, r, heroes))
+                        val activity = runCatching { RoomRecency.activityMs(r.latestEvent(), System.currentTimeMillis()) }
+                            .getOrDefault(0L)
+                        RoomSummary(id, r.id(), r.displayName() ?: r.id(), r, bridgeSource(c, id, r, heroes), activity)
                     }
-                    .sortedBy { it.name.lowercase() }
+                    .sortedByRecency({ it.lastActivityMs }, { it.name })
                 _rooms.value = _rooms.value + (id to list)
                 delay(3000)
             }
