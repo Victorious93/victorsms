@@ -98,7 +98,18 @@ object RemoteSmsQueue {
         nonce: String, timestampMs: Long, ttlMs: Long?, nowMs: Long = System.currentTimeMillis(),
     ): Result {
         ensureLoaded(context)
-        return submitInternal(caller, requestId, to, body, nonce, timestampMs, ttlMs, nowMs) { notifyApproval(context, it) }
+        val result = submitInternal(caller, requestId, to, body, nonce, timestampMs, ttlMs, nowMs) { notifyApproval(context, it) }
+        audit(context, caller.packageName, when (result) {
+            is Result.Accepted -> "requested"
+            is Result.Rejected -> "rejected_" + result.code
+        }, nowMs)
+        return result
+    }
+
+    /** Audit line for one remote request. Holds the peer, the op and the outcome only: never the number or the text. */
+    private fun audit(context: Context, source: String, outcome: String, nowMs: Long = System.currentTimeMillis()) {
+        AuditTrail.ensureLoaded(context)
+        AuditTrail.record(source, SmsSendCapability.OP, outcome, nowMs)
     }
 
     /** Core of [submit] without Android; [notify] shows the on-device approval prompt. Never sends. */
@@ -149,8 +160,17 @@ object RemoteSmsQueue {
     /** Called only from the on-device approval UI. */
     fun approve(context: Context, requestId: String, sim: Int? = null, nowMs: Long = System.currentTimeMillis()): SendState {
         ensureLoaded(context)
+        val before = requests[requestId]
+        val wasPending = before?.state == SendState.PENDING
         val st = decide(requestId, nowMs) { p -> sendNow(context, p, sim) }
         cancelNotification(context, requestId)
+        if (wasPending) {
+            audit(context, before?.caller?.packageName ?: "unknown", when (st) {
+                SendState.EXPIRED -> "expired"
+                SendState.DENIED -> "blocked_by_policy"
+                else -> "approved_" + st.name.lowercase()
+            }, nowMs)
+        }
         return st
     }
 
@@ -199,8 +219,11 @@ object RemoteSmsQueue {
 
     fun deny(context: Context, requestId: String) {
         ensureLoaded(context)
+        val before = requests[requestId]
+        val wasPending = before?.state == SendState.PENDING
         denyInternal(requestId)
         cancelNotification(context, requestId)
+        if (wasPending) audit(context, before?.caller?.packageName ?: "unknown", "denied")
     }
 
     internal fun denyInternal(requestId: String) {

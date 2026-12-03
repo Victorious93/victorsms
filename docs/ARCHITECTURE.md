@@ -634,3 +634,19 @@ budgeted context from it, and only from conversations the owner switched on (see
   which is how the round trip is tested. `ConversationExport` (`:app`) writes to the `Uri` the owner picked, adds a BOM to CSV only, and reports a failed or half-written file. **Not TextNow's format**: that format is unpublished and unsampled here.
   The file is plaintext on disk, and anything the owner exports leaves the app's protection (the archive is already excluded from cloud backup; an exported file is not).
 
+
+## Remote action audit log (Victorious Framework, added 2026-12-03)
+
+Status: **Implemented; JVM tests written but NOT RUN; app code NOT COMPILED** (no Android SDK or dependency access
+where it was written; the pull request's CI is the first compile). Never run on a device.
+
+- `bridge/AuditLog.kt`: `AuditLog` (bounded, durable, on `PendingStore`) and `AuditTrail` (process-wide; a no-op until
+  loaded; recording never throws, so a log failure cannot block the action).
+- Hooks: `RemoteSmsQueue.submit/approve/deny` and `RemoteCallQueue.submit/approve/deny`. One line per decision; a
+  repeated approve or deny of an already-decided request writes nothing.
+- Stored fields: time, source (package name or `phone:<name>`), op, outcome, merge count. Fields are stripped of control
+  characters and cut to 64 characters because peers choose some of them. No number, no body.
+- Storage: `EncryptedPendingStore("audit_log")`, falling back to memory if the Keystore is unavailable (as the queues do).
+- Not covered: config import, draft hand-over, archive reads, and authorization failures (`not_paired`). Logging
+  unauthenticated callers would let any app fill the log, so that needs a separate rate limit first.
+- Screen: Settings → Remote action log (`AuditLogScreen`).
