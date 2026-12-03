@@ -13,6 +13,7 @@ import com.victorious.sms.archive.PendingShare
 import com.victorious.sms.mail.AttachmentInput
 import com.victorious.sms.bridge.PendingDraftsScreen
 import com.victorious.sms.sms.IncomingSmsNotifications
+import com.victorious.sms.ui.screens.AuditLogScreen
 import com.victorious.sms.ui.screens.ConnectedAppsScreen
 import com.victorious.sms.ui.screens.CarrierSmsActivityScreen
 import com.victorious.sms.ui.screens.ImportWizardScreen
@@ -80,6 +81,7 @@ class MainActivity : ComponentActivity() {
                                 "Email outbox" to { nav.navigate("mail_outbox") },
                                 "Scheduled texts" to { nav.navigate("scheduled") },
                                 "SMS activity" to { nav.navigate("sms_activity") },
+                                "Remote action log" to { nav.navigate("audit_log") },
                                 "Incoming SMS notifications" to { IncomingSmsNotifications.openSettings(this@MainActivity) },
                                 "Drafts to review" to { nav.navigate("pending_drafts") },
                                 "Saved conversations (import)" to { nav.navigate("saved") },
@@ -97,6 +99,7 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("pending_drafts") { PendingDraftsScreen { nav.popBackStack() } }
                     composable("sms_activity") { CarrierSmsActivityScreen { nav.popBackStack() } }
+                    composable("audit_log") { AuditLogScreen { nav.popBackStack() } }
                     composable("saved") {
                         SavedConversationsScreen(
                             onOpen = { nav.navigate("saved/$it") },

@@ -52,7 +52,7 @@ not decide or run fleet actions itself.
 1. Account menu → **Settings**. Turn on **External control** only if you want fleet apps to connect.
 2. Open **Connected apps**. Apps appear after they first try to connect.
 3. Check the package name and cert fingerprint, then approve it and tick what it may do:
-   **Read-only** (status and threads) or **Send**. Every send still asks you to confirm (planned dialog).
+   **Read-only** (status and threads) or **Send**. Every send still asks you to confirm on the phone.
 4. Turn the switch off to revoke, or tap **Forget**.
    `[screenshot: connected apps]`
 
@@ -260,7 +260,9 @@ You can deny any optional permission; the related feature simply stays off.
 ## Fleet integration
 
 - **Remote control is OFF by default.** You must enable it in settings and can revoke it any time.
-  Every remote action is written to an audit log. (planned)
+  Remote texts and relay calls are written to an audit log (Settings → Remote action log; built,
+  not compiled or device-tested). It records who asked, what, and the outcome, never numbers or
+  message text. Config import, draft hand-over and archive reads are not logged yet.
 - **SMS-triggered flow (built, not device-tested):** Settings → SMS remote-command trigger
   (off by default). An incoming SMS is treated as a fleet trigger only when **both** are true:
   1. the sender is on your **sender whitelist**, **and**
@@ -274,7 +276,7 @@ You can deny any optional permission; the related feature simply stays off.
   behind the External control switch. The permissions are *Read-only*, *Send* (each send still
   needs your tap), *Drafts*, and **Archive read** (see "Let your assistant read a conversation"
   below). Granting one never grants another.
-- **Status (planned):** droidcommand-AI can ask VictorSMS for its status (`node.status.get`). The
+- **Status (built, not device-tested):** droidcommand-AI can ask VictorSMS for its status (`node.status.get`). The
   answer says whether SMS is ready to deliver and whether the app is healthy. It never contains
   message bodies, phone numbers, your code word or your whitelist.
 - **Fleet theme (built, not device-tested):** VictorSMS follows the colours you pick in

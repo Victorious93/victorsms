@@ -51,8 +51,9 @@ Repeat for each bridge (images: `dock.mau.dev/mautrix/telegram`, `/signal`, `/me
 
 ## How VictorSMS detects bridged rooms
 
-Currently a heuristic: if a room's heroes (main members) include a user whose localpart starts with
+The `m.bridge` / `uk.half-shot.bridge` room state is read first. If it is missing, VictorSMS falls
+back to a heuristic: if a room's heroes (main members) include a user whose localpart starts with
 the bridge's default prefix (`whatsapp_`, `telegram_`, `signal_`, `instagram_`, `messenger_`,
 `facebook_`, `discord_`, `gmessages_`) or is the bridge bot (`whatsappbot`, …), the room gets that
 badge. If you change `username_template` in a bridge config, detection will show the room as plain
-Matrix. Reading the `m.bridge` / `uk.half-shot.bridge` room state is planned.
+Matrix.

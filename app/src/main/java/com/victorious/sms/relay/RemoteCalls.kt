@@ -11,6 +11,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import com.victorious.sms.bridge.AuditTrail
 import com.victorious.sms.bridge.ReplayGuard
 import com.victorious.sms.bridge.EncryptedPendingStore
 import com.victorious.sms.bridge.MemoryPendingStore
@@ -29,6 +30,7 @@ data class PendingCall(val requestId: String, val peerName: String, val peerFp: 
  */
 object RemoteCallQueue {
     private const val CHANNEL = "remote_call_approval"
+    private const val OP = "relay.call.place"
     private val calls = ConcurrentHashMap<String, PendingCall>()
     private val PHONE = Regex("^\\+?[0-9]{3,20}$")
     @Volatile private var store: PendingStore? = null
@@ -70,9 +72,24 @@ object RemoteCallQueue {
         calls.entries.filter { nowMs > it.value.expiresAtMs + ReplayGuard.MAX_TTL_MS }.forEach { calls.remove(it.key); store?.remove(it.key) }
     }
 
-    @Synchronized
+    /** Returns null when the request was accepted, otherwise the error code. Either way one audit line is written. */
     fun submit(context: Context, peer: PairedPhone, requestId: String, to: String,
                nonce: String, timestampMs: Long, ttlMs: Long?): String? {
+        val code = submitCore(context, peer, requestId, to, nonce, timestampMs, ttlMs)
+        AuditTrail.ensureLoaded(context)
+        AuditTrail.record("phone:" + peer.name, OP, if (code == null) "requested" else "rejected_$code")
+        return code
+    }
+
+    /** Audit line for one relay call. Holds the peer and the outcome only: never the number. */
+    private fun audit(context: Context, c: PendingCall, outcome: String) {
+        AuditTrail.ensureLoaded(context)
+        AuditTrail.record("phone:" + c.peerName, OP, outcome)
+    }
+
+    @Synchronized
+    private fun submitCore(context: Context, peer: PairedPhone, requestId: String, to: String,
+                           nonce: String, timestampMs: Long, ttlMs: Long?): String? {
         ensureLoaded(context)
         sweep(System.currentTimeMillis())
         if (requestId.isBlank() || requestId.length > 64 || calls.containsKey(requestId)) return "invalid_parameters"
@@ -102,17 +119,18 @@ object RemoteCallQueue {
         val c = calls[id] ?: return
         synchronized(c) {
             if (c.state != CallState.PENDING) return
-            if (System.currentTimeMillis() > c.expiresAtMs) { c.state = CallState.EXPIRED; return }
+            if (System.currentTimeMillis() > c.expiresAtMs) { c.state = CallState.EXPIRED; audit(context, c, "expired"); return }
             c.state = CallState.DIALING
             persist(c)
         }
+        audit(context, c, "approved_dialing")
         context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(c.to))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         NotificationManagerCompat.from(context).cancel(id.hashCode())
     }
 
     fun deny(context: Context, id: String) {
         ensureLoaded(context)
-        calls[id]?.let { synchronized(it) { if (it.state == CallState.PENDING) { it.state = CallState.DENIED; persist(it) } } }
+        calls[id]?.let { synchronized(it) { if (it.state == CallState.PENDING) { it.state = CallState.DENIED; persist(it); audit(context, it, "denied") } } }
         NotificationManagerCompat.from(context).cancel(id.hashCode())
     }
 

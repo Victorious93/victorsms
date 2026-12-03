@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added (remote action log, 3 December 2026)
+
+- **Settings → Remote action log** lists remote requests newest first: who asked (a fleet app or a paired phone), what (`sms.send` or `relay.call.place`), and what happened (*requested*, *rejected_<reason>*, *approved_<state>*, *denied*, *expired*, *blocked_by_policy*). It never records phone numbers or message text.
+- Bounded to 200 lines, stored encrypted on the phone. Identical consecutive events merge into one line with a count, so a peer that repeats a request cannot push real history out. *Clear log* asks first.
+- Covers remote texts and relay calls only. Config import, draft hand-over and archive reads are not logged yet.
+- 12 JVM tests were written (`AuditLogTest`). **They have not been run, and the app code has not been compiled**: the author's environment had no Android SDK and could not download dependencies. CI on the pull request is the first compile.
+
 ### Carrier SMS
 
 - Open **New text** from the inbox and choose a SIM for each conversation. Remote approvals, assistant drafts and scheduled texts offer their own SIM selection.
