@@ -122,22 +122,33 @@ class BridgeService : Service() {
                 }
                 null
             }
-            ConfigCapabilities.EXPORT ->
+            ConfigCapabilities.EXPORT -> {
+                audit(caller, ConfigCapabilities.EXPORT, "ok")
                 ok(id, ConfigOps.export(packageName, AppConfigStore(applicationContext).snapshot()))
+            }
             ConfigCapabilities.IMPORT -> {
                 // Same envelope checks as sms.send; the nonce is consumed (and persisted) even for a dry run.
                 val ttlMs = if (params.has("ttlMs")) params.optLong("ttlMs") else null
-                ReplayGuard.check(params.optString("nonce"), params.optLong("timestampMs", 0L), ttlMs)?.let { return err(id, it) }
+                ReplayGuard.check(params.optString("nonce"), params.optLong("timestampMs", 0L), ttlMs)?.let {
+                    audit(caller, ConfigCapabilities.IMPORT, "rejected_$it")
+                    return err(id, it)
+                }
                 val policy = ConflictPolicy.fromWire(params.optString("policy").ifEmpty { null })
                 val store = AppConfigStore(applicationContext)
                 when (val r = ConfigOps.prepare(store.snapshot(), ConfigOps.fromJson(params.opt("payload")), policy)) {
-                    is ConfigOps.Prepared.Rejected -> err(id, r.code)
+                    is ConfigOps.Prepared.Rejected -> {
+                        audit(caller, ConfigCapabilities.IMPORT, "rejected_${r.code}")
+                        err(id, r.code)
+                    }
                     is ConfigOps.Prepared.Plan -> {
                         val keys = JSONArray(r.changes.keys.toList())
                         // dryRun defaults to true: nothing is ever applied unless explicitly asked AND confirmed on device.
-                        if (params.optBoolean("dryRun", true)) ok(id, JSONObject().put("dryRun", true).put("changedKeys", keys))
-                        else {
+                        if (params.optBoolean("dryRun", true)) {
+                            audit(caller, ConfigCapabilities.IMPORT, "dry_run")
+                            ok(id, JSONObject().put("dryRun", true).put("changedKeys", keys))
+                        } else {
                             val p = ConfigOps.submit(applicationContext, caller.packageName, r.changes, ReplayGuard.effectiveTtl(ttlMs))
+                            audit(caller, ConfigCapabilities.IMPORT, if (p == null) "no_changes" else "requested")
                             if (p == null) ok(id, JSONObject().put("status", "no_changes").put("changedKeys", keys))
                             else ok(id, JSONObject().put("status", "pending").put("importId", p.importId).put("changedKeys", keys))
                         }
@@ -151,10 +162,11 @@ class BridgeService : Service() {
             ArchiveWire.CAPABILITIES, ArchiveWire.LIST, ArchiveWire.READ, ArchiveWire.SEARCH, ArchiveWire.CONTEXT -> {
                 // Opened inside the worker: the first call creates and migrates the database.
                 worker.execute {
-                    deliver(
-                        try { ArchiveBridge.reply(ArchiveRuntime.get(applicationContext).archive, id, caller.packageName, op, params) }
-                        catch (_: Exception) { err(id, "internal_error") },
-                    )
+                    val reply = try { ArchiveBridge.reply(ArchiveRuntime.get(applicationContext).archive, id, caller.packageName, op, params) }
+                    catch (_: Exception) { err(id, "internal_error") }
+                    // Repeated identical reads merge into one counted line, so a chatty assistant cannot flood the log.
+                    audit(caller, op, AuditOutcomes.reply(reply.optBoolean("ok"), reply.optString("error")))
+                    deliver(reply)
                 }
                 null
             }
@@ -186,16 +198,24 @@ class BridgeService : Service() {
             DraftHandoff.deliver(caller, params, now, notify = notify)
         }
         return when (result) {
-            is DraftHandoff.Result.Accepted ->
+            is DraftHandoff.Result.Accepted -> {
+                audit(caller, op, "requested")
                 ok(id, JSONObject().put("draftId", result.draftId).put("state", result.state.name.lowercase()))
-            is DraftHandoff.Result.Rejected -> err(id, result.code)
+            }
+            is DraftHandoff.Result.Rejected -> {
+                audit(caller, op, "rejected_${result.code}")
+                err(id, result.code)
+            }
         }
     }
+
+    /** One audit line for a remote request. Names the app, the op and the outcome only; never numbers, text or values. */
+    private fun audit(caller: CallerIdentity, op: String, outcome: String) = AuditTrail.record(caller.packageName, op, outcome)
 
     private fun ok(id: String, result: JSONObject) = JSONObject().put("id", id).put("ok", true).put("result", result)
     private fun err(id: String, code: String) = JSONObject().put("id", id).put("ok", false).put("error", code)
 
-    override fun onCreate() { super.onCreate(); authorizer = BridgeAuthorizer(this); ReplayGuard.ensureLoaded(this) }
+    override fun onCreate() { super.onCreate(); authorizer = BridgeAuthorizer(this); ReplayGuard.ensureLoaded(this); AuditTrail.ensureLoaded(this) }
     override fun onDestroy() { worker.shutdown(); super.onDestroy() }
     override fun onBind(intent: Intent): IBinder = Messenger(handler).binder
 }
