@@ -8,7 +8,7 @@
 
 VictorSMS is an Android messenger (package `com.victorious.sms`). It will handle SMS/MMS on
 the phone and show other networks (WhatsApp, Signal, Telegram, …) as Matrix rooms through
-bridges (planned).
+bridges (the Matrix client is built; the bridges themselves run on your homeserver).
 
 In the Victorious fleet, VictorSMS is an **EXTERNAL_NODE**. It is controlled by
 **droidcommand-AI** (the controller). VictorSMS reports its status and delivers messages; it does
@@ -19,10 +19,9 @@ not decide or run fleet actions itself.
 1. Download the debug APK for your phone (`arm64-v8a` for almost all phones) from the CI artifacts of the latest build (or build it yourself with
    `./gradlew assembleDebug`).
 2. Allow "Install unknown apps" for your file manager or browser, then open the APK.
-3. Open VictorSMS. Today you will see the scaffold home screen.
-4. (planned) Accept the prompt to make VictorSMS the default SMS app.
-5. (planned) Grant the SMS, contacts and notification permissions when asked.
-6. (planned) Sign in to your Matrix homeserver to see bridged networks.
+3. Open VictorSMS and accept the prompt to make it the default SMS app (built, not yet tried on a phone).
+4. Grant the SMS, contacts and notification permissions when asked.
+5. Optional: sign in to your Matrix homeserver (sliding sync required) to see bridged networks.
 
 ## Features step-by-step
 
@@ -94,7 +93,7 @@ not decide or run fleet actions itself.
 1. Open the bot room and chat. Offload to the PC happens only with your consent.
    `[screenshot: bot room]`
 
-### Backup & restore settings (planned)
+### Backup & restore settings (built, not yet tried on a phone)
 1. From droidcommand-AI's unified backup, VictorSMS exports its settings. Export is local only
    (not allowed remotely).
 2. The export **never** contains your code word, sender whitelist, Matrix tokens, phone numbers or
