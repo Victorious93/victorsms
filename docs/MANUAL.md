@@ -261,8 +261,11 @@ You can deny any optional permission; the related feature simply stays off.
 - **Remote control is OFF by default.** You must enable it in settings and can revoke it any time.
   Remote texts, relay calls, settings export and import, desktop drafts and assistant archive reads
   are written to an audit log (Settings → Remote action log; built, not device-tested). It records
-  who asked, what, and the outcome, never numbers, message text or setting values. Requests from
-  apps that are not paired or not allowed are not logged yet.
+  who asked, what, and the outcome, never numbers, message text or setting values. Requests the
+  bridge turns away (an app that is not paired, not allowed, or asks while remote control is off) are
+  logged as *refused_<reason>*, at most 10 per 10 minutes; beyond that they merge into one counted
+  *suppressed_over_budget* line so a stranger cannot fill the log. The operation name in such a line
+  is whatever that app sent, cut to 64 characters.
 - **SMS-triggered flow (built, not device-tested):** Settings → SMS remote-command trigger
   (off by default). An incoming SMS is treated as a fleet trigger only when **both** are true:
   1. the sender is on your **sender whitelist**, **and**
