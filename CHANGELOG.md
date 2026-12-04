@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed (remote action log records refused callers, 4 December 2026)
+
+- Requests the bridge turns away now appear in Settings → Remote action log as *refused_<reason>* (not paired, permission denied, unsupported operation, remote control off), with the app's package name when Android identifies it.
+- These come from apps you have not approved, so they are rate-limited: at most 10 lines per 10 minutes, then one counted *suppressed_over_budget* line. A flood of refused requests cannot push your real history out of the log. The operation name in a refused line is whatever that app sent, cut to 64 characters; no numbers, message text or setting values are recorded.
+- 9 JVM tests (`RefusalAuditTest`), passing in CI with the rest of the app suite (275 tests, 0 failures). Not run on a device.
+
 ## 0.4.0 — debug-signed pre-release, 3 December 2026 (commit `2e0672a`)
 
 Everything below shipped in this pre-release. Nothing in it has run on a real device.

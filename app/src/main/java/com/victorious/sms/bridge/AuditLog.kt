@@ -121,8 +121,37 @@ object AuditOutcomes {
         ImportState.PENDING, null -> null
     }
 
+    /** A request the authorizer turned away before it reached any handler: "refused_<code>". */
+    fun refused(code: String): String = "refused_" + code.ifBlank { "unknown" }
+
     /** A read-style reply: "ok", or "rejected_<code>". */
     fun reply(ok: Boolean, error: String?): String = if (ok) "ok" else "rejected_" + (error?.takeIf { it.isNotBlank() } ?: "unknown")
+}
+
+/**
+ * Budget for audit lines about callers the authorizer refused. Those callers are unpaired or unapproved apps, so
+ * what they send is untrusted and unbounded; without a budget they could fill the log and push out real history.
+ * At most [maxPerWindow] refusals are logged per [windowMs]; the rest are not logged individually.
+ */
+class RefusalBudget(private val maxPerWindow: Int = 10, private val windowMs: Long = 10 * 60_000L) {
+    private var windowStartMs = 0L
+    private var used = 0
+    private var open = false
+
+    init { require(maxPerWindow >= 1 && windowMs >= 1) }
+
+    /** True when this refusal may be logged. A clock that moves backwards starts a fresh window. */
+    @Synchronized
+    fun admit(nowMs: Long): Boolean {
+        if (!open || nowMs < windowStartMs || nowMs - windowStartMs >= windowMs) {
+            open = true
+            windowStartMs = nowMs
+            used = 0
+        }
+        if (used >= maxPerWindow) return false
+        used++
+        return true
+    }
 }
 
 /**
@@ -143,11 +172,22 @@ object AuditTrail {
         }
     }
 
-    internal fun attach(replacement: AuditLog?) { log = replacement }
+    /** Tests and startup only: swaps the log and starts the refusal budget fresh. */
+    internal fun attach(replacement: AuditLog?) { log = replacement; refusals = RefusalBudget() }
 
     fun record(source: String, op: String, outcome: String, nowMs: Long = System.currentTimeMillis()) {
         runCatching { log?.record(nowMs, source, op, outcome) }
     }
+
+    @Volatile private var refusals = RefusalBudget()
+
+    /** Past the budget, refusals collapse into one counted "suppressed" line instead of being dropped without trace. */
+    fun recordRefused(source: String, op: String, code: String, nowMs: Long = System.currentTimeMillis()) {
+        if (refusals.admit(nowMs)) record(source, op, AuditOutcomes.refused(code), nowMs)
+        else record(SUPPRESSED_SOURCE, "bridge.refused", "suppressed_over_budget", nowMs)
+    }
+
+    const val SUPPRESSED_SOURCE = "(many callers)"
 
     fun recent(context: Context, limit: Int = AuditLog.MAX_ENTRIES): List<AuditEntry> {
         ensureLoaded(context)
