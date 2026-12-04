@@ -64,16 +64,17 @@ Three built-in bots appear as Matrix rooms/users:
 2. **Bridge bot:** helps connect, monitor and troubleshoot mautrix and EXTERNAL_NODE bridges.
 3. **Voice bot:** voice notes, transcription and read-aloud (STT/TTS through offload with consent).
 
-## 6. Phone (planned)
+## 6. Phone (built, not tried on a phone)
 
-- **Dialer role:** VictorSMS may request `ROLE_DIALER` so it can act as the default phone app
-  (in-call UI via `InCallService`). Optional; SMS works without it.
-- **Call screening + blocklist:** a `CallScreeningService` (via `ROLE_CALL_SCREENING`) checks
-  incoming calls against a local blocklist and can silence, reject, or allow them. The blocklist
+- **Dialer role:** VictorSMS can request `ROLE_DIALER` from the dialer screen (keypad and call log) and
+  acts as the phone app through `VictorInCallService` (in-call UI). Optional; SMS works without it.
+- **Call screening + blocklist:** `ScreeningService` (via `ROLE_CALL_SCREENING`) checks incoming calls
+  against the local blocklist and number patterns and can silence, reject, or allow them. The blocklist
   lives on the device only.
-- **Caller lookup order:** (1) on-device contacts and the local blocklist; (2) Don's PC over the
-  encrypted Victorious mesh, if reachable; (3) an online lookup fallback, **opt-in only** and off
-  by default. If a step is unavailable, the app moves on to the next one or shows the raw number.
+- **Caller lookup order** (`CallerLookup`): (1) on-device contacts and the local blocklist; (2) Don's PC
+  over the mesh (`GET {pcUrl}?number=...`), only if a URL is set; (3) an online provider, **opt-in only**,
+  off by default. **No online provider is implemented**, so step 3 never returns anything today. If a
+  step is unavailable or finds nothing, the app moves on, and finally shows the raw number.
 
 ## 7. In-app Help / Manual
 
