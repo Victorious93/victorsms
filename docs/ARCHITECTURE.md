@@ -650,7 +650,11 @@ where it was written; the pull request's CI is the first compile). Never run on 
 - Stored fields: time, source (package name or `phone:<name>`), op, outcome, merge count. Fields are stripped of control
   characters and cut to 64 characters because peers choose some of them. No number, no body.
 - Storage: `EncryptedPendingStore("audit_log")`, falling back to memory if the Keystore is unavailable (as the queues do).
-- Not covered: authorization failures (`not_paired`, `permission_denied`) and the read-only status polls
-  (`sms.send.status`, `message.draft.status`, `config.import.status`). Logging unauthenticated callers would let any
-  app fill the log, so that needs a separate rate limit first. Repeated archive reads by one app merge into one counted line.
+- Refused callers (`not_paired`, `permission_denied`, `unsupported_operation`, `external_control_disabled`) are logged by
+  `BridgeService.auditRefused` as `refused_<code>`, with the package name when the system identifies the app and
+  `(unidentified app)` otherwise. They come from unpaired apps, so they are budgeted: `RefusalBudget` admits 10 per
+  10 minutes (a backwards clock starts a fresh window) and everything over that merges into one counted
+  `(many callers)` / `suppressed_over_budget` line. Refusals logged after the budget is spent are therefore not individual.
+  Not covered: the read-only status polls (`sms.send.status`, `message.draft.status`, `config.import.status`) from
+  paired apps, and the second authorization check inside the draft worker. Repeated archive reads by one app merge into one counted line.
 - Screen: Settings → Remote action log (`AuditLogScreen`).
