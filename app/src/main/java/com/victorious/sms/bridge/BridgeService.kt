@@ -73,7 +73,10 @@ class BridgeService : Service() {
         val op = req.optString("op")
         val params = req.optJSONObject("params") ?: JSONObject()
         val caller = when (val d = authorizer.authorize(uid, op)) {
-            is AuthDecision.Denied -> return err(id, d.code)
+            is AuthDecision.Denied -> {
+                auditRefused(uid, op, d.code)
+                return err(id, d.code)
+            }
             is AuthDecision.Allowed -> d.caller
         }
         // Status and capabilities reads: one definition shared with the authorizer, so an allowed read is always answered.
@@ -211,6 +214,15 @@ class BridgeService : Service() {
 
     /** One audit line for a remote request. Names the app, the op and the outcome only; never numbers, text or values. */
     private fun audit(caller: CallerIdentity, op: String, outcome: String) = AuditTrail.record(caller.packageName, op, outcome)
+
+    /**
+     * One audit line for a request the authorizer refused. The app is named only when the system identifies it; the op
+     * is cut and cleaned by the log, since an unpaired app chooses it. Rate-limited by [AuditTrail.recordRefused].
+     */
+    private fun auditRefused(uid: Int, op: String, code: String) {
+        val source = runCatching { CallerVerifier.identify(applicationContext, uid).firstOrNull()?.packageName }.getOrNull()
+        AuditTrail.recordRefused(source ?: "(unidentified app)", op, code)
+    }
 
     private fun ok(id: String, result: JSONObject) = JSONObject().put("id", id).put("ok", true).put("result", result)
     private fun err(id: String, code: String) = JSONObject().put("id", id).put("ok", false).put("error", code)
