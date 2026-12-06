@@ -33,8 +33,8 @@ data class IncomingDraft(
 
 /**
  * Desktop-prepared drafts (VictorLinux → DroidCommand → here). DELIVERY NEVER SENDS: a draft just appears for review. Only the owner's
- * Send action ([approve]) submits it, at most once per draft id (state machine under a lock); a repeated delivery of the same draft id is
- * idempotent and returns the current state; Decline sends nothing. Mail credentials never leave this phone and the sending identity is the
+ * Send action ([approve]) submits it, at most once per draft id (state machine under a lock); an identical retry for the same draft id
+ * returns the current state; Decline sends nothing. Mail credentials never leave this phone and the sending identity is the
  * owner's choice at review time. Persisted encrypted so a pending review survives process death.
  */
 object DraftHandoff {
@@ -69,7 +69,7 @@ object DraftHandoff {
 
     sealed class Result { data class Accepted(val draftId: String, val state: DraftState) : Result(); data class Rejected(val code: String) : Result() }
 
-    /** [notify] shows the review prompt. Idempotent per (caller, draftId): a retry returns the current state and notifies nothing. */
+    /** Only an identical draft may reuse a (caller, draftId). A retry never re-notifies or extends the original review. */
     @Synchronized fun deliver(
         caller: CallerIdentity, p: JSONObject, nowMs: Long, conversation: String? = null,
         notify: (IncomingDraft) -> Unit,
@@ -77,14 +77,21 @@ object DraftHandoff {
         val id = p.optString("draftId")
         if (id.isBlank() || !Regex("^[A-Za-z0-9._:-]{1,96}$").matches(id)) return Result.Rejected("invalid_parameters")
         val existing = drafts[key(caller, id)]
-        if (existing != null) {
-            if (existing.caller != caller || existing.conversation != conversation) return Result.Rejected("not_found")
-            if (existing.channel != "mms" && p.optString("channel") != "mms") return Result.Accepted(id, existing.state)
+        if (existing != null && (existing.caller != caller || existing.conversation != conversation)) {
+            return Result.Rejected("not_found")
         }
         val channel = p.optString("channel"); if (channel !in setOf("sms", "email", "mms") || (channel == "mms" && conversation == null)) return Result.Rejected("invalid_parameters")
-        fun list(k: String) = p.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()
-        val to = list("to"); if (to.isEmpty() || to.size > 50) return Result.Rejected("invalid_parameters")
-        val cc = list("cc"); val bcc = list("bcc")
+        fun list(k: String): List<String>? {
+            if (!p.has(k)) return emptyList()
+            val a = p.optJSONArray(k) ?: return null
+            if (a.length() > 50) return null
+            val values = ArrayList<String>(a.length())
+            for (i in 0 until a.length()) values.add(a.opt(i) as? String ?: return null)
+            return values
+        }
+        val to = list("to")?.takeIf { it.isNotEmpty() } ?: return Result.Rejected("invalid_parameters")
+        val cc = list("cc") ?: return Result.Rejected("invalid_parameters")
+        val bcc = list("bcc") ?: return Result.Rejected("invalid_parameters")
         if ((to + cc + bcc).any { it.length > 320 || it.contains('\n') || it.contains('\r') }) return Result.Rejected("invalid_parameters")
         val body = p.optString("body"); if (body.length > 100_000 || (channel == "sms" && body.isBlank())) return Result.Rejected("invalid_parameters")
         val subject = p.optString("subject"); if (subject.length > 998 || subject.contains('\n') || subject.contains('\r')) return Result.Rejected("invalid_parameters")
@@ -96,12 +103,19 @@ object DraftHandoff {
         if (atts.size > 8 || atts.any { !Regex("^[A-Za-z0-9._ -]{1,128}$").matches(it.first) || it.first == ".." }) return Result.Rejected("invalid_parameters")
         if (channel == "sms" && (atts.isNotEmpty() || cc.isNotEmpty() || bcc.isNotEmpty())) return Result.Rejected("invalid_parameters")
         if (channel == "mms" && (to.size != 1 || cc.isNotEmpty() || bcc.isNotEmpty() || subject.isNotEmpty() || !validMmsAttachments(atts, body))) return Result.Rejected("invalid_parameters")
+        val accountHint = p.optString("accountHint").takeIf { it.isNotBlank() }
+        val contentHash = p.optString("contentHash")
+        val origin = p.optString("origin").take(128)
         if (existing != null) {
-            return if (existing.channel == channel && existing.to == to && existing.body == body && existing.attachments == atts)
-                Result.Accepted(id, existing.state) else Result.Rejected("request_id_reused")
+            val sameDraft = existing.channel == channel && existing.to == to && existing.cc == cc &&
+                existing.bcc == bcc && existing.subject == subject && existing.body == body &&
+                existing.accountHint == accountHint && existing.attachments == atts &&
+                existing.contentHash == contentHash && existing.origin == origin
+            if (!sameDraft) return Result.Rejected("request_id_reused")
+            return Result.Accepted(id, checkNotNull(status(caller, id, nowMs)))
         }
         val exp = minOf(p.optLong("expiresMs", nowMs + MAX_TTL_MS), nowMs + MAX_TTL_MS); if (exp <= nowMs) return Result.Rejected("expired")
-        val d = IncomingDraft(id, caller, channel, to, cc, bcc, subject, body, p.optString("accountHint").takeIf { it.isNotBlank() }, atts, p.optString("contentHash"), p.optString("origin").take(128), exp, conversation = conversation)
+        val d = IncomingDraft(id, caller, channel, to, cc, bcc, subject, body, accountHint, atts, contentHash, origin, exp, conversation = conversation)
         persist(d)
         drafts[key(caller, id)] = d
         changes.update { it + 1 }

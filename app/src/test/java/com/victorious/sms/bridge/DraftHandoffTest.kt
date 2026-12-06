@@ -17,6 +17,51 @@ class DraftHandoffTest {
     @Test fun retriedHandoffIsIdempotentAndNeverReShown() { val h = fresh(); var shown = 0
         h.deliver(dca, p("b"), 1000) { shown++ }; h.deliver(dca, p("b"), 2000) { shown++ }; h.deliver(dca, p("b"), 3000) { shown++ }; assertEquals(1, shown) }
 
+    @Test fun retryCannotReplaceSmsBodyOrRecipient() {
+        val h = fresh()
+        var shown = 0
+        val old = p("sms-retry")
+        assertEquals(DraftHandoff.Result.Accepted("sms-retry", DraftState.RECEIVED), h.deliver(dca, old, 1000) { shown++ })
+        val conflict = DraftHandoff.Result.Rejected("request_id_reused")
+        assertEquals(conflict, h.deliver(dca, p("sms-retry").put("body", "Changed"), 1100) { shown++ })
+        assertEquals(conflict, h.deliver(dca, p("sms-retry").put("to", JSONArray(listOf("+15550101"))), 1100) { shown++ })
+        assertEquals(1, shown)
+        assertEquals("hi", h.pending(1200).single().body)
+        assertEquals(listOf("+15550100"), h.pending(1200).single().to)
+    }
+
+    @Test fun retryCannotReplaceEmailReviewFields() {
+        val h = fresh()
+        fun email() = p("email-retry", "email").put("to", JSONArray(listOf("review@example.invalid")))
+        h.deliver(dca, email(), 1000) { }
+        for ((field, value) in listOf("cc" to JSONArray(listOf("cc@example.invalid")), "subject" to "Changed", "accountHint" to "another")) {
+            assertEquals(DraftHandoff.Result.Rejected("request_id_reused"), h.deliver(dca, email().put(field, value), 1100) {
+                fail("A changed draft must not re-notify")
+            })
+        }
+    }
+
+    @Test fun exactRetryReturnsExpiredStateWithoutExtendingReview() {
+        val h = fresh()
+        h.deliver(dca, p("expired-retry").put("expiresMs", 1100), 1000) { }
+        assertEquals(
+            DraftHandoff.Result.Accepted("expired-retry", DraftState.DECLINED),
+            h.deliver(dca, p("expired-retry").put("expiresMs", 5000), 1200) { fail("Must not re-notify") },
+        )
+        assertTrue(h.pending(1200).isEmpty())
+    }
+
+    @Test fun recipientArraysRejectInvalidShapesAndNonStringValues() {
+        val h = fresh()
+        val bad = listOf(p("shape").put("to", "+15550100"), p("number").put("to", JSONArray().put(42)),
+            p("cc-shape", "email").put("cc", "another@example.invalid"))
+        for (draft in bad) {
+            assertEquals(DraftHandoff.Result.Rejected("invalid_parameters"), h.deliver(dca, draft, 1000) {
+                fail("Malformed request must not reach review")
+            })
+        }
+    }
+
     @Test fun ownerSendSubmitsAtMostOnce() { val h = fresh(); h.deliver(dca, p("c"), 1000) { }; var n = 0
         repeat(3) { h.approve("c", 1500) { n++; DraftState.SUBMITTED to null } }; assertEquals(1, n); assertEquals(DraftState.SUBMITTED, h.status(dca, "c", 1500)) }
 
