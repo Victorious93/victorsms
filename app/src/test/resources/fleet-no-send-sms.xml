@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<smses count="1">
+  <sms protocol="0" address="+12025550142" date="1767614400000" type="1" body="Fleet fixture: are we still testing Friday?" read="1" />
+</smses>
