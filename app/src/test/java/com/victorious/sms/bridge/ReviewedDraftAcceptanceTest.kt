@@ -93,4 +93,47 @@ class ReviewedDraftAcceptanceTest {
             error("Decline must never dispatch a draft")
         })
     }
+
+    @Test fun ownerReviewRechecksPairingAndConversationBeforeAnyCarrierSubmission() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        ctx.deleteDatabase(ArchiveRuntime.DB_NAME)
+        ArchiveRuntime.resetForTests()
+        val handle = ArchiveRuntime.get(ctx)
+        val bytes = checkNotNull(javaClass.getResourceAsStream("/fleet-no-send-sms.xml")).use { it.readBytes() }
+        val imported = handle.engine.commit(ImportRequest(ImportInput("fleet-no-send-sms.xml", bytes), providerLabel = "SMS"))
+        val conv = checkNotNull(handle.archive.conversation(imported.groups.single().conversation))
+        val actor = CallerIdentity("ai.droidcommand.app", "AA")
+        val paired = PairedApp(actor.packageName, actor.certSha256, true, setOf(OpGroup.DRAFT, OpGroup.ARCHIVE_READ))
+        val registry = PairingRegistry(ctx)
+        val settings = BridgeSettings(ctx)
+        val now = 1_800_000_000_000L
+        try {
+            settings.externalControlEnabled = true
+            registry.set(paired)
+            handle.archive.setAssistantAccess(conv.id, true)
+            DraftHandoff.attachStore(MemoryPendingStore(), now)
+            val args = JSONObject().put("conversation", conv.uid).put("draftId", "revoke-before-review")
+                .put("body", "Synthetic draft fixture")
+            val result = DraftHandoff.deliverArchive(handle.archive, actor, args, now) { }
+            assertEquals(DraftHandoff.Result.Accepted("revoke-before-review", DraftState.RECEIVED), result)
+            val pending = checkNotNull(DraftHandoff.get(actor, "revoke-before-review"))
+            // Empty edited body independently guarantees this test cannot reach SmsRepository.send.
+            fun preflight() = DraftReview.submit(ctx, pending, accountId = null, body = "", sim = null)
+            assertEquals(DraftState.FAILED to "Enter a text message first.", preflight())
+
+            handle.archive.setAssistantAccess(conv.id, false)
+            assertEquals(DraftState.DECLINED to "The saved conversation or its SMS recipient changed.", preflight())
+            handle.archive.setAssistantAccess(conv.id, true)
+
+            registry.set(paired.copy(groups = setOf(OpGroup.DRAFT)))
+            assertEquals(DraftState.DECLINED to "The app's draft permission was removed.", preflight())
+            registry.set(paired)
+            settings.externalControlEnabled = false
+            assertEquals(DraftState.DECLINED to "The app's draft permission was removed.", preflight())
+        } finally {
+            settings.externalControlEnabled = false
+            registry.forget(paired)
+            DraftHandoff.attachStore(MemoryPendingStore(), now)
+        }
+    }
 }
