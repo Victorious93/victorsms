@@ -8,6 +8,8 @@ import com.victorious.comms.Direction
 import com.victorious.comms.ImportInput
 import com.victorious.comms.ImportRequest
 import com.victorious.comms.LiveIngest
+import com.victorious.comms.ParseOptions
+import com.victorious.comms.SmsBackupXmlImporter
 import com.victorious.sms.archive.ArchiveRuntime
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -70,6 +72,19 @@ class ReviewedDraftConsentInstrumentedTest {
             ctx.deleteSharedPreferences("paired_apps")
             dir.deleteRecursively()
         }
+    }
+
+    @Test fun backupXmlParsesEscapesButDoesNotAllowDocumentTypes() {
+        fun parse(xml: String) = SmsBackupXmlImporter().parse(
+            ImportInput("fixture.xml", xml.toByteArray(Charsets.UTF_8)), ParseOptions(),
+        )
+        val input = """<smses><sms address="+12025550142" date="1767614400000" type="1" body="One &amp; two"/></smses>"""
+        val normal = parse(input)
+        assertEquals("One & two", normal.messages.single().body)
+        assertTrue(normal.errors.isEmpty())
+        val declared = parse("<!DOCTYPE smses>\n" + input)
+        assertTrue(declared.messages.isEmpty())
+        assertTrue(declared.errors.single().toString().contains("DOCTYPE is not allowed"))
     }
 
     @Test fun declinedImportedDraftStaysDeclinedAfterEncryptedStoreReload() {
