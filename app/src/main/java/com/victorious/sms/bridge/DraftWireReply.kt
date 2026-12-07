@@ -16,6 +16,13 @@ internal object DraftWireReply {
         notify: (IncomingDraft) -> Unit,
         audit: (CallerIdentity, String, String) -> Unit,
     ): JSONObject {
+        // Defense in depth: authentication is the service's job, but a new or
+        // misrouted operation must never fall through to draft creation.
+        when (op) {
+            DraftCapability.OP_DELIVER, DraftCapability.OP_FROM_ARCHIVE,
+            DraftCapability.OP_STATUS, DraftCapability.OP_MEDIA_TARGET -> Unit
+            else -> return err(id, "unsupported_operation")
+        }
         if (op == DraftCapability.OP_MEDIA_TARGET) {
             if (!params.has("conversation")) return ok(id, JSONObject().put("version", 1).put("max_inline_bytes", DraftHandoff.MAX_INLINE_MEDIA))
             val uid = params.opt("conversation") as? String ?: return err(id, "invalid_parameters")
