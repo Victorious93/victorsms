@@ -21,6 +21,22 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class ReviewedDraftAcceptanceTest {
+    @Test fun anUnexpectedOperationDoesNotLoadOrEnqueueDrafts() {
+        val draftLike = JSONObject().put("draftId", "must-not-stage").put("channel", "sms")
+            .put("to", org.json.JSONArray(listOf("+12025550142"))).put("body", "Synthetic test only")
+        val result = DraftWireReply.reply(
+            "unknown-op", CallerIdentity("ai.droidcommand.app", "AA"), "message.draft.unsupported",
+            draftLike, archive = { error("Unexpected operation must not open the archive") },
+            ensureReviewLoaded = { error("Unexpected operation must not load review storage") },
+            clock = { error("Unexpected operation must exit before draft processing") },
+            notify = { error("Unexpected operation must not create a review notification") },
+            audit = { _, _, _ -> error("Unexpected operation must not be recorded as a draft") },
+        )
+        assertEquals("unknown-op", result.getString("id"))
+        assertFalse(result.getBoolean("ok"))
+        assertEquals("unsupported_operation", result.getString("error"))
+    }
+
     @Test fun optedInPairedConversationCanStageCheckAndDeclineWithoutAnySend() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         ctx.deleteDatabase(ArchiveRuntime.DB_NAME)
