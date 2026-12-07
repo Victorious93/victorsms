@@ -13,9 +13,11 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.Locale
 import java.util.zip.ZipInputStream
-import javax.xml.stream.XMLInputFactory
-import javax.xml.stream.XMLStreamConstants
-import javax.xml.stream.XMLStreamReader
+import javax.xml.parsers.SAXParserFactory
+import org.xml.sax.Attributes
+import org.xml.sax.InputSource
+import org.xml.sax.SAXException
+import org.xml.sax.ext.DefaultHandler2
 
 /**
  * Importer contract (Victorious Framework). Adding a format means adding one class and registering it in
@@ -334,65 +336,80 @@ class SmsBackupXmlImporter : Importer {
         val errors = ArrayList<ParseError>()
         val msgs = ArrayList<RawMessage>()
         var skipped = 0
-        val factory = XMLInputFactory.newFactory().apply {
-            // XXE hardening: no DTDs, no external entities (a backup file is untrusted input).
-            setProperty(XMLInputFactory.SUPPORT_DTD, false)
-            setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false)
-            setProperty(XMLInputFactory.IS_REPLACING_ENTITY_REFERENCES, true)
-        }
         try {
-            val r = factory.createXMLStreamReader(ByteArrayInputStream(input.bytes))
-            var mms: MutableMap<String, String>? = null
-            val mmsText = StringBuilder()
-            val mmsAtt = ArrayList<AttachmentMeta>()
-            var n = 0
-            while (r.hasNext()) {
-                val ev = r.next()
-                if (ev == XMLStreamConstants.START_ELEMENT) {
-                    when (r.localName) {
+            // Android and desktop Java both provide SAX. Fail closed if the parser cannot
+            // disable external entities or report a DOCTYPE before processing its declarations.
+            val reader = SAXParserFactory.newInstance().apply {
+                isNamespaceAware = true
+                isValidating = false
+            }.newSAXParser().xmlReader
+            val handler = object : DefaultHandler2() {
+                private var mms: Map<String, String>? = null
+                private val mmsText = StringBuilder()
+                private val mmsAtt = ArrayList<AttachmentMeta>()
+                private var n = 0
+
+                override fun startDTD(name: String?, publicId: String?, systemId: String?) {
+                    throw SAXException("DOCTYPE is not allowed in SMS backups.")
+                }
+
+                override fun startElement(uri: String, localName: String, qName: String, attributes: Attributes) {
+                    when (localName) {
                         "sms" -> {
                             n++
-                            val a = attrs(r)
+                            val a = attrs(attributes)
                             val type = a["type"]?.toIntOrNull()
                             val date = a["date"]?.toLongOrNull()
                             val addr = a["address"].orEmpty()
-                            if (type != 1 && type != 2) { skipped++; continue }
-                            if (date == null || a["body"] == null) { errors.add(ParseError(n, "sms element without date or body.")); continue }
+                            val body = a["body"]
+                            if (type != 1 && type != 2) { skipped++; return }
+                            if (date == null || body == null) {
+                                errors.add(ParseError(n, "sms element without date or body."))
+                                return
+                            }
                             msgs.add(
                                 RawMessage(
                                     sender = if (type == 1) addr else "", direction = if (type == 1) Direction.IN else Direction.OUT,
-                                    body = a["body"]!!, ts = date, tsPrecisionMs = 1, counterpart = addr, sourceLine = n,
+                                    body = body, ts = date, tsPrecisionMs = 1, counterpart = addr, sourceLine = n,
                                 ),
                             )
                         }
-                        "mms" -> { n++; mms = attrs(r).toMutableMap(); mmsText.setLength(0); mmsAtt.clear() }
+                        "mms" -> { n++; mms = attrs(attributes); mmsText.setLength(0); mmsAtt.clear() }
                         "part" -> if (mms != null) {
-                            val a = attrs(r)
+                            val a = attrs(attributes)
                             val ct = a["ct"].orEmpty()
                             if (ct == "text/plain") { a["text"]?.let { if (mmsText.isNotEmpty()) mmsText.append('\n'); mmsText.append(it) } }
                             else if (ct != "application/smil") mmsAtt.add(AttachmentMeta(a["name"] ?: a["cl"], ct.ifEmpty { null }, a["data"]?.length?.let { (it * 3L) / 4 }))
                         }
                     }
-                } else if (ev == XMLStreamConstants.END_ELEMENT && r.localName == "mms") {
-                    val a = mms
+                }
+
+                override fun endElement(uri: String, localName: String, qName: String) {
+                    if (localName != "mms") return
+                    val a = mms ?: return
                     mms = null
-                    if (a != null) {
-                        val box = a["msg_box"]?.toIntOrNull()
-                        val date = a["date"]?.toLongOrNull()
-                        val addr = a["address"].orEmpty().replace("~", ",")
-                        if ((box != 1 && box != 2) || date == null) { skipped++; continue }
-                        // MMS `date` is in seconds in this format; SMS `date` is milliseconds.
-                        msgs.add(
-                            RawMessage(
-                                sender = if (box == 1) addr else "", direction = if (box == 1) Direction.IN else Direction.OUT,
-                                body = mmsText.toString(), ts = date * 1000, tsPrecisionMs = 1000, attachments = mmsAtt.toList(),
-                                counterpart = addr, sourceLine = n,
-                            ),
-                        )
-                    }
+                    val box = a["msg_box"]?.toIntOrNull()
+                    val date = a["date"]?.toLongOrNull()
+                    val addr = a["address"].orEmpty().replace("~", ",")
+                    if ((box != 1 && box != 2) || date == null) { skipped++; return }
+                    // MMS dates are seconds in this format; SMS dates are milliseconds.
+                    msgs.add(
+                        RawMessage(
+                            sender = if (box == 1) addr else "", direction = if (box == 1) Direction.IN else Direction.OUT,
+                            body = mmsText.toString(), ts = date * 1000, tsPrecisionMs = 1000, attachments = mmsAtt.toList(),
+                            counterpart = addr, sourceLine = n,
+                        ),
+                    )
                 }
             }
+            reader.setFeature("http://xml.org/sax/features/external-general-entities", false)
+            reader.setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+            reader.setProperty("http://xml.org/sax/properties/lexical-handler", handler)
+            reader.contentHandler = handler
+            reader.errorHandler = handler
+            reader.parse(InputSource(ByteArrayInputStream(input.bytes)))
         } catch (e: Exception) {
+            msgs.clear()
             errors.add(ParseError(0, "XML could not be read: ${e.message?.take(120)}"))
         }
         if (skipped > 0) warnings.add("$skipped drafts, queued, failed or unsupported entries were skipped (they were never delivered or are not conversation history).")
@@ -400,8 +417,8 @@ class SmsBackupXmlImporter : Importer {
         return ParseResult(id, "sms", null, msgs, errors, warnings)
     }
 
-    private fun attrs(r: XMLStreamReader): Map<String, String> =
-        (0 until r.attributeCount).associate { r.getAttributeLocalName(it) to r.getAttributeValue(it) }
+    private fun attrs(attributes: Attributes): Map<String, String> =
+        (0 until attributes.length).associate { attributes.getLocalName(it) to attributes.getValue(it) }
 }
 
 /**
