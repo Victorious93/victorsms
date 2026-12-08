@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed (IMAP sync no longer skips older mail in a large mailbox, 8 December 2026)
+
+- A mailbox with more than 500 new messages used to store only the newest 500 and move the sync cursor to the newest one, so every older message was skipped and never fetched again. Sync now takes the oldest messages first and keeps the cursor at the last one it stored, so later syncs catch up.
+- Trade-off: on a first sync of a very large mailbox the newest mail arrives last, after the catch-up syncs reach it, instead of first.
+- 1 JVM test (`aLimitedSyncDoesNotSkipMailPastTheCursor`). The fix and test come from the unmerged branch `cursor/imap-sync-keeps-older-mail`, re-applied on current `main`. Not run against a real mail server.
+
 ### Changed (remote action log records refused callers, 4 December 2026)
 
 - Requests the bridge turns away now appear in Settings → Remote action log as *refused_<reason>* (not paired, permission denied, unsupported operation, remote control off), with the app's package name when Android identifies it.
