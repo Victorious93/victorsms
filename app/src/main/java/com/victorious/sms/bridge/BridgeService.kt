@@ -179,37 +179,14 @@ class BridgeService : Service() {
 
     private fun draftReply(id: String, caller: CallerIdentity, op: String, params: JSONObject): JSONObject {
         val context = applicationContext
-        if (op == DraftCapability.OP_MEDIA_TARGET) {
-            if (!params.has("conversation")) return ok(id, JSONObject().put("version", 1).put("max_inline_bytes", DraftHandoff.MAX_INLINE_MEDIA))
-            val uid = params.opt("conversation") as? String ?: return err(id, "invalid_parameters")
-            val recipient = DraftHandoff.mediaTarget(ArchiveRuntime.get(context).archive, uid) ?: return err(id, "not_found")
-            return ok(id, JSONObject().put("conversation", uid).put("recipient", recipient).put("max_inline_bytes", DraftHandoff.MAX_INLINE_MEDIA))
-        }
-        DraftReview.ensureLoaded(context)
-        val now = System.currentTimeMillis()
-        if (op == DraftCapability.OP_STATUS) {
-            val draftId = params.optString("draftId")
-            val state = DraftHandoff.status(caller, draftId, now) ?: return err(id, "not_found")
-            return ok(id, JSONObject().put("draftId", draftId).put("state", state.name.lowercase()).apply {
-                DraftHandoff.get(caller, draftId)?.detail?.let { put("detail", it.take(200)) }
-            })
-        }
-        val notify = { draft: IncomingDraft -> DraftReview.notify(context, draft) }
-        val result = if (op == DraftCapability.OP_FROM_ARCHIVE) {
-            DraftHandoff.deliverArchive(ArchiveRuntime.get(context).archive, caller, params, now, notify)
-        } else {
-            DraftHandoff.deliver(caller, params, now, notify = notify)
-        }
-        return when (result) {
-            is DraftHandoff.Result.Accepted -> {
-                audit(caller, op, "requested")
-                ok(id, JSONObject().put("draftId", result.draftId).put("state", result.state.name.lowercase()))
-            }
-            is DraftHandoff.Result.Rejected -> {
-                audit(caller, op, "rejected_${result.code}")
-                err(id, result.code)
-            }
-        }
+        return DraftWireReply.reply(
+            id, caller, op, params,
+            archive = { ArchiveRuntime.get(context).archive },
+            ensureReviewLoaded = { DraftReview.ensureLoaded(context) },
+            clock = System::currentTimeMillis,
+            notify = { DraftReview.notify(context, it) },
+            audit = ::audit,
+        )
     }
 
     /** One audit line for a remote request. Names the app, the op and the outcome only; never numbers, text or values. */
