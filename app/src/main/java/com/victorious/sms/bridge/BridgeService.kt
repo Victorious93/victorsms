@@ -11,6 +11,9 @@ import android.os.Messenger
 import android.os.RemoteException
 import com.victorious.comms.ArchiveWire
 import com.victorious.sms.archive.ArchiveRuntime
+import com.victorious.sms.block.BlockAction
+import com.victorious.sms.block.Blocklist
+import com.victorious.sms.sms.SmsRepository
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.Executors
@@ -162,6 +165,21 @@ class BridgeService : Service() {
                 val st = ConfigOps.status(caller.packageName, params.optString("importId")) ?: return err(id, "not_found")
                 ok(id, JSONObject().put("importId", params.optString("importId")).put("status", st.name.lowercase()))
             }
+            in SmsThreadCapability.OPS -> {
+                // Provider reads run off the binder thread. Re-check the grant inside the worker the same way archive does.
+                worker.execute {
+                    val reply = try {
+                        when (val decision = authorizer.authorize(uid, op)) {
+                            is AuthDecision.Allowed -> threadReply(id, decision.caller, op, params)
+                            is AuthDecision.Denied -> err(id, decision.code)
+                        }
+                    } catch (_: Exception) {
+                        err(id, "internal_error")
+                    }
+                    deliver(reply)
+                }
+                null
+            }
             ArchiveWire.CAPABILITIES, ArchiveWire.LIST, ArchiveWire.READ, ArchiveWire.SEARCH, ArchiveWire.CONTEXT -> {
                 // Opened inside the worker: the first call creates and migrates the database.
                 worker.execute {
@@ -175,6 +193,29 @@ class BridgeService : Service() {
             }
             else -> err(id, "not_implemented")
         }
+    }
+
+
+    private fun threadReply(id: String, caller: CallerIdentity, op: String, params: JSONObject): JSONObject {
+        val context = applicationContext
+        val blocked: (String) -> Boolean = { a ->
+            runCatching { Blocklist(context).decideNumber(a) == BlockAction.BLOCK }.getOrDefault(false)
+        }
+        val reply = when (op) {
+            SmsThreadCapability.LIST -> SmsThreadOps.list(SmsRepository(context).threads(), params, blocked)
+            SmsThreadCapability.READ -> {
+                val threadId = params.optLong("threadId", 0L)
+                SmsThreadOps.read(threadId, SmsRepository(context).messages(threadId), params, blocked)
+            }
+            else -> SmsThreadOps.Reply.Err("not_implemented")
+        }
+        val out = when (reply) {
+            is SmsThreadOps.Reply.Ok -> ok(id, reply.result)
+            is SmsThreadOps.Reply.Err -> err(id, reply.code)
+        }
+        // Outcome only — never numbers, snippets or bodies.
+        audit(caller, op, AuditOutcomes.reply(out.optBoolean("ok"), out.optString("error")))
+        return out
     }
 
     private fun draftReply(id: String, caller: CallerIdentity, op: String, params: JSONObject): JSONObject {

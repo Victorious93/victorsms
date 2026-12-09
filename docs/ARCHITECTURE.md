@@ -36,13 +36,13 @@ drive phone-native messaging (SMS/MMS) through VictorSMS.
   signature-level permission. Bound service/socket comes later.
 - **External control is OFF by default.** The user has to enable it explicitly in settings, per
   client, and can revoke it at any time. Every action gets an audit log entry.
-- **Proposed ops** (draft, subject to change):
-  - `sms.list_threads` – list conversations (paged)
-  - `sms.read_thread` – messages in one thread (paged)
-  - `sms.send` – send SMS to one or more recipients
-  - `sms.mark_read` – mark a thread read
-  - `sms.subscribe` – stream incoming message events
-  - `sms.status` – delivery/send status for a message id
+- **Ops** (External control OFF by default; READ / SEND grants per app):
+  - `sms.list_threads` – list conversations (paged) — **implemented**
+  - `sms.read_thread` – messages in one thread (paged) — **implemented**
+  - `sms.send` / `sms.send.status` – send SMS with on-device Approve — **implemented**
+  - `sms.mark_read` – mark a thread read — not implemented
+  - `sms.subscribe` – stream incoming message events — not implemented
+  - `sms.status` / `node.status.get` – node status — **implemented**
 - Example frame:
   ```json
   {"protocol_major":1,"id":"42","op":"sms.send","params":{"to":["+15551234567"],"body":"hi"}}
@@ -571,9 +571,13 @@ budgeted context from it, and only from conversations the owner switched on (see
   `sms.capabilities.get`. Before this fix `sms.status` and `node.status.get` passed authorization (group `READ`) and then fell through the dispatcher to
   `not_implemented` (`NodeStatusProvider` was written but never called), and `sms.capabilities.get` was not authorized at all, so a correctly paired and approved
   VictorSMS looked unhealthy. `BridgeReads` now defines these ops once and both the authorizer and the dispatcher use it, so an allowed read is always answered;
-  `NodeStatusSnapshot.toJson()` is states only (no text, numbers, code word or whitelist). Not touched: `sms.list_threads` / `sms.read_thread` are still
-  authorized and still answer `not_implemented`; the READ permission label now says so. **Tested:** `NodeStatusTest` (5, Robolectric; 4 mutations caught). The
+  `NodeStatusSnapshot.toJson()` is states only (no text, numbers, code word or whitelist). **Tested:** `NodeStatusTest` (5, Robolectric; 4 mutations caught). The
   service dispatcher itself is not run in a test.
+- **Live SMS thread reads (added 2026-12-08).** `sms.list_threads` and `sms.read_thread` are answered under the READ grant (External control still OFF by
+  default; each send path is unchanged and still needs on-device Approve). List is newest-first and paged (`limit` ≤ 100, optional `beforeDateMs` /
+  `beforeThreadId`); read returns one thread's messages oldest-first within the newest page (`beforeDateMs` / `beforeId`). Snippets/bodies/addresses are
+  length-capped; blocked senders are omitted from the list and a blocked peer's thread answers `not_found` (same as missing). The remote action log records
+  only the op and outcome. **Tested:** `SmsThreadOpsTest` (JVM). **Not verified:** a real bind from droidcommand-AI, Telephony provider behaviour on a device.
 - **Live recording (opt-in; Victorious Framework, added 2026-11-24d).** Status: **Implemented, Built, Tested on the JVM and under Robolectric; NEVER RUN on a
   device, and the receiver and sender hook sites themselves have not been exercised** (they need a real telephony stack). Settings → Saved conversations → *Also save
   new texts here as they arrive and are sent*, **off by default**. When on, `SmsDeliverReceiver` (after the text is stored and the fleet trigger started),

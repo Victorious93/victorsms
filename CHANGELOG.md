@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (fleet live SMS thread reads over EXTERNAL_NODE, 8 December 2026)
+
+- Paired apps with **Read-only** can call `sms.list_threads` and `sms.read_thread` on the on-device bridge (External control still off by default). List and read are paged and length-capped; blocked senders are hidden; a blocked peer's thread answers `not_found`. The remote action log records only the op and outcome — never numbers or bodies. Sends are unchanged and still need on-device Approve.
+- Connected-apps label and docs updated so Read-only no longer says thread reads are unavailable.
+- 6 JVM tests (`SmsThreadOpsTest`). Not run against a real bind or on a device.
+
 ### Changed (remote action log records refused callers, 4 December 2026)
 
 - Requests the bridge turns away now appear in Settings → Remote action log as *refused_<reason>* (not paired, permission denied, unsupported operation, remote control off), with the app's package name when Android identifies it.
