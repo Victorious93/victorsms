@@ -103,7 +103,7 @@ fun ConnectedAppsScreen(onBack: () -> Unit) {
                             })
                             Text(
                                 when (g) {
-                                    OpGroup.READ -> "Read-only: status and capabilities (reading text threads is not available yet)"
+                                    OpGroup.READ -> "Read-only: status, capabilities, and live SMS threads (message text leaves VictorSMS)"
                                     OpGroup.SEND -> "Send (each send still needs your confirmation)"
                                     OpGroup.DRAFT -> "Drafts for review in VictorSMS"
                                     OpGroup.ARCHIVE_READ -> "Archive read: message text from saved conversations you switch on for the assistant (read-only)"

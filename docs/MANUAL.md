@@ -51,8 +51,14 @@ not decide or run fleet actions itself.
 1. Account menu → **Settings**. Turn on **External control** only if you want fleet apps to connect.
 2. Open **Connected apps**. Apps appear after they first try to connect.
 3. Check the package name and cert fingerprint, then approve it and tick what it may do:
-   **Read-only** (status and threads) or **Send**. Every send still asks you to confirm on the phone.
+   **Read-only** (status, capabilities, and live SMS threads — message text leaves VictorSMS) or **Send**. Every send still asks you to confirm on the phone.
 4. Turn the switch off to revoke, or tap **Forget**.
+   `[screenshot: connected apps]`
+
+### Fleet live SMS threads (built, not device-tested)
+1. With **External control** on and **Read-only** ticked for a paired app, that app can call `sms.list_threads` and `sms.read_thread` over the on-device bridge.
+2. The list is paged (newest first). Reading a thread returns its SMS text to that app. Blocked numbers stay hidden. Nothing is auto-sent.
+3. Sends still need the separate **Send** grant and your Approve tap on the phone.
    `[screenshot: connected apps]`
 
 ### Approving a remote SMS (built, not device-tested)
@@ -276,7 +282,7 @@ You can deny any optional permission; the related feature simply stays off.
 - **Connected apps (built):** each fleet app is identified by its package name and signing
   certificate, checked by Android, not by what the app claims. Unknown apps get "not paired".
   Nothing is allowed until you approve the app and choose its permissions, and all of it sits
-  behind the External control switch. The permissions are *Read-only*, *Send* (each send still
+  behind the External control switch. The permissions are *Read-only* (status, capabilities, and live SMS thread list/read — message text leaves VictorSMS when granted), *Send* (each send still
   needs your tap), *Drafts*, and **Archive read** (see "Let your assistant read a conversation"
   below). Granting one never grants another.
 - **Status (built, not device-tested):** droidcommand-AI can ask VictorSMS for its status (`node.status.get`). The
