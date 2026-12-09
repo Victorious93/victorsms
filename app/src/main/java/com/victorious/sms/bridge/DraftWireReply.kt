@@ -39,11 +39,11 @@ internal object DraftWireReply {
                     put("detail", detail.take(200))
                     // Keep the old state for compatibility; only emit an outcome
                     // when persisted state distinguishes the two no-send paths.
-                    if (state == DraftState.DECLINED) {
-                        when (detail) {
-                            DraftHandoff.OWNER_DECLINED_DETAIL -> put("review_outcome", "owner_declined")
-                            DraftHandoff.EXPIRED_DETAIL -> put("review_outcome", "expired")
-                        }
+                    when {
+                        state != DraftState.DECLINED -> Unit
+                        detail == DraftHandoff.OWNER_DECLINED_DETAIL -> put("review_outcome", "owner_declined")
+                        detail == DraftHandoff.EXPIRED_DETAIL -> put("review_outcome", "expired")
+                        else -> Unit
                     }
                 }
             })
