@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Tests (provider capability table, 10 December 2026)
+
+- 11 JVM tests (`ProvidersTest`) pin `Providers`: label lookup ignores case and spaces, unknown labels get nothing, the legacy `sms-backup` label is SMS, import-only labels (`whatsapp`, `textnow`, `paste`, `zip`) never send, only `email`, `matrix` and `sms` can send, and the refusal sentences (import-only, unknown, blank, over the limit by one character). No behaviour change. Run with `./gradlew :comms-core:test`; not run on a device.
+
 ### Tests (context retrieval budget order, 10 December 2026)
 
 - 5 JVM tests (`RetrievalTest`) pin how `ContextRetriever` trims context to its character budget: examples, older relevant turns, facts and the summary go first, then the oldest recent turns, a single huge message is clipped, and unapproved facts never appear. No behaviour change. Run with `./gradlew :comms-core:test`; not run on a device.
