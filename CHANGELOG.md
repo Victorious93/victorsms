@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Tests (context retrieval budget order, 10 December 2026)
+
+- 5 JVM tests (`RetrievalTest`) pin how `ContextRetriever` trims context to its character budget: examples, older relevant turns, facts and the summary go first, then the oldest recent turns, a single huge message is clipped, and unapproved facts never appear. No behaviour change. Run with `./gradlew :comms-core:test`; not run on a device.
+
 ### Fixed (IMAP sync no longer skips older mail in a large mailbox, 8 December 2026)
 
 - A mailbox with more than 500 new messages used to store only the newest 500 and move the sync cursor to the newest one, so every older message was skipped and never fetched again. Sync now takes the oldest messages first and keeps the cursor at the last one it stored, so later syncs catch up.
