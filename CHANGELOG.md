@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed (mail HTML no longer keeps `ftp:` links, 11 December 2026)
+
+- `HtmlSanitizer` documents that links are limited to http, https and mailto, but jsoup's `relaxed()` list already allowed `ftp`, and `addProtocols` only adds. An `ftp://` link in a received email therefore survived. It is now removed (the link text stays).
+- 7 JVM tests (`HtmlSanitizerTest`) pin link protocols and the enforced `rel`/`target`, removal of style/class/id/event attributes, active containers (script, object, embed, iframe, form), the remote-image placeholder and count, `cid:` images, and `https`-only remote images when the owner allows them. The `ftp:` test failed before the fix. Run with `./gradlew :mail-core:test`; not run on a device.
+
 ### Tests (mail compose, 11 December 2026)
 
 - 9 JVM tests (`ComposeTest`) pin `Compose`: a reply goes to Reply-To before From, own address is removed case-insensitively and recipients are de-duplicated, reply-all merges To and Cc (and copies the original sender when Reply-To is set), replying to your own message keeps a recipient, threading headers are carried (none when the parent has no Message-ID), a forward starts a new thread with the quoted header block and optional attachments, and `Re:`/`Fwd:` prefixes are not doubled. Test-only; no production code changed. Run with `./gradlew :mail-core:test`. Not run on a device.
