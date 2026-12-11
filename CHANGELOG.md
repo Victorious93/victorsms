@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Tests (MIME builder, 11 December 2026)
+
+- 10 JVM tests (`MimeBuilderTest`, no network) pin `MimeBuilder`: From/To/Subject/body, Bcc kept as an envelope recipient and absent from the message when serialised with the SMTP transport's ignore list (`Bcc`, `Content-Length`), Cc written as a header, a Bcc-only draft allowed and a draft with no recipients refused, line breaks in the subject or any address refused, a supplied Message-ID kept and a generated one unique on the sender's domain, In-Reply-To/References written only when present, Reply-To only from the account (Jakarta Mail reports From when absent), non-ASCII subject/name/body round trip with encoded headers, and attachments as `multipart/mixed` with the body first and bytes intact. Test-only; no production code changed. Run with `./gradlew :mail-core:test` (all 7 mail-core test classes pass locally). Not run on a device; real SMTP delivery of Bcc remains covered only by the existing GreenMail test.
+
 ### Fixed (mail HTML no longer keeps `ftp:` links, 11 December 2026)
 
 - `HtmlSanitizer` documents that links are limited to http, https and mailto, but jsoup's `relaxed()` list already allowed `ftp`, and `addProtocols` only adds. An `ftp://` link in a received email therefore survived. It is now removed (the link text stays).
