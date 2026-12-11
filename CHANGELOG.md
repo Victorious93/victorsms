@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Tests (identity helpers, 11 December 2026)
+
+- 12 JVM tests (`ModelTest`) pin the helpers every importer and the duplicate check rely on: SHA-256 known vectors, one leading BOM stripped from imported text while the file hash still covers the raw bytes, invalid UTF-8 never throws, the fingerprint form (line endings, trim, Unicode composition, case and emoji kept), direction in the content fingerprint, `Direction.fromDb`, the phone suffix key (last ten digits, at least seven), `looksLikePhone`, and participant keys for numbers versus names. Test-only; no production code changed. Run with `./gradlew :comms-core:test`; a mutation (last ten digits to last nine) is caught. Not run on a device.
+
 ### Tests (mail threading, 11 December 2026)
 
 - 10 JVM tests (`ThreadingTest`) pin `Threading`: reply/forward prefixes (`Re`, `Fwd`, `Fw`, `AW`, `SV`, `Re[2]`) are stripped only as a leading run, words that merely start with one (`Reunion:`) are kept, the thread key prefers the first `References` id, then `In-Reply-To`, then the message's own id, with a normalised subject only as a last resort, ids are trimmed, and reply headers append the parent id without repeating it and keep at most the last 20 references. Test-only; no production code changed. Run with `./gradlew :mail-core:test`; a mutation (cap 20 to 30) is caught. Not run on a device.
