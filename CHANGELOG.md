@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Tests (mail threading, 11 December 2026)
+
+- 10 JVM tests (`ThreadingTest`) pin `Threading`: reply/forward prefixes (`Re`, `Fwd`, `Fw`, `AW`, `SV`, `Re[2]`) are stripped only as a leading run, words that merely start with one (`Reunion:`) are kept, the thread key prefers the first `References` id, then `In-Reply-To`, then the message's own id, with a normalised subject only as a last resort, ids are trimmed, and reply headers append the parent id without repeating it and keep at most the last 20 references. Test-only; no production code changed. Run with `./gradlew :mail-core:test`; a mutation (cap 20 to 30) is caught. Not run on a device.
+
 ### Tests (provider capability table, 10 December 2026)
 
 - 11 JVM tests (`ProvidersTest`) pin `Providers`: label lookup ignores case and spaces, unknown labels get nothing, the legacy `sms-backup` label is SMS, import-only labels (`whatsapp`, `textnow`, `paste`, `zip`) never send, only `email`, `matrix` and `sms` can send, and the refusal sentences (import-only, unknown, blank, over the limit by one character). No behaviour change. Run with `./gradlew :comms-core:test`; not run on a device.
