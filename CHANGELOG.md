@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Tests (mail compose, 11 December 2026)
+
+- 9 JVM tests (`ComposeTest`) pin `Compose`: a reply goes to Reply-To before From, own address is removed case-insensitively and recipients are de-duplicated, reply-all merges To and Cc (and copies the original sender when Reply-To is set), replying to your own message keeps a recipient, threading headers are carried (none when the parent has no Message-ID), a forward starts a new thread with the quoted header block and optional attachments, and `Re:`/`Fwd:` prefixes are not doubled. Test-only; no production code changed. Run with `./gradlew :mail-core:test`. Not run on a device.
+
 ### Tests (identity helpers, 11 December 2026)
 
 - 12 JVM tests (`ModelTest`) pin the helpers every importer and the duplicate check rely on: SHA-256 known vectors, one leading BOM stripped from imported text while the file hash still covers the raw bytes, invalid UTF-8 never throws, the fingerprint form (line endings, trim, Unicode composition, case and emoji kept), direction in the content fingerprint, `Direction.fromDb`, the phone suffix key (last ten digits, at least seven), `looksLikePhone`, and participant keys for numbers versus names. Test-only; no production code changed. Run with `./gradlew :comms-core:test`; a mutation (last ten digits to last nine) is caught. Not run on a device.
