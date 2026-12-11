@@ -13,7 +13,7 @@ object HtmlSanitizer {
 
     fun sanitize(html: String, allowRemoteImages: Boolean = false): Result {
         val list = Safelist.relaxed().removeTags("img").addTags("img").addAttributes("img", "src", "alt", "width", "height")
-            .addProtocols("img", "src", "cid", "http", "https").addProtocols("a", "href", "http", "https", "mailto").addEnforcedAttribute("a", "rel", "noopener noreferrer nofollow")
+            .addProtocols("img", "src", "cid", "http", "https").removeProtocols("a", "href", "ftp").addProtocols("a", "href", "http", "https", "mailto").addEnforcedAttribute("a", "rel", "noopener noreferrer nofollow")
             .removeAttributes(":all", "style", "class", "id")
         val clean = Jsoup.clean(html, "", list, org.jsoup.nodes.Document.OutputSettings().prettyPrint(false))
         val doc = Jsoup.parseBodyFragment(clean)
