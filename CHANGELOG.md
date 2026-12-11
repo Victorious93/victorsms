@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Tests (provider capability table, 10 December 2026)
+
+- 11 JVM tests (`ProvidersTest`) pin `Providers`: label lookup ignores case and spaces, unknown labels get nothing, the legacy `sms-backup` label is SMS, import-only labels (`whatsapp`, `textnow`, `paste`, `zip`) never send, only `email`, `matrix` and `sms` can send, and the refusal sentences (import-only, unknown, blank, over the limit by one character). No behaviour change. Run with `./gradlew :comms-core:test`; not run on a device.
+
+### Tests (context retrieval budget order, 10 December 2026)
+
+- 5 JVM tests (`RetrievalTest`) pin how `ContextRetriever` trims context to its character budget: examples, older relevant turns, facts and the summary go first, then the oldest recent turns, a single huge message is clipped, and unapproved facts never appear. No behaviour change. Run with `./gradlew :comms-core:test`; not run on a device.
+
+### Fixed (IMAP sync no longer skips older mail in a large mailbox, 8 December 2026)
+
+- A mailbox with more than 500 new messages used to store only the newest 500 and move the sync cursor to the newest one, so every older message was skipped and never fetched again. Sync now takes the oldest messages first and keeps the cursor at the last one it stored, so later syncs catch up.
+- Trade-off: on a first sync of a very large mailbox the newest mail arrives last, after the catch-up syncs reach it, instead of first.
+- 1 JVM test (`aLimitedSyncDoesNotSkipMailPastTheCursor`). The fix and test come from the unmerged branch `cursor/imap-sync-keeps-older-mail`, re-applied on current `main`. Not run against a real mail server.
+
 ### Added (fleet live SMS thread reads over EXTERNAL_NODE, 8 December 2026)
 
 - Paired apps with **Read-only** can call `sms.list_threads` and `sms.read_thread` on the on-device bridge (External control still off by default). List and read are paged and length-capped; blocked senders are hidden; a blocked peer's thread answers `not_found`. The remote action log records only the op and outcome — never numbers or bodies. Sends are unchanged and still need on-device Approve.

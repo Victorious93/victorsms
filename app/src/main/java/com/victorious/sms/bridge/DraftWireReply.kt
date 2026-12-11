@@ -35,7 +35,17 @@ internal object DraftWireReply {
             val draftId = params.optString("draftId")
             val state = DraftHandoff.status(caller, draftId, now) ?: return err(id, "not_found")
             return ok(id, JSONObject().put("draftId", draftId).put("state", state.name.lowercase()).apply {
-                DraftHandoff.get(caller, draftId)?.detail?.let { put("detail", it.take(200)) }
+                DraftHandoff.get(caller, draftId)?.detail?.let { detail ->
+                    put("detail", detail.take(200))
+                    // Keep the old state for compatibility; only emit an outcome
+                    // when persisted state distinguishes the two no-send paths.
+                    when {
+                        state != DraftState.DECLINED -> Unit
+                        detail == DraftHandoff.OWNER_DECLINED_DETAIL -> put("review_outcome", "owner_declined")
+                        detail == DraftHandoff.EXPIRED_DETAIL -> put("review_outcome", "expired")
+                        else -> Unit
+                    }
+                }
             })
         }
         val result = if (op == DraftCapability.OP_FROM_ARCHIVE) {

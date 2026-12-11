@@ -13,6 +13,7 @@ import com.victorious.comms.SmsBackupXmlImporter
 import com.victorious.sms.archive.ArchiveRuntime
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -87,7 +88,7 @@ class ReviewedDraftConsentInstrumentedTest {
         assertTrue(declared.errors.single().toString().contains("DOCTYPE is not allowed"))
     }
 
-    @Test fun declinedImportedDraftStaysDeclinedAfterEncryptedStoreReload() {
+    @Test fun importedDraftWireReceiptConfirmsOwnerDeclineAfterEncryptedStoreReload() {
         val app = ApplicationProvider.getApplicationContext<Context>()
         val prefix = "declined-review-test-" + System.nanoTime()
         val dir = File(app.cacheDir, prefix).apply { check(mkdirs()) }
@@ -101,6 +102,9 @@ class ReviewedDraftConsentInstrumentedTest {
         val now = 1_800_000_000_000L
         val actor = CallerIdentity("ai.droidcommand.app", "AA")
         val draftId = "declined-imported-fixture"
+        val grants = PairingRegistry(ctx)
+        val settings = BridgeSettings(ctx)
+        val paired = PairedApp(actor.packageName, actor.certSha256, true, setOf(OpGroup.DRAFT, OpGroup.ARCHIVE_READ))
         fun reopen() = EncryptedPendingStore(ctx, prefsName, durableWrites = true)
 
         ArchiveRuntime.resetForTests()
@@ -116,32 +120,81 @@ class ReviewedDraftConsentInstrumentedTest {
             val report = handle.engine.commit(request)
             val conversation = checkNotNull(handle.archive.conversation(report.groups.single().conversation))
             handle.archive.setAssistantAccess(conversation.id, true)
+            grants.set(paired)
+            settings.externalControlEnabled = true
             DraftHandoff.attachStore(reopen(), now)
             val args = JSONObject().put("conversation", conversation.uid).put("draftId", draftId)
                 .put("body", "Synthetic reply for review only")
             val prompts = mutableListOf<IncomingDraft>()
-            assertEquals(DraftHandoff.Result.Accepted(draftId, DraftState.RECEIVED),
-                DraftHandoff.deliverArchive(handle.archive, actor, args, now) { prompts += it })
+            val statusArgs = JSONObject().put("draftId", draftId)
+            var requestNumber = 0
+            fun ask(op: String, params: JSONObject, at: Long): JSONObject {
+                val requestId = "device-receipt-${++requestNumber}"
+                val raw = JSONObject().put("protocol_major", 1).put("request_id", requestId)
+                    .put("target_node_id", "victorsms").put("operation", op).put("parameters", params)
+                val frame = DcaFrames.parseRequest(raw.toString())
+                val wireOp = frame.legacy.getString("op")
+                val legacy = when (val decision = PairingPolicy.decide(
+                    settings.externalControlEnabled, listOf(actor), grants.all(), wireOp,
+                ).decision) {
+                    is AuthDecision.Denied -> JSONObject().put("ok", false).put("error", decision.code)
+                    is AuthDecision.Allowed -> DraftWireReply.reply(
+                        frame.legacy.getString("id"), decision.caller, wireOp, frame.legacy.getJSONObject("params"),
+                        archive = { handle.archive }, ensureReviewLoaded = {}, clock = { at },
+                        notify = { prompts += it }, audit = { _, _, _ -> },
+                    )
+                }
+                return DcaFrames.response(frame, legacy).also {
+                    assertEquals(requestId, it.getString("request_id"))
+                    assertEquals("victorsms", it.getString("node_id"))
+                }
+            }
+            fun result(reply: JSONObject, state: String): JSONObject {
+                assertTrue(reply.getBoolean("ok"))
+                return reply.getJSONObject("result").also {
+                    assertEquals(draftId, it.getString("draftId"))
+                    assertEquals(state, it.getString("state"))
+                }
+            }
+            fun denied(reply: JSONObject, code: String) {
+                assertFalse(reply.getBoolean("ok"))
+                assertEquals(code, reply.getJSONObject("error").getString("code"))
+            }
+            result(ask(DraftCapability.OP_FROM_ARCHIVE, args, now), "received")
+            val waiting = result(ask(DraftCapability.OP_STATUS, statusArgs, now), "received")
+            assertFalse(waiting.has("review_outcome"))
+            result(ask(DraftCapability.OP_FROM_ARCHIVE, args, now), "received")
             assertEquals(listOf("+12025550142"), prompts.single().to)
+            assertEquals("Synthetic reply for review only", prompts.single().body)
             DraftHandoff.decline(draftId, actor.packageName)
 
             // Clear the singleton's in-memory queue, then reopen durable preferences as a new store instance.
             DraftHandoff.attachStore(MemoryPendingStore(), now + 1)
             assertNull(DraftHandoff.get(actor, draftId))
             DraftHandoff.attachStore(reopen(), now + 2)
-            assertEquals(DraftState.DECLINED, DraftHandoff.status(actor, draftId, now + 2))
-            assertEquals("Declined by the owner.", DraftHandoff.get(actor, draftId)?.detail)
-            assertEquals(DraftHandoff.Result.Accepted(draftId, DraftState.DECLINED),
-                DraftHandoff.deliverArchive(handle.archive, actor, args, now + 3) { prompts += it })
+            val receipt = result(ask(DraftCapability.OP_STATUS, statusArgs, now + 2), "declined")
+            assertEquals("owner_declined", receipt.getString("review_outcome"))
+            result(ask(DraftCapability.OP_FROM_ARCHIVE, args, now + 3), "declined")
             assertEquals(1, prompts.size)
             assertTrue(DraftHandoff.pending(now + 3).isEmpty())
             assertEquals(DraftState.DECLINED, DraftHandoff.approve(draftId, now + 3, actor.packageName) {
                 error("A declined draft must not reach the transport callback")
             })
+
+            val next = JSONObject(args.toString()).put("draftId", "must-not-stage-after-revocation")
+            handle.archive.setAssistantAccess(conversation.id, false)
+            denied(ask(DraftCapability.OP_FROM_ARCHIVE, next, now + 4), "not_found")
+            grants.revoke(paired)
+            denied(ask(DraftCapability.OP_STATUS, statusArgs, now + 5), "not_paired")
+            denied(ask(DraftCapability.OP_FROM_ARCHIVE, next, now + 5), "not_paired")
+            assertEquals(1, prompts.size)
+            assertTrue(DraftHandoff.pending(now + 5).isEmpty())
         } finally {
             DraftHandoff.attachStore(MemoryPendingStore(), now)
             ArchiveRuntime.resetForTests()
             app.deleteSharedPreferences("$prefix-$prefsName")
+            app.deleteSharedPreferences("$prefix-bridge_settings")
+            app.deleteSharedPreferences("$prefix-paired_apps")
             dir.deleteRecursively()
         }
     }

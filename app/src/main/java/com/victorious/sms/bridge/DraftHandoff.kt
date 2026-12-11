@@ -42,6 +42,8 @@ object DraftHandoff {
     @Volatile private var store: PendingStore? = null
     const val MAX_TTL_MS = 24L * 3600 * 1000
     private const val IN_FLIGHT = "sending"
+    internal const val OWNER_DECLINED_DETAIL = "Declined by the owner."
+    internal const val EXPIRED_DETAIL = "Expired without a decision."
     private const val UNKNOWN_DETAIL = "Submission was interrupted. Check your conversation before sending again."
     private val changes = MutableStateFlow(0L)
     val revisions = changes.asStateFlow()
@@ -180,7 +182,7 @@ object DraftHandoff {
         synchronized(d) {
             if (d.state == DraftState.RECEIVED && d.detail != IN_FLIGHT && nowMs >= d.expiresAtMs) {
                 d.state = DraftState.DECLINED
-                d.detail = "Expired without a decision."
+                d.detail = EXPIRED_DETAIL
                 persist(d)
                 changes.update { it + 1 }
             }
@@ -205,7 +207,7 @@ object DraftHandoff {
             if (d.state != DraftState.RECEIVED || d.detail == IN_FLIGHT) return d.state
             if (nowMs >= d.expiresAtMs) {
                 d.state = DraftState.DECLINED
-                d.detail = "Expired without a decision."
+                d.detail = EXPIRED_DETAIL
                 persist(d)
                 changes.update { it + 1 }
                 return d.state
@@ -237,7 +239,7 @@ object DraftHandoff {
         synchronized(d) {
             if (d.state != DraftState.RECEIVED || d.detail == IN_FLIGHT) return
             d.state = DraftState.DECLINED
-            d.detail = "Declined by the owner."
+            d.detail = OWNER_DECLINED_DETAIL
             persist(d)
             changes.update { it + 1 }
         }

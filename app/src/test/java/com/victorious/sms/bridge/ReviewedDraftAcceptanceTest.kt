@@ -51,6 +51,7 @@ class ReviewedDraftAcceptanceTest {
         val approved = PairedApp(identity.packageName, identity.certSha256, true, setOf(OpGroup.DRAFT, OpGroup.ARCHIVE_READ))
         val store = MemoryPendingStore()
         val now = 1_800_000_000_000L
+        var replyAt = now
         DraftHandoff.attachStore(store, now)
         val reviewPrompts = mutableListOf<IncomingDraft>()
 
@@ -63,7 +64,7 @@ class ReviewedDraftAcceptanceTest {
                 is AuthDecision.Denied -> JSONObject().put("ok", false).put("error", actor.code)
                 is AuthDecision.Allowed -> DraftWireReply.reply(
                     req.legacy.getString("id"), actor.caller, actualOp, req.legacy.getJSONObject("params"),
-                    archive = { handle.archive }, ensureReviewLoaded = {}, clock = { now },
+                    archive = { handle.archive }, ensureReviewLoaded = {}, clock = { replyAt },
                     notify = { reviewPrompts += it }, audit = { _, _, _ -> },
                 )
             }
@@ -94,19 +95,37 @@ class ReviewedDraftAcceptanceTest {
         assertTrue(reviewPrompts.isEmpty())
 
         state(ask(DraftCapability.OP_FROM_ARCHIVE, draft), "received")
-        state(ask(DraftCapability.OP_STATUS, status), "received")
+        val waiting = ask(DraftCapability.OP_STATUS, status)
+        state(waiting, "received")
+        assertFalse(waiting.getJSONObject("result").has("review_outcome"))
         state(ask(DraftCapability.OP_FROM_ARCHIVE, draft), "received")
         assertEquals(listOf("+12025550142"), reviewPrompts.single().to)
         assertEquals("Synthetic review only", reviewPrompts.single().body)
 
         DraftHandoff.decline(draftId, identity.packageName)
         DraftHandoff.attachStore(store, now + 1)
-        state(ask(DraftCapability.OP_STATUS, status), "declined")
+        val declined = ask(DraftCapability.OP_STATUS, status)
+        state(declined, "declined")
+        assertEquals("owner_declined", declined.getJSONObject("result").getString("review_outcome"))
         state(ask(DraftCapability.OP_FROM_ARCHIVE, draft), "declined")
         assertTrue(DraftHandoff.pending(now + 1).isEmpty())
         assertEquals(1, reviewPrompts.size)
         assertEquals(DraftState.DECLINED, DraftHandoff.approve(draftId, now + 1, identity.packageName) {
             error("Decline must never dispatch a draft")
+        })
+
+        val expiryId = "fleet-no-send-expiry"
+        val expiring = JSONObject(draft.toString()).put("draftId", expiryId)
+        val expiryStatus = JSONObject().put("draftId", expiryId)
+        state(ask(DraftCapability.OP_FROM_ARCHIVE, expiring), "received")
+        replyAt = reviewPrompts.last().expiresAtMs
+        val expired = ask(DraftCapability.OP_STATUS, expiryStatus)
+        state(expired, "declined")
+        assertEquals("expired", expired.getJSONObject("result").getString("review_outcome"))
+        assertEquals(2, reviewPrompts.size)
+        assertTrue(DraftHandoff.pending(replyAt).isEmpty())
+        assertEquals(DraftState.DECLINED, DraftHandoff.approve(expiryId, replyAt, identity.packageName) {
+            error("Expiry must never dispatch a draft")
         })
     }
 }
