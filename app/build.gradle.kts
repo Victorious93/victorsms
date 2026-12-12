@@ -118,6 +118,8 @@ tasks.withType<Test>().configureEach {
     inputs.files(robolectricSdkJars).withPropertyName("robolectricSdkJars")
     systemProperty("robolectric.offline", "true")
     systemProperty("robolectric.dependency.dir", robolectricJarDir.get().asFile.absolutePath)
+    // Print the full message of a failing test (for example the exact jar Robolectric asked for).
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
 
 dependencies {
