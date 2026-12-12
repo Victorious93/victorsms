@@ -81,6 +81,25 @@ class PersonaStoreTest {
     }
 
     @Test
+    fun successiveAutosavesNeverReplaceNamedOrPreviouslyPreservedText() {
+        val active = File(ctx.filesDir, "persona.txt")
+        active.writeText("target persona")
+        store.saveAs("Target")
+        active.writeText("named copy")
+        store.saveAs(PersonaStore.AUTOSAVE_NAME)
+
+        active.writeText("first working copy")
+        val firstSlot = requireNotNull(store.switchTo("Target").autosavedAs)
+        active.writeText("second working copy")
+        val secondSlot = requireNotNull(store.switchTo("Target").autosavedAs)
+
+        assertEquals("named copy", store.savedText(PersonaStore.AUTOSAVE_NAME))
+        assertEquals("first working copy", store.savedText(firstSlot))
+        assertEquals("second working copy", store.savedText(secondSlot))
+        assertEquals("target persona", store.text())
+    }
+
+    @Test
     fun nameValidationRejectsBlankSeparatorsAndDotDot() {
         assertThrows(IllegalArgumentException::class.java) { PersonaStore.validateName("  ") }
         assertThrows(IllegalArgumentException::class.java) { PersonaStore.validateName("") }
