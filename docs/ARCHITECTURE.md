@@ -43,6 +43,7 @@ drive phone-native messaging (SMS/MMS) through VictorSMS.
   - `sms.mark_read` – mark a thread read — not implemented
   - `sms.subscribe` – stream incoming message events — not implemented
   - `sms.status` / `node.status.get` – node status — **implemented**
+  - `assist.status` – persona loaded + consented-voice / PC endpoint flags (booleans and counts only) — **implemented**
 - Example frame:
   ```json
   {"protocol_major":1,"id":"42","op":"sms.send","params":{"to":["+15551234567"],"body":"hi"}}
@@ -178,7 +179,7 @@ Spec: `Victorious93/droidcommand-AI` `docs/specs/UNIFIED_BACKUP.md` (DCA #236).
 - **Order of checks:** external-control switch (OFF by default → `external_control_disabled`) →
   paired + approved (`not_paired`) → op group granted (`permission_denied`) → sends always require
   on-device confirmation (`confirmation_required`).
-- **Op groups:** `READ` (capabilities, `node.status.get`, thread list/read, status) and `SEND`
+- **Op groups:** `READ` (capabilities, `node.status.get`, thread list/read, `assist.status`, status) and `SEND`
   (`sms.send`). Nothing is granted by default.
 - **Settings → Connected apps:** approve or revoke each app individually, tick op groups, or forget it.
 - Current state: authorization is real and the handlers are built (status, `sms.send`, config
@@ -577,7 +578,12 @@ budgeted context from it, and only from conversations the owner switched on (see
   default; each send path is unchanged and still needs on-device Approve). List is newest-first and paged (`limit` ≤ 100, optional `beforeDateMs` /
   `beforeThreadId`); read returns one thread's messages oldest-first within the newest page (`beforeDateMs` / `beforeId`). Snippets/bodies/addresses are
   length-capped; blocked senders are omitted from the list and a blocked peer's thread answers `not_found` (same as missing). The remote action log records
-  only the op and outcome. **Tested:** `SmsThreadOpsTest` (JVM). **Not verified:** a real bind from droidcommand-AI, Telephony provider behaviour on a device.
+  only the op and outcome. If the encrypted number rules cannot be decrypted or parsed, the bridge returns a generic error before querying the provider. **Tested:** `SmsThreadOpsTest` (JVM). **Not verified:** a real bind from droidcommand-AI, Telephony provider behaviour on a device.
+- **Persona / voice-clone status (added 2026-12-12).** `assist.status` is answered under the READ grant (External control still OFF by default). Reply
+  keys are fixed: `personaLoaded`, `personaCharCount`, `consentedVoiceCount`, `ownVoiceCount`, `otherConsentedVoiceCount`, `ttsConfigured`,
+  `llmConfigured` — booleans and counts only. Never persona text, samples, consent notes, voice labels/ids, tokens, URLs, numbers, bodies, or paths. Voice
+  registration consent gate (`VoiceRegistry`) is unchanged; this op does not send voice notes or switch personas. **Tested:** `AssistStatusOpsTest` (JVM).
+  **Not verified:** a real bind from droidcommand-AI or device behaviour.
 - **Live recording (opt-in; Victorious Framework, added 2026-11-24d).** Status: **Implemented, Built, Tested on the JVM and under Robolectric; NEVER RUN on a
   device, and the receiver and sender hook sites themselves have not been exercised** (they need a real telephony stack). Settings → Saved conversations → *Also save
   new texts here as they arrive and are sent*, **off by default**. When on, `SmsDeliverReceiver` (after the text is stored and the fleet trigger started),

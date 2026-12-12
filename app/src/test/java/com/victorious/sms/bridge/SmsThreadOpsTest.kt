@@ -1,5 +1,6 @@
 package com.victorious.sms.bridge
 
+import com.victorious.sms.block.Blocklist
 import com.victorious.sms.sms.SmsMessage
 import com.victorious.sms.sms.SmsThread
 import org.json.JSONObject
@@ -58,6 +59,33 @@ class SmsThreadOpsTest {
         assertEquals(1, arr.length())
         assertEquals(1L, arr.getJSONObject(0).getLong("threadId"))
         assertEquals("+15550001", arr.getJSONObject(0).getString("address"))
+    }
+
+    @Test fun unavailableOrMalformedPrivacyRulesNeverQueryProvider() {
+        val loaders: List<() -> (String) -> Boolean> = listOf(
+            { throw SecurityException("private storage unavailable") },
+            { Blocklist.strictNumberBlocker(mapOf("n:+15559999" to "invalid")) },
+            { Blocklist.strictNumberBlocker(mapOf("patterns" to "[not valid JSON")) },
+            { Blocklist.strictNumberBlocker(mapOf("patterns" to false)) },
+        )
+        for (load in loaders) {
+            val reply = SmsThreadOps.withPrivacyRules(load) {
+                throw AssertionError("provider must not be queried without valid privacy rules")
+            }
+            assertEquals(SmsThreadOps.Reply.Err("internal_error"), reply)
+        }
+    }
+
+    @Test fun verifiedNumberRulesPreserveExplicitOverrides() {
+        val blocker = Blocklist.strictNumberBlocker(mapOf(
+            "n:+15550001" to "ALLOW",
+            "n:+15550002" to "BLOCK",
+            "patterns" to """[{"p":"+1555*","k":false,"a":"BLOCK"}]""",
+        ))
+        assertFalse(blocker("+1 555 0001"))
+        assertTrue(blocker("+15550002"))
+        assertTrue(blocker("+15550003"))
+        assertFalse(blocker("+16660003"))
     }
 
     @Test fun listClipsSnippetAndAddress() {
