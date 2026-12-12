@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed (a refused email recipient was reported as "may have been delivered", 12 December 2026)
+
+- When the server refused a recipient (for example a mistyped address), the message was marked UNCERTAIN with a warning to check Sent before sending again. Nothing had been sent: the transaction ends before the message data. It is now FAILED and names the refused address. 1 JVM test against a fake SMTP server. Not tried against a real mail server or on a device.
+
 ### Added (multi-persona library on device, 12 December 2026)
 
 - `PersonaStore` still keeps the active persona in app-private `persona.txt` (Drafter and other readers of `text()` unchanged). Named copies live under `files/personas/`.
