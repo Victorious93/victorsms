@@ -11,7 +11,6 @@ import android.os.Messenger
 import android.os.RemoteException
 import com.victorious.comms.ArchiveWire
 import com.victorious.sms.archive.ArchiveRuntime
-import com.victorious.sms.block.BlockAction
 import com.victorious.sms.block.Blocklist
 import com.victorious.sms.sms.SmsRepository
 import org.json.JSONArray
@@ -204,16 +203,15 @@ class BridgeService : Service() {
 
     private fun threadReply(id: String, caller: CallerIdentity, op: String, params: JSONObject): JSONObject {
         val context = applicationContext
-        val blocked: (String) -> Boolean = { a ->
-            runCatching { Blocklist(context).decideNumber(a) == BlockAction.BLOCK }.getOrDefault(false)
-        }
-        val reply = when (op) {
-            SmsThreadCapability.LIST -> SmsThreadOps.list(SmsRepository(context).threads(), params, blocked)
-            SmsThreadCapability.READ -> {
-                val threadId = params.optLong("threadId", 0L)
-                SmsThreadOps.read(threadId, SmsRepository(context).messages(threadId), params, blocked)
+        val reply = SmsThreadOps.withPrivacyRules({ Blocklist(context).remoteNumberBlocker() }) { blocked ->
+            when (op) {
+                SmsThreadCapability.LIST -> SmsThreadOps.list(SmsRepository(context).threads(), params, blocked)
+                SmsThreadCapability.READ -> {
+                    val threadId = params.optLong("threadId", 0L)
+                    SmsThreadOps.read(threadId, SmsRepository(context).messages(threadId), params, blocked)
+                }
+                else -> SmsThreadOps.Reply.Err("not_implemented")
             }
-            else -> SmsThreadOps.Reply.Err("not_implemented")
         }
         val out = when (reply) {
             is SmsThreadOps.Reply.Ok -> ok(id, reply.result)

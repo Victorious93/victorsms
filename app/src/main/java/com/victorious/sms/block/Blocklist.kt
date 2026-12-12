@@ -55,7 +55,31 @@ class Blocklist(context: Context) {
             .firstOrNull { lower.contains(it.pattern.lowercase()) }?.action ?: BlockAction.ALLOW
     }
 
+    /** Read one consistent snapshot; remote reads must not treat unavailable rules as ALLOW. */
+    fun remoteNumberBlocker(): (String) -> Boolean = strictNumberBlocker(prefs.all)
+
     companion object {
+        internal fun strictNumberBlocker(entries: Map<String, *>): (String) -> Boolean {
+            val numbers = entries.filterKeys { it.startsWith("n:") }
+                .map { (key, value) -> key.removePrefix("n:") to BlockAction.valueOf(value as String) }
+                .toMap()
+            val rawPatterns = if ("patterns" in entries) entries["patterns"] as String else "[]"
+            val encoded = JSONArray(rawPatterns)
+            val numberPatterns = (0 until encoded.length()).map { i ->
+                val rule = encoded.getJSONObject(i)
+                val pattern = rule.get("p") as String
+                val keyword = if (rule.has("k")) rule.get("k") as Boolean else false
+                val action = if (rule.has("a")) BlockAction.valueOf(rule.get("a") as String) else BlockAction.BLOCK
+                SpamPattern(pattern, keyword, action)
+            }.filterNot { it.isKeyword }
+            return { address ->
+                val normalized = normalize(address)
+                val action = numbers[normalized]
+                    ?: numberPatterns.firstOrNull { matchNumber(it.pattern, normalized) }?.action
+                action == BlockAction.BLOCK
+            }
+        }
+
         fun normalize(n: String) = n.filter { it.isDigit() || it == '+' }
         /** "*" matches any digits, e.g. "+1900*". Without "*" the match is exact. */
         fun matchNumber(pattern: String, number: String): Boolean {
