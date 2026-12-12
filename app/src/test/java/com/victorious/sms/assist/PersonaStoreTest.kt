@@ -1,0 +1,122 @@
+package com.victorious.sms.assist
+
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+
+/**
+ * Victorious Framework: multi-persona library on app-private storage under Robolectric.
+ * Does not log or assert persona body text in failure messages beyond equality checks.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class PersonaStoreTest {
+    private val ctx get() = ApplicationProvider.getApplicationContext<android.content.Context>()
+    private val store get() = PersonaStore(ctx)
+
+    @Before
+    fun fresh() {
+        File(ctx.filesDir, "persona.txt").delete()
+        File(ctx.filesDir, "personas").deleteRecursively()
+    }
+
+    @Test
+    fun existingPersonaTxtSurvivesAndIsNotListedAsASavedCopy() {
+        File(ctx.filesDir, "persona.txt").writeText("legacy active persona")
+        assertEquals("legacy active persona", store.text())
+        assertTrue(store.listSaved().isEmpty())
+        store.saveAs("Work")
+        assertEquals(listOf("Work"), store.listSaved())
+        assertEquals("legacy active persona", store.text())
+        assertEquals("legacy active persona", store.savedText("Work"))
+    }
+
+    @Test
+    fun saveListSwitchAndDeleteRoundTrip() {
+        File(ctx.filesDir, "persona.txt").writeText("persona A")
+        store.saveAs("Alpha")
+        File(ctx.filesDir, "persona.txt").writeText("persona B")
+        store.saveAs("Beta")
+        assertEquals(listOf("Alpha", "Beta"), store.listSaved())
+
+        val switched = store.switchTo("Alpha")
+        assertNull(switched.autosavedAs) // B was already saved as Beta
+        assertEquals("persona A", store.text())
+
+        store.deleteSaved("Beta")
+        assertEquals(listOf("Alpha"), store.listSaved())
+        assertEquals("persona A", store.text()) // delete does not touch active
+    }
+
+    @Test
+    fun switchAutosavesUnsavedActiveText() {
+        File(ctx.filesDir, "persona.txt").writeText("saved one")
+        store.saveAs("One")
+        File(ctx.filesDir, "persona.txt").writeText("never saved draft")
+        val result = store.switchTo("One")
+        assertEquals(PersonaStore.AUTOSAVE_NAME, result.autosavedAs)
+        assertEquals("saved one", store.text())
+        assertEquals("never saved draft", store.savedText(PersonaStore.AUTOSAVE_NAME))
+        assertTrue(store.listSaved().contains(PersonaStore.AUTOSAVE_NAME))
+    }
+
+    @Test
+    fun switchToAutosaveSlotUsesPreviousReservedName() {
+        File(ctx.filesDir, "persona.txt").writeText("first")
+        store.saveAs(PersonaStore.AUTOSAVE_NAME)
+        File(ctx.filesDir, "persona.txt").writeText("second unsaved")
+        val result = store.switchTo(PersonaStore.AUTOSAVE_NAME)
+        assertEquals(PersonaStore.AUTOSAVE_PREVIOUS_NAME, result.autosavedAs)
+        assertEquals("first", store.text())
+        assertEquals("second unsaved", store.savedText(PersonaStore.AUTOSAVE_PREVIOUS_NAME))
+    }
+
+    @Test
+    fun nameValidationRejectsBlankSeparatorsAndDotDot() {
+        assertThrows(IllegalArgumentException::class.java) { PersonaStore.validateName("  ") }
+        assertThrows(IllegalArgumentException::class.java) { PersonaStore.validateName("") }
+        assertThrows(IllegalArgumentException::class.java) { PersonaStore.validateName("a/b") }
+        assertThrows(IllegalArgumentException::class.java) { PersonaStore.validateName("a\\b") }
+        assertThrows(IllegalArgumentException::class.java) { PersonaStore.validateName("..") }
+        assertThrows(IllegalArgumentException::class.java) { PersonaStore.validateName("foo..bar") }
+        assertThrows(IllegalArgumentException::class.java) { store.saveAs("../x") }
+        assertEquals("Work desk", PersonaStore.validateName("  Work desk  "))
+    }
+
+    @Test
+    fun overwriteSaveKeepsSameLabel() {
+        File(ctx.filesDir, "persona.txt").writeText("v1")
+        store.saveAs("Main")
+        File(ctx.filesDir, "persona.txt").writeText("v2")
+        store.saveAs("Main")
+        assertEquals(listOf("Main"), store.listSaved())
+        assertEquals("v2", store.savedText("Main"))
+    }
+
+    @Test
+    fun switchToMissingNameFailsAndLeavesActiveAlone() {
+        File(ctx.filesDir, "persona.txt").writeText("stay")
+        assertThrows(IllegalArgumentException::class.java) { store.switchTo("Nope") }
+        assertEquals("stay", store.text())
+    }
+
+    @Test
+    fun isContentAlreadySavedSkipsAutosave() {
+        File(ctx.filesDir, "persona.txt").writeText("same")
+        store.saveAs("A")
+        store.saveAs("B") // identical content under second name; active still "same"
+        File(ctx.filesDir, "persona.txt").writeText("same")
+        val result = store.switchTo("B")
+        assertNull(result.autosavedAs)
+        assertFalse(store.listSaved().contains(PersonaStore.AUTOSAVE_NAME))
+    }
+}

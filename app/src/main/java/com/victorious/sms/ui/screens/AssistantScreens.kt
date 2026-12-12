@@ -32,6 +32,7 @@ import com.victorious.sms.assist.Drafter
 import com.victorious.sms.assist.PcSettings
 import com.victorious.sms.assist.PcTts
 import com.victorious.sms.assist.PersonaStore
+import com.victorious.sms.assist.SwitchResult
 import com.victorious.sms.assist.VoiceOwnership
 import com.victorious.sms.assist.VoiceRegistry
 import com.victorious.sms.ui.theme.Cyan
@@ -81,6 +82,53 @@ fun AssistantSettingsScreen(onBack: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { picker.launch(arrayOf("text/*", "application/zip", "application/json", "application/octet-stream")) }) { Text("Import") }
             TextButton(onClick = { persona.clear(); personaLen = 0 }) { Text("Clear", color = Magenta) }
+        }
+        Text("Saved personas", color = Cyan, fontWeight = FontWeight.SemiBold)
+        Text(
+            "Save the active persona under a name, then switch later. Switching replaces the active persona; if the current text was never saved, it is kept as \"Autosaved before switch\" first.",
+            color = onBg,
+            fontSize = 12.sp,
+        )
+        var saveName by remember { mutableStateOf("") }
+        var saved by remember { mutableStateOf(persona.listSaved()) }
+        OutlinedTextField(
+            saveName,
+            { saveName = it },
+            label = { Text("Name for this persona") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Button(onClick = {
+            info = runCatching {
+                persona.saveAs(saveName)
+                saveName = ""
+                saved = persona.listSaved()
+                "Saved."
+            }.getOrElse { it.message }
+        }) { Text("Save current as") }
+        saved.forEach { label ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, color = onBg, modifier = Modifier.weight(1f), fontSize = 13.sp)
+                TextButton(onClick = {
+                    info = runCatching {
+                        val result: SwitchResult = persona.switchTo(label)
+                        personaLen = persona.text().length
+                        saved = persona.listSaved()
+                        if (result.autosavedAs != null) {
+                            "Switched to \"$label\". Previous active text saved as \"${result.autosavedAs}\"."
+                        } else {
+                            "Switched to \"$label\"."
+                        }
+                    }.getOrElse { it.message }
+                }) { Text("Switch", color = Cyan) }
+                TextButton(onClick = {
+                    info = runCatching {
+                        persona.deleteSaved(label)
+                        saved = persona.listSaved()
+                        "Deleted \"$label\"."
+                    }.getOrElse { it.message }
+                }) { Text("Delete", color = Magenta) }
+            }
         }
         info?.let { Text(it, color = Cyan, fontSize = 12.sp) }
 

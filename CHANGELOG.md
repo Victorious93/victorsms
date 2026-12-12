@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added (multi-persona library on device, 12 December 2026)
+
+- `PersonaStore` still keeps the active persona in app-private `persona.txt` (Drafter and other readers of `text()` unchanged). Named copies live under `files/personas/`.
+- Assistant & persona screen: save the current active persona under a label, list saved names, switch the active persona to a saved copy, delete a saved copy. No remote list/switch bridge ops; External control stays off by default.
+- **Switch safety:** if the active text is non-blank and is not already identical to any saved persona, it is written under the reserved name `Autosaved before switch` before the switch (or `Autosaved before switch (previous)` when switching *to* that autosave slot). Unsaved active text is never discarded.
+- Name validation rejects blank labels, `/`, `\\`, `..`, control characters, and names longer than 64 characters. Persona text and library paths are not logged.
+- JVM/Robolectric tests (`PersonaStoreTest`): save, list, switch, delete, name validation, migration of an existing `persona.txt`, and autosave behaviour.
+
 ### Tests (voice consent gate, 11 December 2026)
 
 - 11 Python tests (`pc/test_voicectl.py`, stdlib `unittest`, temporary directory only) pin `voicectl.py`, the consent gate for registering a voice on the PC: only an exact `YES` declaration registers anything; `--own` and `--consent-from` are mutually exclusive and one is required; a consented voice needs a non-blank name and note; ids outside `A-Za-z0-9_-` (1-64 chars, including `../`) and a missing wav are refused before the declaration prompt and before anything is written; the consent record carries ownership, who and how, and the reference wav is copied; `list` and `remove` only touch the voices directory. Test-only; no production code changed. Added to the CI "PC shim tests" step. Run with `cd pc && python3 -m unittest -v test_voice_shim test_voicectl`. A mutation (case-insensitive `yes`) is caught. Not run on a device, and the Gradle suites were not run in this session (Maven Central returned HTTP 429).
