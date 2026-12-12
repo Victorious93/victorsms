@@ -7,6 +7,10 @@ import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
+import java.nio.file.FileAlreadyExistsException
+import java.nio.file.Files
+import java.nio.file.StandardOpenOption
 import java.util.zip.ZipInputStream
 
 /**
@@ -14,9 +18,9 @@ import java.util.zip.ZipInputStream
  * readers of [text]). Named copies live under `files/personas/` as Base64url-named files.
  *
  * Switch safety: before replacing the active file, if the current text is non-blank and is not
- * already identical to any saved persona, it is written under the reserved name
- * [AUTOSAVE_NAME] (or [AUTOSAVE_PREVIOUS_NAME] when switching *to* that autosave slot), so an
- * unsaved active persona is never discarded. Logs never include persona text, sample paths, or
+ * already identical to any saved persona, it is written to a fresh autosave slot.
+ * Existing named copies and earlier autosaves are never overwritten by a switch.
+ * Logs never include persona text, sample paths, or
  * library file paths.
  */
 class PersonaStore(private val context: Context) {
@@ -75,7 +79,7 @@ class PersonaStore(private val context: Context) {
 
     /**
      * Replaces `persona.txt` with the named saved copy.
-     * @return [SwitchResult.autosavedAs] when the previous active text was preserved under a reserved name.
+     * @return [SwitchResult.autosavedAs] when the previous active text was preserved in a new autosave slot.
      */
     fun switchTo(name: String): SwitchResult {
         val label = validateName(name)
@@ -83,9 +87,7 @@ class PersonaStore(private val context: Context) {
         val active = text()
         var autosavedAs: String? = null
         if (active.isNotBlank() && !isContentAlreadySaved(active)) {
-            val slot = if (label == AUTOSAVE_NAME) AUTOSAVE_PREVIOUS_NAME else AUTOSAVE_NAME
-            writeSaved(slot, active)
-            autosavedAs = slot
+            autosavedAs = preserveBeforeSwitch(label, active)
         }
         file.writeText(target.takeLast(max))
         return SwitchResult(autosavedAs)
@@ -120,6 +122,24 @@ class PersonaStore(private val context: Context) {
     private fun writeSaved(label: String, content: String) {
         libraryDir.mkdirs()
         libraryFile(label).writeText(content.takeLast(max))
+    }
+
+    private fun preserveBeforeSwitch(target: String, content: String): String {
+        libraryDir.mkdirs()
+        val first = if (target == AUTOSAVE_NAME) AUTOSAVE_PREVIOUS_NAME else AUTOSAVE_NAME
+        val bytes = content.takeLast(max).toByteArray(Charsets.UTF_8)
+        for (number in 1..1000) {
+            val label = if (number == 1) first else "$AUTOSAVE_NAME ($number)"
+            if (label == target) continue
+            try {
+                // Check and create in one filesystem operation, never truncate an occupied slot.
+                Files.write(libraryFile(label).toPath(), bytes, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)
+                return label
+            } catch (_: FileAlreadyExistsException) {
+                // Preserve it and try another label. Other I/O failures stop the switch.
+            }
+        }
+        throw IOException("No unused autosave slot. Delete an old copy before switching.")
     }
 
     private fun libraryFile(label: String): File = File(libraryDir, encodeName(label))
