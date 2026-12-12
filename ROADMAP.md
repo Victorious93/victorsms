@@ -1,0 +1,39 @@
+# Roadmap — VictorSMS
+
+Phase plan. Status: **done** = merged with tests · **next** · **queued** · **owner** = needs the
+owner (device, carrier, decision or release). Nothing has been run on a phone yet. Per-feature
+detail lives in `docs/ARCHITECTURE.md`; the cross-repo communications tracker is droidcommand-AI
+`docs/COMMUNICATIONS_REMAINING_WORK.md`. Part of the
+[Victorious Framework](https://victorious-framework.pages.dev) fleet. Written 2026-12-12.
+
+## Built (summary, from `docs/ARCHITECTURE.md`)
+
+| Area | Status |
+|---|---|
+| Matrix shell, multi-account, mautrix bridges | done, not device-tested |
+| Native SMS/MMS, unified inbox, owner-reviewed MMS drafts | done, not device-tested |
+| Phone dialer, spam call/text blocking | done, not device-tested |
+| Twilio alias number, second identity, alias calls; voip edition with Linphone and certificate pin | done, Twilio not tested live |
+| Fleet bridge: envelope, `node.status.get`, config export/import, remote `sms.send`, remote-action audit log | done, not device-tested |
+| Persona drafter, multi-persona library, voice notes (PC side separate) | done, not device-tested |
+| Assistant bots (summarizer, fleet bot), SMS remote-command trigger (forward-only) | done, not device-tested |
+| Conversation archive, import, export, automation gate (`comms-core`) | done |
+| Scheduled texts: core and Android engine, settings screen | done, a real alarm has never fired |
+| Mail (`mail-core`), outbox | done, not device-tested |
+
+## Phase queue
+
+| # | Item | Status | Notes |
+|---|---|---|---|
+| 0 | Make the unit-test job reliable again: Robolectric's Android jar download from Maven Central fails in CI | next | Red on `main` since 2026-12-12 19:23 UTC. Fix in CI (cache or pre-resolve the jar through Gradle) without lowering test coverage. |
+| P0 | Device and carrier tests: default SMS role, carrier MMS with a consenting recipient, multi-SIM, dialer, fleet pairing, remote send approval, emergency stop | owner | Release gates in droidcommand-AI `COMMUNICATIONS_REMAINING_WORK.md`. |
+| 1 | Provider audit: official SMS/MMS, email and provider capabilities, size limits, multi-SIM, delivery status, retry rules | queued | Tracker P1 "supported providers and unified inbox". |
+| 2 | Import/handoff for unsupported services (redacted exports for parser tests) | queued | TextNow live automation stays out of scope. |
+| 3 | Audio bridging for alias calls and voice notes sent as MMS or Matrix audio | queued | ARCHITECTURE §19–§20 say these are not built. |
+| 4 | QR exchange for phone-to-phone relay pairing | queued | ARCHITECTURE §16 says it is planned. |
+| 5 | VictorLinux coordination: node discovery, draft queue status, PC inference/TTS | queued | Tracker P1 "VictorLinux coordination". |
+| 6 | P2 audit: semantic archive search, follow-up reminders, at-rest protection, translation | queued | Tracker P2. |
+| R | Signed release with checksums | owner | Releases need the owner's OK. |
+
+---
+_Victorious Framework · VictorSMS_
