@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed (a refused email recipient was reported as "may have been delivered", 12 December 2026)
+
+- When the server refused a recipient (for example a mistyped address), the message was marked UNCERTAIN with a warning to check Sent before sending again. Nothing had been sent: the transaction ends before the message data. It is now FAILED and names the refused address. 1 JVM test against a fake SMTP server. Not tried against a real mail server or on a device.
+
 ### Fixed (discarded mail leaves the Outbox, 12 December 2026)
 
 - "Discard" in the mail Outbox marked the message FAILED, but the screen lists everything that is not SENT, so the row never went away and the button appeared to do nothing. Discarded messages are now hidden (including ones discarded before this change). The record is kept, so the same draft id cannot be queued or sent again. `discard` also no longer turns an already-sent message into "failed". 4 JVM tests (`OutboxDecisionsTest`). The Outbox screen change was not run on a device.
