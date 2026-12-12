@@ -165,6 +165,12 @@ class BridgeService : Service() {
                 val st = ConfigOps.status(caller.packageName, params.optString("importId")) ?: return err(id, "not_found")
                 ok(id, JSONObject().put("importId", params.optString("importId")).put("status", st.name.lowercase()))
             }
+            in AssistStatusCapability.OPS -> {
+                // Local file/prefs only; answer on this thread. Outcome only in the audit log.
+                val snap = AssistStatusOps.fromContext(applicationContext)
+                audit(caller, op, "ok")
+                ok(id, AssistStatusOps.toJson(snap))
+            }
             in SmsThreadCapability.OPS -> {
                 // Provider reads run off the binder thread. Re-check the grant inside the worker the same way archive does.
                 worker.execute {

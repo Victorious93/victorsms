@@ -10,14 +10,14 @@ import java.security.MessageDigest
 
 /**
  * Op groups a paired app may be granted. Nothing is granted by default.
- * DRAFT (desktop drafts for owner review) is granted separately from SEND. ARCHIVE_READ lets an app read the saved
+ * READ covers status, capabilities, live SMS thread list/read, and assist.status (persona/voice booleans). DRAFT (desktop drafts for owner review) is granted separately from SEND. ARCHIVE_READ lets an app read the saved
  * conversations the owner switched on for the assistant; it is separate from READ because message text crosses the bridge.
  */
 enum class OpGroup { READ, SEND, DRAFT, ARCHIVE_READ }
 
 /** Which group an op belongs to; null = not exposed to paired apps. */
 fun opGroupOf(op: String): OpGroup? = when (op) {
-    in BridgeReads.CAPABILITIES, in BridgeReads.STATUS, in SmsThreadCapability.OPS -> OpGroup.READ
+    in BridgeReads.CAPABILITIES, in BridgeReads.STATUS, in SmsThreadCapability.OPS, in AssistStatusCapability.OPS -> OpGroup.READ
     "sms.send", "sms.send.status" -> OpGroup.SEND
     DraftCapability.OP_DELIVER, DraftCapability.OP_FROM_ARCHIVE, DraftCapability.OP_STATUS, DraftCapability.OP_MEDIA_TARGET -> OpGroup.DRAFT
     else -> if (ArchiveWire.isArchiveOp(op)) OpGroup.ARCHIVE_READ else null
