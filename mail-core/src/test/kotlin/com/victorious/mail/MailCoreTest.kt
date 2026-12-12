@@ -198,7 +198,7 @@ class MailCoreTest {
     }
 
     // ------------------------------------------------------------------- real wire: ambiguous submission
-    private fun fakeSmtp(afterData: String): Pair<Int, String> {   // returns port + pin; behaviour after DATA: "drop" or "reject"
+    private fun fakeSmtp(afterData: String): Pair<Int, String> {   // returns port + pin; behaviour after DATA: "drop" or "reject"; "norcpt" refuses RCPT TO addresses containing "bad"
         val dir = java.nio.file.Files.createTempDirectory("fk").toFile(); val ks = File(dir, "k.p12")
         ProcessBuilder("keytool", "-genkeypair", "-alias", "k", "-keyalg", "EC", "-groupname", "secp256r1", "-dname", "CN=127.0.0.1", "-ext", "san=ip:127.0.0.1", "-validity", "3", "-storetype", "PKCS12", "-keystore", ks.path, "-storepass", "changeit")
             .redirectErrorStream(true).start().also { it.inputStream.readBytes() }.waitFor()
@@ -219,6 +219,7 @@ class MailCoreTest {
                             when {
                                 l.startsWith("EHLO", true) -> say("250-fake\r\n250 AUTH PLAIN LOGIN")
                                 l.startsWith("AUTH", true) -> say("235 ok")
+                                l.startsWith("RCPT") && afterData == "norcpt" && l.contains("bad") -> say("550 5.1.1 no such user")
                                 l.startsWith("MAIL") || l.startsWith("RCPT") -> say("250 ok")
                                 l.startsWith("DATA") -> { say("354 go"); while (r.readLine() != ".") { }; if (afterData == "drop") { s.close(); return@Thread } else say("550 rejected after data") }
                                 l.startsWith("QUIT") -> { say("221 bye"); break }
@@ -239,6 +240,16 @@ class MailCoreTest {
         val o1 = SmtpSender().send(acct1, draft(acct1, "b@example.test", "x", "y")); assertTrue(o1.toString(), o1 is SendOutcome.Uncertain)
         val (p2, pin2) = fakeSmtp("reject"); val acct2 = fakeAccount(p2, pin2)
         val o2 = SmtpSender().send(acct2, draft(acct2, "b@example.test", "x", "y")); assertTrue(o2.toString(), o2 is SendOutcome.Rejected)
+    }
+
+    @Test fun aRefusedRecipientIsRejectedNotUncertain() {
+        val (p, pin) = fakeSmtp("norcpt"); val acct = fakeAccount(p, pin)
+        // Alone, and beside a good address: nothing is sent either way, because partial sending is off.
+        for (to in listOf(listOf("bad@example.test"), listOf("b@example.test", "bad@example.test"))) {
+            val o = SmtpSender().send(acct, draft(acct, "b@example.test", "x", "y").copy(to = to.map { Addr(it) }))
+            assertTrue(o.toString(), o is SendOutcome.Rejected)
+            assertTrue(o.toString(), (o as SendOutcome.Rejected).reason.contains("bad@example.test"))
+        }
     }
 
     // ------------------------------------------------------------------------------------------ safety
