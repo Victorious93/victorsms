@@ -3,14 +3,25 @@ package com.victorious.sms.assist
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.zip.ZipInputStream
 
-/** Persona text (persona.md + chat samples), stored app-private. Capped to keep prompts small. */
+/**
+ * Active persona text lives in app-private `persona.txt` (unchanged for Drafter and other
+ * readers of [text]). Named copies live under `files/personas/` as Base64url-named files.
+ *
+ * Switch safety: before replacing the active file, if the current text is non-blank and is not
+ * already identical to any saved persona, it is written under the reserved name
+ * [AUTOSAVE_NAME] (or [AUTOSAVE_PREVIOUS_NAME] when switching *to* that autosave slot), so an
+ * unsaved active persona is never discarded. Logs never include persona text, sample paths, or
+ * library file paths.
+ */
 class PersonaStore(private val context: Context) {
     private val file = File(context.filesDir, "persona.txt")
+    private val libraryDir = File(context.filesDir, "personas")
     private val max = 200_000
 
     fun text(): String = runCatching { file.readText() }.getOrDefault("")
@@ -41,12 +52,117 @@ class PersonaStore(private val context: Context) {
         return added.length
     }
 
+    /** Saves the current active persona under [name], overwriting any prior save with that label. */
+    fun saveAs(name: String) {
+        val label = validateName(name)
+        writeSaved(label, text())
+    }
+
+    /** Saved persona labels, sorted case-insensitively. Does not invent an entry for `persona.txt`. */
+    fun listSaved(): List<String> {
+        if (!libraryDir.isDirectory) return emptyList()
+        return libraryDir.listFiles()
+            ?.mapNotNull { decodeName(it.name) }
+            ?.sortedWith(String.CASE_INSENSITIVE_ORDER)
+            ?: emptyList()
+    }
+
+    /** True when some saved persona already has exactly this content. */
+    fun isContentAlreadySaved(content: String): Boolean {
+        if (!libraryDir.isDirectory) return false
+        return libraryDir.listFiles()?.any { runCatching { it.readText() }.getOrDefault("") == content } == true
+    }
+
+    /**
+     * Replaces `persona.txt` with the named saved copy.
+     * @return [SwitchResult.autosavedAs] when the previous active text was preserved under a reserved name.
+     */
+    fun switchTo(name: String): SwitchResult {
+        val label = validateName(name)
+        val target = readSaved(label) ?: throw IllegalArgumentException("No saved persona with that name")
+        val active = text()
+        var autosavedAs: String? = null
+        if (active.isNotBlank() && !isContentAlreadySaved(active)) {
+            val slot = if (label == AUTOSAVE_NAME) AUTOSAVE_PREVIOUS_NAME else AUTOSAVE_NAME
+            writeSaved(slot, active)
+            autosavedAs = slot
+        }
+        file.writeText(target.takeLast(max))
+        return SwitchResult(autosavedAs)
+    }
+
+    /** Removes a named saved persona. Does not change the active `persona.txt`. */
+    fun deleteSaved(name: String) {
+        val label = validateName(name)
+        val f = libraryFile(label)
+        if (!f.isFile) throw IllegalArgumentException("No saved persona with that name")
+        f.delete()
+    }
+
+    /** Test/helper: read one saved persona, or null when missing. */
+    fun savedText(name: String): String? {
+        val label = validateName(name)
+        return readSaved(label)
+    }
+
     private fun displayName(uri: Uri): String = runCatching {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null
         }
     }.getOrNull() ?: uri.lastPathSegment.orEmpty()
+
+    private fun readSaved(label: String): String? {
+        val f = libraryFile(label)
+        if (!f.isFile) return null
+        return runCatching { f.readText() }.getOrNull()
+    }
+
+    private fun writeSaved(label: String, content: String) {
+        libraryDir.mkdirs()
+        libraryFile(label).writeText(content.takeLast(max))
+    }
+
+    private fun libraryFile(label: String): File = File(libraryDir, encodeName(label))
+
+    companion object {
+        const val AUTOSAVE_NAME = "Autosaved before switch"
+        const val AUTOSAVE_PREVIOUS_NAME = "Autosaved before switch (previous)"
+        private const val NAME_MAX = 64
+
+        /**
+         * Rejects blank names, path separators, `..`, control characters, and overly long labels.
+         * @return the trimmed name
+         */
+        fun validateName(raw: String): String {
+            val name = raw.trim()
+            require(name.isNotEmpty()) { "Persona name cannot be blank" }
+            require(name.length <= NAME_MAX) { "Persona name is too long (max $NAME_MAX characters)" }
+            require(!name.contains('/') && !name.contains('\\')) { "Persona name cannot contain path separators" }
+            require(!name.contains("..")) { "Persona name cannot contain .." }
+            require(name.none { it.isISOControl() }) { "Persona name cannot contain control characters" }
+            return name
+        }
+
+        fun encodeName(label: String): String {
+            val b64 = Base64.encodeToString(
+                label.toByteArray(Charsets.UTF_8),
+                Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING,
+            )
+            return "$b64.txt"
+        }
+
+        fun decodeName(filename: String): String? {
+            if (!filename.endsWith(".txt")) return null
+            val b64 = filename.removeSuffix(".txt")
+            return runCatching {
+                String(Base64.decode(b64, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING), Charsets.UTF_8)
+            }.getOrNull()
+        }
+    }
 }
+
+/** Outcome of [PersonaStore.switchTo]. */
+data class SwitchResult(val autosavedAs: String?)
 
 enum class VoiceOwnership { OWN, CONSENTED }
 

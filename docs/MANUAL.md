@@ -221,7 +221,9 @@ Needs your PC on the mesh running an Ollama-compatible LLM (and optionally a voi
    See [`pc/README.md`](../pc/README.md). (Written and tested without a GPU; not yet run on the real PC.)
 1. Settings → **Assistant & persona**. Enter the LLM URL (e.g. `http://100.64.0.2:8765` with the PC shim),
    the model, and the **PC token**.
-2. **Import** your `persona.md`, chat exports, or a `.zip` of them.
+2. **Import** your `persona.md`, chat exports, or a `.zip` of them. Optionally **Save current as**
+   a named persona; you can **Switch** or **Delete** saved personas later. Switching replaces the
+   active persona; if the current text was never saved, it is kept as "Autosaved before switch" first.
 3. In a thread, tap **Draft reply**. The draft appears in the message box. **Review and edit it;
    it is never sent automatically.**
 4. **Voice notes:** enter the voice URL (e.g. `http://100.64.0.2:8765/tts`), register the voice on the PC
