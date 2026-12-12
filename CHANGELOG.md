@@ -10,6 +10,10 @@
 - Name validation rejects blank labels, `/`, `\\`, `..`, control characters, and names longer than 64 characters. Persona text and library paths are not logged.
 - JVM/Robolectric tests (`PersonaStoreTest`): save, list, switch, delete, name validation, migration of an existing `persona.txt`, and autosave behaviour.
 
+### Fixed (discarded mail leaves the Outbox, 12 December 2026)
+
+- "Discard" in the mail Outbox marked the message FAILED, but the screen lists everything that is not SENT, so the row never went away and the button appeared to do nothing. Discarded messages are now hidden (including ones discarded before this change). The record is kept, so the same draft id cannot be queued or sent again. `discard` also no longer turns an already-sent message into "failed". 4 JVM tests (`OutboxDecisionsTest`). The Outbox screen change was not run on a device.
+
 ### Added (fleet persona / voice-clone status over EXTERNAL_NODE, 12 December 2026)
 
 - Paired apps with **Read-only** can call `assist.status` on the on-device bridge (External control still off by default). The reply is booleans and counts only: whether a persona is loaded and its character count, how many consented voices are registered (own vs other), and whether the PC LLM / TTS URLs are configured. It never returns persona text, chat samples, consent notes, voice labels or ids, tokens, URLs, phone numbers, message bodies, or filesystem paths. The remote action log records only the op and outcome. No send, persona switch, or voice-note path is added; the on-device consent gate for registering voices is unchanged.
