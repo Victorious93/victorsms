@@ -98,10 +98,17 @@ kotlin {
 // jars are needed; CI showed it asking for the SDK 35 jar. Versions: Robolectric 4.14.1
 // DefaultSdkProvider (34 = 14-robolectric-10818077, 35 = 15-robolectric-12650502,
 // PREINSTRUMENTED_VERSION = 7). Update them when Robolectric is bumped.
-val robolectricSdkJars by configurations.creating {
+// One configuration per SDK: two versions of the same module in one configuration would be
+// resolved to the newest one only (Gradle conflict resolution).
+val robolectricSdk34 by configurations.creating {
     isTransitive = false
     isCanBeConsumed = false
 }
+val robolectricSdk35 by configurations.creating {
+    isTransitive = false
+    isCanBeConsumed = false
+}
+val robolectricSdkJars = files(robolectricSdk34, robolectricSdk35)
 val robolectricJarDir = layout.buildDirectory.dir("robolectric-sdk-jars")
 val prepareRobolectricSdkJars by tasks.registering(Sync::class) {
     from(robolectricSdkJars)
@@ -150,8 +157,8 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // Android SQLite on the JVM (native mode) to verify the archive adapter; not a device.
     testImplementation("org.robolectric:robolectric:4.14.1")
-    robolectricSdkJars("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
-    robolectricSdkJars("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
+    robolectricSdk34("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
+    robolectricSdk35("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
     // Compose UI tests rendered by Robolectric on the JVM (not a device).
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation("androidx.compose.ui:ui-test-junit4")
