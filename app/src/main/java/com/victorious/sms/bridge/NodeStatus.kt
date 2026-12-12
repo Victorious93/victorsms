@@ -66,6 +66,7 @@ object BridgeReads {
     fun descriptors(): List<CapabilityDescriptor> = listOf(
         NodeStatusCapability.descriptor, SmsSendCapability.descriptor, SmsSendCapability.statusDescriptor,
         SmsThreadCapability.listDescriptor, SmsThreadCapability.readDescriptor,
+        AssistStatusCapability.descriptor,
         DraftCapability.deliver,
         DraftCapability.fromArchive, DraftCapability.status,
         CapabilityDescriptor(DraftCapability.OP_MEDIA_TARGET, kind = "read", remoteAllowed = true, requiresConfirm = false), ConfigCapabilities.export, ConfigCapabilities.import, ConfigOps.statusDescriptor,
