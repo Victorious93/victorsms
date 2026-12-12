@@ -51,7 +51,7 @@ not decide or run fleet actions itself.
 1. Account menu → **Settings**. Turn on **External control** only if you want fleet apps to connect.
 2. Open **Connected apps**. Apps appear after they first try to connect.
 3. Check the package name and cert fingerprint, then approve it and tick what it may do:
-   **Read-only** (status, capabilities, live SMS threads — message text leaves VictorSMS — and persona/voice status as booleans only) or **Send**. Every send still asks you to confirm on the phone.
+   **Read-only** (status, capabilities, live SMS threads — message text leaves VictorSMS — persona/voice status as booleans only, and saved persona names — list and switch) or **Send**. Every send still asks you to confirm on the phone.
 4. Turn the switch off to revoke, or tap **Forget**.
    `[screenshot: connected apps]`
 
@@ -66,6 +66,14 @@ not decide or run fleet actions itself.
 3. This does not send a voice note, switch a persona, or weaken the consent gate for adding voices.
    `[screenshot: connected apps]`
 
+
+### Fleet saved persona list / switch (built, not device-tested)
+1. With **External control** on and **Read-only** ticked for a paired app, that app can call `persona.list` and `persona.switch` over the on-device bridge. While External control is off, both are refused.
+2. `persona.list` returns only the names of your saved personas. It never sends persona text, chat samples, or file locations.
+3. `persona.switch` with `{"name": "<saved name>"}` switches the active persona to that saved copy, the same way the **Switch** button on Assistant & persona does: if the current active text was never saved, it is kept as "Autosaved before switch" first.
+4. A missing or invalid name, or a name with no saved copy, is refused and the active persona stays as it was.
+5. A paired app cannot delete saved personas, import persona content, send messages, or send voice notes this way.
+   `[screenshot: connected apps]`
 
 ### Approving a remote SMS (built, not device-tested)
 1. When an approved fleet app with **Send** permission asks to send an SMS, you get a
@@ -290,7 +298,7 @@ You can deny any optional permission; the related feature simply stays off.
 - **Connected apps (built):** each fleet app is identified by its package name and signing
   certificate, checked by Android, not by what the app claims. Unknown apps get "not paired".
   Nothing is allowed until you approve the app and choose its permissions, and all of it sits
-  behind the External control switch. The permissions are *Read-only* (status, capabilities, live SMS thread list/read — message text leaves VictorSMS when granted — and `assist.status` persona/voice booleans), *Send* (each send still
+  behind the External control switch. The permissions are *Read-only* (status, capabilities, live SMS thread list/read — message text leaves VictorSMS when granted — and `assist.status` persona/voice booleans, and `persona.list` / `persona.switch` saved persona names), *Send* (each send still
   needs your tap), *Drafts*, and **Archive read** (see "Let your assistant read a conversation"
   below). Granting one never grants another.
 - **Status (built, not device-tested):** droidcommand-AI can ask VictorSMS for its status (`node.status.get`). The
