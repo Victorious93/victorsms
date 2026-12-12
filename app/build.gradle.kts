@@ -105,6 +105,13 @@ val robolectricJarDir = layout.buildDirectory.dir("robolectric-sdk-jars")
 val prepareRobolectricSdkJars by tasks.registering(Sync::class) {
     from(robolectricSdkJars)
     into(robolectricJarDir)
+    val expected = "android-all-instrumented-14-robolectric-10818077-i7.jar"
+    doLast {
+        val dir = robolectricJarDir.get().asFile
+        val names = dir.listFiles()?.map { "${it.name} (${it.length()} bytes)" }.orEmpty()
+        logger.lifecycle("Robolectric SDK jars in $dir: $names")
+        check(dir.resolve(expected).isFile) { "Missing $expected in $dir; found $names" }
+    }
 }
 tasks.withType<Test>().configureEach {
     dependsOn(prepareRobolectricSdkJars)
