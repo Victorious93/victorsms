@@ -7,9 +7,11 @@ import jakarta.mail.Multipart
 import jakarta.mail.Part
 import jakarta.mail.UIDFolder
 import jakarta.mail.internet.InternetAddress
+import jakarta.mail.internet.MimeBodyPart
 import jakarta.mail.internet.MimeMessage
 import jakarta.mail.internet.MimeUtility
 import org.eclipse.angus.mail.imap.IMAPFolder
+import java.io.IOException
 
 /** Per-account, per-folder incremental sync cursor. A changed UIDVALIDITY invalidates the cursor (full resync of that folder). */
 data class SyncState(val accountId: String, val folder: String, val uidValidity: Long, val lastUid: Long)
@@ -67,18 +69,36 @@ class ImapClient(private val account: MailAccount) {
 
     private fun addrs(a: Array<out jakarta.mail.Address>?) = a.orEmpty().filterIsInstance<InternetAddress>().map { Addr(it.address, it.personal) }
 
+    /**
+     * Runs [read]; when the part cannot be decoded (unknown charset or transfer encoding) uses [fallback] so one odd message
+     * does not block every later sync. The fallback reads the server again, so a lost connection still fails the sync.
+     */
+    private fun <T> decodedOr(read: () -> T, fallback: () -> T): T =
+        try { read() } catch (_: IOException) { fallback() }
+
+    /** The part's bytes as the server holds them, with no transfer decoding. */
+    private fun raw(p: Part): ByteArray = when (p) {
+        is MimeMessage -> p.rawInputStream.readBytes()
+        is MimeBodyPart -> p.rawInputStream.readBytes()
+        else -> throw IOException("unreadable message part")
+    }
+
     private fun toMail(f: IMAPFolder, m: MimeMessage): MailMessage {
         val text = StringBuilder(); var html: String? = null; val atts = mutableListOf<AttachmentData>()
+        fun bytes(p: Part): ByteArray = decodedOr({ p.inputStream.readBytes() }) { raw(p) }
+        // An unknown charset is read as UTF-8 (ASCII survives, anything else may be replaced) instead of failing the whole sync.
+        fun textOf(p: Part): String = decodedOr({ p.content as String }) { String(bytes(p), Charsets.UTF_8) }
+        fun attachment(p: Part, name: String) =
+            AttachmentData(MimeUtility.decodeText(name), p.contentType.substringBefore(';').trim().lowercase(), bytes(p))
         fun walk(p: Part) {
-            val c = p.content
             when {
                 p.isMimeType("multipart/*") -> { val mp = p.content as Multipart; for (i in 0 until mp.count) walk(mp.getBodyPart(i)) }
-                p.isMimeType("message/rfc822") && c is Part -> walk(c)
+                p.isMimeType("message/rfc822") && p.content is Part -> walk(p.content as Part)
                 Part.ATTACHMENT.equals(p.disposition, true) || (p.fileName != null && !p.isMimeType("text/*")) ->
-                    atts += AttachmentData(MimeUtility.decodeText(p.fileName ?: "attachment"), p.contentType.substringBefore(';').trim().lowercase(), p.inputStream.readBytes())
-                p.isMimeType("text/plain") -> text.append(c as String)
-                p.isMimeType("text/html") -> html = (html ?: "") + (c as String)
-                else -> if (p.fileName != null) atts += AttachmentData(MimeUtility.decodeText(p.fileName), p.contentType.substringBefore(';').trim().lowercase(), p.inputStream.readBytes())
+                    atts += attachment(p, p.fileName ?: "attachment")
+                p.isMimeType("text/plain") -> text.append(textOf(p))
+                p.isMimeType("text/html") -> html = (html ?: "") + textOf(p)
+                else -> p.fileName?.let { atts += attachment(p, it) }
             }
         }
         walk(m)
