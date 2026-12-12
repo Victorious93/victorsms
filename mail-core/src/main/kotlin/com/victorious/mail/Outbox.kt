@@ -4,7 +4,15 @@ import java.util.UUID
 
 enum class OutState { QUEUED, SENDING, SENT, FAILED, UNCERTAIN }
 
-data class OutboxItem(val draft: Draft, val state: OutState, val detail: String?, val attempts: Int, val updatedMs: Long)
+data class OutboxItem(val draft: Draft, val state: OutState, val detail: String?, val attempts: Int, val updatedMs: Long) {
+    /** Dropped by the owner. The record stays, so the same draft id can never be queued or sent again. */
+    val isDiscarded: Boolean get() = state == OutState.FAILED && detail == DISCARDED_DETAIL
+
+    /** Whether the Outbox screen still has something for the owner to see or decide. */
+    val showInOutbox: Boolean get() = state != OutState.SENT && !isDiscarded
+
+    companion object { const val DISCARDED_DETAIL = "discarded by the owner" }
+}
 
 /** Durable storage. The Android implementation is SQLite; every transition below is one atomic write so process death never loses a state. */
 interface OutboxStore {
@@ -83,5 +91,6 @@ class Outbox(private val store: OutboxStore, private val accounts: (String) -> M
 
     /** Explicit owner decision: it did arrive. */
     @Synchronized fun markSent(id: String) { val c = store.get(id) ?: return; if (c.state == OutState.UNCERTAIN) store.put(c.copy(state = OutState.SENT, detail = "confirmed by the owner", updatedMs = clock())) }
-    @Synchronized fun discard(id: String) { val c = store.get(id) ?: return; if (c.state != OutState.SENDING) store.put(c.copy(state = OutState.FAILED, detail = "discarded by the owner", updatedMs = clock())) }
+    /** Explicit owner decision: do not send it. A message being sent, or already sent, cannot be discarded. */
+    @Synchronized fun discard(id: String) { val c = store.get(id) ?: return; if (c.state != OutState.SENDING && c.state != OutState.SENT) store.put(c.copy(state = OutState.FAILED, detail = OutboxItem.DISCARDED_DETAIL, updatedMs = clock())) }
 }
