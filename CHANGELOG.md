@@ -8,6 +8,10 @@
 - Connected-apps Read-only label and docs updated.
 - 5 JVM tests (`AssistStatusOpsTest`). Not run against a real bind or on a device.
 
+### Tests (voice consent gate, 11 December 2026)
+
+- 11 Python tests (`pc/test_voicectl.py`, stdlib `unittest`, temporary directory only) pin `voicectl.py`, the consent gate for registering a voice on the PC: only an exact `YES` declaration registers anything; `--own` and `--consent-from` are mutually exclusive and one is required; a consented voice needs a non-blank name and note; ids outside `A-Za-z0-9_-` (1-64 chars, including `../`) and a missing wav are refused before the declaration prompt and before anything is written; the consent record carries ownership, who and how, and the reference wav is copied; `list` and `remove` only touch the voices directory. Test-only; no production code changed. Added to the CI "PC shim tests" step. Run with `cd pc && python3 -m unittest -v test_voice_shim test_voicectl`. A mutation (case-insensitive `yes`) is caught. Not run on a device, and the Gradle suites were not run in this session (Maven Central returned HTTP 429).
+
 ### Tests (MIME builder, 11 December 2026)
 
 - 10 JVM tests (`MimeBuilderTest`, no network) pin `MimeBuilder`: From/To/Subject/body, Bcc kept as an envelope recipient and absent from the message when serialised with the SMTP transport's ignore list (`Bcc`, `Content-Length`), Cc written as a header, a Bcc-only draft allowed and a draft with no recipients refused, line breaks in the subject or any address refused, a supplied Message-ID kept and a generated one unique on the sender's domain, In-Reply-To/References written only when present, Reply-To only from the account (Jakarta Mail reports From when absent), non-ASCII subject/name/body round trip with encoded headers, and attachments as `multipart/mixed` with the body first and bytes intact. Test-only; no production code changed. Run with `./gradlew :mail-core:test` (all 7 mail-core test classes pass locally). Not run on a device; real SMTP delivery of Bcc remains covered only by the existing GreenMail test.
