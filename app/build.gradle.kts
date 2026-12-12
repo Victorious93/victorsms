@@ -93,10 +93,11 @@ kotlin {
 
 // Robolectric's Android SDK jar is resolved by Gradle, not downloaded by Robolectric at test time.
 // Its own runtime fetch (MavenArtifactFetcher) failed with IOExceptions in CI on 2026-12-12 and
-// turned 114 tests red. Gradle retries, and setup-gradle caches the jar between runs. Every
-// Robolectric test here uses @Config(sdk = [34]); for another SDK level, add its jar below.
-// Version: Robolectric 4.14.1 DefaultSdkProvider (SDK 34 = 14-robolectric-10818077,
-// PREINSTRUMENTED_VERSION = 7). Update it when Robolectric is bumped.
+// turned 114 tests red. Gradle retries, and setup-gradle caches the jars between runs. The tests
+// use @Config(sdk = [34]), and Robolectric also loads its newest supported SDK (35), so both
+// jars are needed; CI showed it asking for the SDK 35 jar. Versions: Robolectric 4.14.1
+// DefaultSdkProvider (34 = 14-robolectric-10818077, 35 = 15-robolectric-12650502,
+// PREINSTRUMENTED_VERSION = 7). Update them when Robolectric is bumped.
 val robolectricSdkJars by configurations.creating {
     isTransitive = false
     isCanBeConsumed = false
@@ -105,12 +106,15 @@ val robolectricJarDir = layout.buildDirectory.dir("robolectric-sdk-jars")
 val prepareRobolectricSdkJars by tasks.registering(Sync::class) {
     from(robolectricSdkJars)
     into(robolectricJarDir)
-    val expected = "android-all-instrumented-14-robolectric-10818077-i7.jar"
+    val expected = listOf(
+        "android-all-instrumented-14-robolectric-10818077-i7.jar",
+        "android-all-instrumented-15-robolectric-12650502-i7.jar",
+    )
     doLast {
         val dir = robolectricJarDir.get().asFile
         val names = dir.listFiles()?.map { "${it.name} (${it.length()} bytes)" }.orEmpty()
         logger.lifecycle("Robolectric SDK jars in $dir: $names")
-        check(dir.resolve(expected).isFile) { "Missing $expected in $dir; found $names" }
+        expected.forEach { jar -> check(dir.resolve(jar).isFile) { "Missing $jar in $dir; found $names" } }
     }
 }
 tasks.withType<Test>().configureEach {
@@ -147,6 +151,7 @@ dependencies {
     // Android SQLite on the JVM (native mode) to verify the archive adapter; not a device.
     testImplementation("org.robolectric:robolectric:4.14.1")
     robolectricSdkJars("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
+    robolectricSdkJars("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
     // Compose UI tests rendered by Robolectric on the JVM (not a device).
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation("androidx.compose.ui:ui-test-junit4")
