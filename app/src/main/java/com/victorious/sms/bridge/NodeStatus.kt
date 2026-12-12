@@ -67,6 +67,7 @@ object BridgeReads {
         NodeStatusCapability.descriptor, SmsSendCapability.descriptor, SmsSendCapability.statusDescriptor,
         SmsThreadCapability.listDescriptor, SmsThreadCapability.readDescriptor,
         AssistStatusCapability.descriptor,
+        PersonaBridgeCapability.listDescriptor, PersonaBridgeCapability.switchDescriptor,
         DraftCapability.deliver,
         DraftCapability.fromArchive, DraftCapability.status,
         CapabilityDescriptor(DraftCapability.OP_MEDIA_TARGET, kind = "read", remoteAllowed = true, requiresConfirm = false), ConfigCapabilities.export, ConfigCapabilities.import, ConfigOps.statusDescriptor,
