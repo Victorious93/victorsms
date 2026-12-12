@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (fleet persona / voice-clone status over EXTERNAL_NODE, 12 December 2026)
+
+- Paired apps with **Read-only** can call `assist.status` on the on-device bridge (External control still off by default). The reply is booleans and counts only: whether a persona is loaded and its character count, how many consented voices are registered (own vs other), and whether the PC LLM / TTS URLs are configured. It never returns persona text, chat samples, consent notes, voice labels or ids, tokens, URLs, phone numbers, message bodies, or filesystem paths. The remote action log records only the op and outcome. No send, persona switch, or voice-note path is added; the on-device consent gate for registering voices is unchanged.
+- Connected-apps Read-only label and docs updated.
+- 5 JVM tests (`AssistStatusOpsTest`). Not run against a real bind or on a device.
+
 ### Tests (MIME builder, 11 December 2026)
 
 - 10 JVM tests (`MimeBuilderTest`, no network) pin `MimeBuilder`: From/To/Subject/body, Bcc kept as an envelope recipient and absent from the message when serialised with the SMTP transport's ignore list (`Bcc`, `Content-Length`), Cc written as a header, a Bcc-only draft allowed and a draft with no recipients refused, line breaks in the subject or any address refused, a supplied Message-ID kept and a generated one unique on the sender's domain, In-Reply-To/References written only when present, Reply-To only from the account (Jakarta Mail reports From when absent), non-ASCII subject/name/body round trip with encoded headers, and attachments as `multipart/mixed` with the body first and bytes intact. Test-only; no production code changed. Run with `./gradlew :mail-core:test` (all 7 mail-core test classes pass locally). Not run on a device; real SMTP delivery of Bcc remains covered only by the existing GreenMail test.
