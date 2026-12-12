@@ -16,7 +16,7 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - name: PC shim tests
-        run: cd pc && python3 -m unittest -v test_voice_shim
+        run: cd pc && python3 -m unittest -v test_voice_shim test_voicectl
       - name: Unit tests
         run: ./gradlew :mail-core:test :comms-core:test :app:testStandardDebugUnitTest --stacktrace
       - uses: actions/upload-artifact@v4
