@@ -91,9 +91,26 @@ kotlin {
     jvmToolchain(17)
 }
 
+// Robolectric's Android SDK jar is resolved by Gradle, not downloaded by Robolectric at test time.
+// Its own runtime fetch (MavenArtifactFetcher) failed with IOExceptions in CI on 2026-12-12 and
+// turned 114 tests red. Gradle retries, and setup-gradle caches the jar between runs. Every
+// Robolectric test here uses @Config(sdk = [34]); for another SDK level, add its jar below.
+// Version: Robolectric 4.14.1 DefaultSdkProvider (SDK 34 = 14-robolectric-10818077,
+// PREINSTRUMENTED_VERSION = 7). Update it when Robolectric is bumped.
+val robolectricSdkJars by configurations.creating {
+    isTransitive = false
+    isCanBeConsumed = false
+}
+val robolectricJarDir = layout.buildDirectory.dir("robolectric-sdk-jars")
+val prepareRobolectricSdkJars by tasks.registering(Sync::class) {
+    from(robolectricSdkJars)
+    into(robolectricJarDir)
+}
 tasks.withType<Test>().configureEach {
-    // Robolectric resolves its SDK jars at test runtime, outside Gradle's mavenCentral().
-    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+    dependsOn(prepareRobolectricSdkJars)
+    inputs.files(robolectricSdkJars).withPropertyName("robolectricSdkJars")
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", robolectricJarDir.get().asFile.absolutePath)
 }
 
 dependencies {
@@ -120,6 +137,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // Android SQLite on the JVM (native mode) to verify the archive adapter; not a device.
     testImplementation("org.robolectric:robolectric:4.14.1")
+    robolectricSdkJars("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
     // Compose UI tests rendered by Robolectric on the JVM (not a device).
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation("androidx.compose.ui:ui-test-junit4")
