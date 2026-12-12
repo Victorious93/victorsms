@@ -578,7 +578,7 @@ budgeted context from it, and only from conversations the owner switched on (see
   default; each send path is unchanged and still needs on-device Approve). List is newest-first and paged (`limit` ≤ 100, optional `beforeDateMs` /
   `beforeThreadId`); read returns one thread's messages oldest-first within the newest page (`beforeDateMs` / `beforeId`). Snippets/bodies/addresses are
   length-capped; blocked senders are omitted from the list and a blocked peer's thread answers `not_found` (same as missing). The remote action log records
-  only the op and outcome. **Tested:** `SmsThreadOpsTest` (JVM). **Not verified:** a real bind from droidcommand-AI, Telephony provider behaviour on a device.
+  only the op and outcome. If the encrypted number rules cannot be decrypted or parsed, the bridge returns a generic error before querying the provider. **Tested:** `SmsThreadOpsTest` (JVM). **Not verified:** a real bind from droidcommand-AI, Telephony provider behaviour on a device.
 - **Persona / voice-clone status (added 2026-12-12).** `assist.status` is answered under the READ grant (External control still OFF by default). Reply
   keys are fixed: `personaLoaded`, `personaCharCount`, `consentedVoiceCount`, `ownVoiceCount`, `otherConsentedVoiceCount`, `ttsConfigured`,
   `llmConfigured` — booleans and counts only. Never persona text, samples, consent notes, voice labels/ids, tokens, URLs, numbers, bodies, or paths. Voice
