@@ -64,7 +64,9 @@ object BridgeReads {
      * each one still needs the app's ARCHIVE_READ grant and the owner's per-conversation switch (all reads, no confirm tap).
      */
     fun descriptors(): List<CapabilityDescriptor> = listOf(
-        NodeStatusCapability.descriptor, SmsSendCapability.descriptor, SmsSendCapability.statusDescriptor, DraftCapability.deliver,
+        NodeStatusCapability.descriptor, SmsSendCapability.descriptor, SmsSendCapability.statusDescriptor,
+        SmsThreadCapability.listDescriptor, SmsThreadCapability.readDescriptor,
+        DraftCapability.deliver,
         DraftCapability.fromArchive, DraftCapability.status,
         CapabilityDescriptor(DraftCapability.OP_MEDIA_TARGET, kind = "read", remoteAllowed = true, requiresConfirm = false), ConfigCapabilities.export, ConfigCapabilities.import, ConfigOps.statusDescriptor,
     ) + com.victorious.comms.ArchiveWire.OPS.map { CapabilityDescriptor(it, kind = "read", remoteAllowed = true, requiresConfirm = false) }

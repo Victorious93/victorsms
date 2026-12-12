@@ -55,6 +55,11 @@ class NodeStatusTest {
             assertEquals("advertised archive ops are authorized as ARCHIVE_READ", OpGroup.ARCHIVE_READ, opGroupOf(op))
         }
         assertTrue("the existing ops are still there", setOf("node.status.get", "sms.send", "sms.send.status").all { it in byName })
+        for (op in listOf(SmsThreadCapability.LIST, SmsThreadCapability.READ)) {
+            val d = byName[op] ?: throw AssertionError("$op is not advertised")
+            assertEquals(op, "read", d.getString("kind")); assertTrue(d.getBoolean("remoteAllowed")); assertFalse(d.getBoolean("requiresConfirm"))
+            assertEquals(OpGroup.READ, opGroupOf(op))
+        }
         // Advertising is not access: without the ARCHIVE_READ grant the same op is refused.
         assertEquals(AuthDecision.Denied("permission_denied"), PairingPolicy.decide(true, listOf(id), listOf(app(OpGroup.READ)), "comms.conversations.list").decision)
     }
