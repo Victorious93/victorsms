@@ -6,6 +6,14 @@
 
 - When the server refused a recipient (for example a mistyped address), the message was marked UNCERTAIN with a warning to check Sent before sending again. Nothing had been sent: the transaction ends before the message data. It is now FAILED and names the refused address. 1 JVM test against a fake SMTP server. Not tried against a real mail server or on a device.
 
+### Added (multi-persona library on device, 12 December 2026)
+
+- `PersonaStore` still keeps the active persona in app-private `persona.txt` (Drafter and other readers of `text()` unchanged). Named copies live under `files/personas/`.
+- Assistant & persona screen: save the current active persona under a label, list saved names, switch the active persona to a saved copy, delete a saved copy. No remote list/switch bridge ops; External control stays off by default.
+- **Switch safety:** if the active text is non-blank and is not already identical to any saved persona, it is written under the reserved name `Autosaved before switch` before the switch (or `Autosaved before switch (previous)` when switching *to* that autosave slot). Unsaved active text is never discarded.
+- Name validation rejects blank labels, `/`, `\\`, `..`, control characters, and names longer than 64 characters. Persona text and library paths are not logged.
+- JVM/Robolectric tests (`PersonaStoreTest`): save, list, switch, delete, name validation, migration of an existing `persona.txt`, and autosave behaviour.
+
 ### Fixed (discarded mail leaves the Outbox, 12 December 2026)
 
 - "Discard" in the mail Outbox marked the message FAILED, but the screen lists everything that is not SENT, so the row never went away and the button appeared to do nothing. Discarded messages are now hidden (including ones discarded before this change). The record is kept, so the same draft id cannot be queued or sent again. `discard` also no longer turns an already-sent message into "failed". 4 JVM tests (`OutboxDecisionsTest`). The Outbox screen change was not run on a device.
