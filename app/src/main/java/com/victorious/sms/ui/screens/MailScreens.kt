@@ -288,8 +288,8 @@ fun MailComposeScreen(accountId: String, mode: String, ref: String, sharedUris: 
 @Composable
 fun MailOutboxScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current; val repo = remember { MailRepository.get(ctx) }; val scope = rememberCoroutineScope()
-    var items by remember { mutableStateOf(repo.db.SqlOutboxStore().all().filter { it.state != OutState.SENT }) }
-    fun refresh() { items = repo.db.SqlOutboxStore().all().filter { it.state != OutState.SENT } }
+    var items by remember { mutableStateOf(repo.db.SqlOutboxStore().all().filter { it.showInOutbox }) }
+    fun refresh() { items = repo.db.SqlOutboxStore().all().filter { it.showInOutbox } }
     Page("Outbox", actions = { TextButton(onClick = onBack) { Text("Back", color = Cyan) } }) {
         LazyColumn(Modifier.fillMaxSize()) {
             if (items.isEmpty()) item { Text("Nothing waiting.", color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(24.dp)) }
