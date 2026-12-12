@@ -1,6 +1,7 @@
 package com.victorious.mail
 
 import jakarta.mail.MessagingException
+import jakarta.mail.SendFailedException
 import org.eclipse.angus.mail.smtp.SMTPAddressFailedException
 import org.eclipse.angus.mail.smtp.SMTPSendFailedException
 import org.eclipse.angus.mail.smtp.SMTPTransport
@@ -35,6 +36,11 @@ open class SmtpSender {
             // The server spoke: 5xx/4xx. A reply code means a definitive answer (not "lost").
             SendOutcome.Rejected("${e.returnCode} ${e.message}")
         } catch (e: SMTPAddressFailedException) { SendOutcome.Rejected("${e.returnCode} ${e.address}")
+        } catch (e: SendFailedException) {
+            // A refused recipient ends the transaction before any message data (partial sending is off), so nothing went out.
+            val invalid = e.invalidAddresses?.toList().orEmpty()
+            if (e.validSentAddresses?.isNotEmpty() != true && invalid.isNotEmpty()) SendOutcome.Rejected("recipient refused: " + invalid.joinToString())
+            else SendOutcome.Uncertain("connection problem while sending: ${e.javaClass.simpleName}")
         } catch (e: MessagingException) { SendOutcome.Uncertain("connection problem while sending: ${e.javaClass.simpleName}")
         } catch (e: java.io.IOException) { SendOutcome.Uncertain("connection problem while sending: ${e.javaClass.simpleName}")
         } finally { try { t.close() } catch (_: Exception) { } }
