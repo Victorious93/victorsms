@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed (one unreadable email stopped a whole folder from syncing, 12 December 2026)
+
+- A message whose text declared a character set or transfer encoding Java does not know made `ImapClient.sync` throw, so no mail in that folder was fetched, on that run or any later one. Such a message is now kept: an unknown character set is read as UTF-8 (non-ASCII characters may be replaced), and an unknown transfer encoding shows the bytes as sent. 2 JVM tests against a fake IMAP server. Not tried against a real mail server or on a device.
+
 ### Fixed (a refused email recipient was reported as "may have been delivered", 12 December 2026)
 
 - When the server refused a recipient (for example a mistyped address), the message was marked UNCERTAIN with a warning to check Sent before sending again. Nothing had been sent: the transaction ends before the message data. It is now FAILED and names the refused address. 1 JVM test against a fake SMTP server. Not tried against a real mail server or on a device.
