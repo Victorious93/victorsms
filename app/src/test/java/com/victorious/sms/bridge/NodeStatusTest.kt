@@ -60,6 +60,11 @@ class NodeStatusTest {
             assertEquals(op, "read", d.getString("kind")); assertTrue(d.getBoolean("remoteAllowed")); assertFalse(d.getBoolean("requiresConfirm"))
             assertEquals(OpGroup.READ, opGroupOf(op))
         }
+        for (op in AssistStatusCapability.OPS) {
+            val d = byName[op] ?: throw AssertionError("$op is not advertised")
+            assertEquals(op, "read", d.getString("kind")); assertTrue(d.getBoolean("remoteAllowed")); assertFalse(d.getBoolean("requiresConfirm"))
+            assertEquals(OpGroup.READ, opGroupOf(op))
+        }
         // Advertising is not access: without the ARCHIVE_READ grant the same op is refused.
         assertEquals(AuthDecision.Denied("permission_denied"), PairingPolicy.decide(true, listOf(id), listOf(app(OpGroup.READ)), "comms.conversations.list").decision)
     }

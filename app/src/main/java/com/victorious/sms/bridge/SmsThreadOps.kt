@@ -33,6 +33,19 @@ object SmsThreadOps {
         data class Err(val code: String) : Reply()
     }
 
+    /** Do not query the provider or produce a partial reply when the blocklist cannot be loaded. */
+    internal fun withPrivacyRules(
+        loadBlocker: () -> (String) -> Boolean,
+        query: ((String) -> Boolean) -> Reply,
+    ): Reply {
+        val blocked = try {
+            loadBlocker()
+        } catch (_: Exception) {
+            return Reply.Err("internal_error")
+        }
+        return query(blocked)
+    }
+
     fun limitOf(params: JSONObject): Int {
         val raw = if (params.has("limit")) params.optInt("limit", DEFAULT_LIMIT) else DEFAULT_LIMIT
         return raw.coerceIn(1, MAX_LIMIT)
