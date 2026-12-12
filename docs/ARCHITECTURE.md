@@ -422,8 +422,11 @@ notifications, `SmsManager`) is not covered and is still not device-tested.
   - Voice: `POST {ttsUrl} {"text","voice"}` → audio bytes (wav, or mp3 by content type). This is
     **our contract**: Chatterbox (MIT) has no standard HTTP API, so the PC needs a small wrapper.
 - **Persona import** (`PersonaStore`): SAF picker for `.md`/`.txt`/`.json`/`.csv`, or a `.zip`
-  containing them (path-traversal entries skipped). App-private `persona.txt`, capped at 200 KB;
-  the last 24 KB goes into the prompt.
+  containing them (path-traversal entries skipped). App-private `persona.txt` is the **active**
+  persona (capped at 200 KB; the last 24 KB goes into the prompt). Named saved copies live under
+  `files/personas/`; the Assistant & persona screen can save, list, switch, and delete them.
+  Switching autosaves unsaved active text under a reserved label first. No remote list/switch
+  bridge ops yet.
 - **Draft reply** (`Drafter`): system prompt = persona + samples; user prompt = the last 20
   messages. The result is **placed in the composer only**. Don reviews, edits and taps Send.
   **No autosend.** Shown in SMS threads and Matrix rooms.
