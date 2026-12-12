@@ -577,7 +577,7 @@ budgeted context from it, and only from conversations the owner switched on (see
   default; each send path is unchanged and still needs on-device Approve). List is newest-first and paged (`limit` ≤ 100, optional `beforeDateMs` /
   `beforeThreadId`); read returns one thread's messages oldest-first within the newest page (`beforeDateMs` / `beforeId`). Snippets/bodies/addresses are
   length-capped; blocked senders are omitted from the list and a blocked peer's thread answers `not_found` (same as missing). The remote action log records
-  only the op and outcome. **Tested:** `SmsThreadOpsTest` (JVM). **Not verified:** a real bind from droidcommand-AI, Telephony provider behaviour on a device.
+  only the op and outcome. If the encrypted number rules cannot be decrypted or parsed, the bridge returns a generic error before querying the provider. **Tested:** `SmsThreadOpsTest` (JVM). **Not verified:** a real bind from droidcommand-AI, Telephony provider behaviour on a device.
 - **Live recording (opt-in; Victorious Framework, added 2026-11-24d).** Status: **Implemented, Built, Tested on the JVM and under Robolectric; NEVER RUN on a
   device, and the receiver and sender hook sites themselves have not been exercised** (they need a real telephony stack). Settings → Saved conversations → *Also save
   new texts here as they arrive and are sent*, **off by default**. When on, `SmsDeliverReceiver` (after the text is stored and the fleet trigger started),
