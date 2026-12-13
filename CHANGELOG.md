@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed (the SIM that receives a message is now used and recorded, 13 December 2026)
+
+- MMS download always used the default SIM's `SmsManager`, so on a dual-SIM phone a message pushed to the other SIM could fail to download. It now uses the SIM named on the carrier push, and falls back to the default when the push names none.
+- Incoming SMS and MMS are now stored with that SIM's subscription id (outgoing rows already had it).
+- New `ReceivingSimTest` (Robolectric, API 30 and 34). Not run on a phone, on a dual-SIM device or against a carrier.
+
 ### Docs (provider audit, 13 December 2026)
 
 - Added `docs/PROVIDERS_AUDIT.md`: send limits, SIM selection, delivery status and retry rules as the code implements them, with five gaps found by reading it. No code change; nothing run on a device or against a provider.

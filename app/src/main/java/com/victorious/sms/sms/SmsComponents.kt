@@ -33,6 +33,7 @@ class SmsDeliverReceiver : BroadcastReceiver() {
             put(Telephony.Sms.DATE, receivedAt)
             put(Telephony.Sms.READ, read)
             put(Telephony.Sms.SEEN, read)
+            receivingSubscription(intent)?.let { put(Telephony.Sms.SUBSCRIPTION_ID, it) }
         })
         if (stored != null && decision == BlockAction.ALLOW) {
             runCatching { IncomingSmsNotifications.postForStoredMessage(context, stored) }
