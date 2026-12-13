@@ -54,6 +54,7 @@ sealed class ArchiveReply {
 }
 
 class ArchiveOps(private val archive: Archive, private val limits: ArchiveLimits = ArchiveLimits()) {
+    private val exactConversationId = Regex("[a-f0-9]{32}")
     /** [caller] is the verified package name of the paired app. It is only written to the access log. */
     fun call(caller: String, op: String, params: JsonObject): ArchiveReply {
         val reply = try {
@@ -62,7 +63,8 @@ class ArchiveOps(private val archive: Archive, private val limits: ArchiveLimits
             ArchiveReply.Error("internal_error", "The archive could not answer.")
         }
         if (op != ArchiveWire.CAPABILITIES) {
-            val uid = (params["conversation"] as? JsonPrimitive)?.content?.take(64)
+            val rawUid = (params["conversation"] as? JsonPrimitive)?.content?.take(64)
+            val uid = if (op == ArchiveWire.LIST) rawUid?.takeIf(exactConversationId::matches) else rawUid
             val (returned, outcome) = when (reply) {
                 is ArchiveReply.Ok -> count(reply.result) to "ok"
                 is ArchiveReply.Error -> 0 to reply.code
@@ -98,19 +100,29 @@ class ArchiveOps(private val archive: Archive, private val limits: ArchiveLimits
     }
 
     private fun list(p: JsonObject): ArchiveReply {
+        // Exact metadata lookup for callers that already know the one shared conversation.
+        // Never enumerate the archive or use the legacy page if the exact selector is present.
+        if ("conversation" in p) {
+            unknown(p, setOf("conversation"))?.let { return it }
+            val uid = strParam(p, "conversation", 32)?.takeIf(exactConversationId::matches)
+                ?: return bad("conversation")
+            val selected = shared(uid) ?: return notFound()
+            return listed(listOf(selected), truncated = false)
+        }
         unknown(p, setOf("limit", "provider"))?.let { return it }
         val limit = intParam(p, "limit", limits.defaultLimit, 1, limits.maxLimit) ?: return bad("limit")
         val provider = strParam(p, "provider", 40) ?: return bad("provider")
         val all = archive.assistantConversations().filter { provider.isEmpty() || it.provider.equals(provider, ignoreCase = true) }
         val shown = all.take(limit)
-        return ArchiveReply.Ok(
-            buildJsonObject {
-                put("conversations", JsonArray(shown.map(::conversationJson)))
-                put("count", shown.size)
-                put("truncated", all.size > shown.size)
-            },
-        )
+        return listed(shown, truncated = all.size > shown.size)
     }
+
+    private fun listed(conversations: List<ConversationSummary>, truncated: Boolean) =
+        ArchiveReply.Ok(buildJsonObject {
+            put("conversations", JsonArray(conversations.map(::conversationJson)))
+            put("count", conversations.size)
+            put("truncated", truncated)
+        })
 
     private fun read(p: JsonObject): ArchiveReply {
         unknown(p, setOf("conversation", "limit", "before_ts", "direction"))?.let { return it }
