@@ -25,9 +25,10 @@ detail lives in `docs/ARCHITECTURE.md`; the cross-repo communications tracker is
 
 | # | Item | Status | Notes |
 |---|---|---|---|
-| 0 | Make the unit-test job reliable again: Robolectric's Android jar download from Maven Central fails in CI | next | Red on `main` since 2026-12-12 19:23 UTC. Fix in CI (cache or pre-resolve the jar through Gradle) without lowering test coverage. |
+| 0 | Make the unit-test job reliable again: Robolectric's Android jar download from Maven Central fails in CI | done | #88: Gradle resolves the jars and Robolectric runs offline. CI on `main` was green on `ed4871a`. |
 | P0 | Device and carrier tests: default SMS role, carrier MMS with a consenting recipient, multi-SIM, dialer, fleet pairing, remote send approval, emergency stop | owner | Release gates in droidcommand-AI `COMMUNICATIONS_REMAINING_WORK.md`. |
-| 1 | Provider audit: official SMS/MMS, email and provider capabilities, size limits, multi-SIM, delivery status, retry rules | queued | Tracker P1 "supported providers and unified inbox". |
+| 1 | Provider audit: official SMS/MMS, email and provider capabilities, size limits, multi-SIM, delivery status, retry rules | first pass done | `docs/PROVIDERS_AUDIT.md`, from the code only; published carrier/Android/Twilio limits not checked. |
+| 1a | Fix audit gaps: failed MMS download handling, receiving-SIM for MMS download and stored messages, Twilio unknown-outcome state | next | `docs/PROVIDERS_AUDIT.md` "Gaps found". |
 | 2 | Import/handoff for unsupported services (redacted exports for parser tests) | queued | TextNow live automation stays out of scope. |
 | 3 | Audio bridging for alias calls and voice notes sent as MMS or Matrix audio | queued | ARCHITECTURE §19–§20 say these are not built. |
 | 4 | QR exchange for phone-to-phone relay pairing | queued | ARCHITECTURE §16 says it is planned. |
