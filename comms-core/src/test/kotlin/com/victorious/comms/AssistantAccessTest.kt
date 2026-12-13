@@ -73,6 +73,37 @@ class AssistantAccessTest {
         assertEquals("not_found", err(ArchiveWire.READ, "conversation" to uid(shared)).code)
     }
 
+
+    @Test fun exactListingReturnsOnlyOneSharedConversationAndStopsAfterRevocation() {
+        val requested = conv("Synthetic fixture")
+        val other = conv("Other synthetic conversation")
+        say(requested, "synthetic body")
+        share(requested)
+        share(other)
+        val row = ok(ArchiveWire.LIST, "conversation" to uid(requested))
+        assertEquals("1", row.s("count"))
+        assertEquals("false", row.s("truncated"))
+        val conversations = row["conversations"]!!.jsonArray.map { it.jsonObject }
+        assertEquals(listOf(uid(requested)), conversations.map { it.s("id") })
+        assertFalse(row.toString().contains("synthetic body"))
+        share(requested, false)
+        val hidden = err(ArchiveWire.LIST, "conversation" to uid(requested))
+        val missing = err(ArchiveWire.LIST, "conversation" to "0".repeat(32))
+        assertEquals("not_found", hidden.code)
+        assertEquals(hidden, missing)
+        assertEquals(listOf(uid(other)), ok(ArchiveWire.LIST)["conversations"]!!.jsonArray.map { it.jsonObject.s("id") })
+    }
+
+    @Test fun exactListingNeverFallsBackToAnUnfilteredRequest() {
+        val requested = conv("Synthetic fixture")
+        share(requested)
+        for (value in listOf("", "x".repeat(32), uid(requested).uppercase(), 1)) {
+            assertEquals("invalid_parameters", err(ArchiveWire.LIST, "conversation" to value).code)
+        }
+        assertEquals("invalid_parameters", err(ArchiveWire.LIST, "conversation" to uid(requested), "limit" to 1).code)
+        assertEquals("invalid_parameters", err(ArchiveWire.LIST, "conversation" to uid(requested), "provider" to "textnow").code)
+    }
+
     @Test fun readReturnsOldestFirstWithTheStoredFieldsAndFiltersByDirection() {
         val c = conv("Sam"); share(c)
         say(c, "one", ts = now); say(c, "two", out = true, ts = now + 1000); say(c, "three", ts = now + 2000)
