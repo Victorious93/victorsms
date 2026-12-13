@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Docs (provider audit, 13 December 2026)
+
+- Added `docs/PROVIDERS_AUDIT.md`: send limits, SIM selection, delivery status and retry rules as the code implements them, with five gaps found by reading it. No code change; nothing run on a device or against a provider.
+
 ### Fixed (one unreadable email stopped a whole folder from syncing, 12 December 2026)
 
 - A message whose text declared a character set or transfer encoding Java does not know made `ImapClient.sync` throw, so no mail in that folder was fetched, on that run or any later one. Such a message is now kept: an unknown character set is read as UTF-8 (non-ASCII characters may be replaced), and an unknown transfer encoding shows the bytes as sent. 2 JVM tests against a fake IMAP server. Not tried against a real mail server or on a device.
