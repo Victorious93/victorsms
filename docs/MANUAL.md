@@ -90,7 +90,8 @@ not decide or run fleet actions itself.
    remote request, see below).
 5. Links like `sms:` / `smsto:` from other apps open a new message. "Reply with text" on incoming
    calls is supported.
-6. Incoming MMS (pictures) are downloaded and decoded when VictorSMS is the default SMS app (see **MMS** below). You can use SMS without any Matrix account:
+6. Incoming MMS (pictures) are downloaded and decoded when VictorSMS is the default SMS app (see **MMS** below). On a dual-SIM phone, the download uses the SIM that
+   received the message (not yet tried on a phone). You can use SMS without any Matrix account:
    tap **Skip: use SMS only** on the sign-in screen.
    `[screenshot: sms thread]`
 
