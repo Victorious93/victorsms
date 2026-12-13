@@ -59,21 +59,27 @@ class TwilioException(val status: Int, message: String) : Exception(message)
 class TwilioClient(private val creds: TwilioCredentials) {
     private val base get() = "https://api.twilio.com/2010-04-01/Accounts/${creds.accountSid}"
 
-    private fun call(method: String, url: String, form: Map<String, String> = emptyMap()): JSONObject {
+    private fun call(method: String, url: String, form: Map<String, String> = emptyMap(), sends: Boolean = false): JSONObject {
         val c = URL(url).openConnection() as HttpURLConnection
         c.requestMethod = method
         c.connectTimeout = 10_000; c.readTimeout = 15_000
         val auth = Base64.encodeToString("${creds.apiKeySid}:${creds.apiKeySecret}".toByteArray(), Base64.NO_WRAP)
         c.setRequestProperty("Authorization", "Basic $auth")
-        if (method == "POST") {
-            c.doOutput = true
+        val body = if (method == "POST") {
             c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-            val body = form.entries.joinToString("&") { URLEncoder.encode(it.key, "UTF-8") + "=" + URLEncoder.encode(it.value, "UTF-8") }
-            c.outputStream.use { it.write(body.toByteArray()) }
-        }
+            form.entries.joinToString("&") { URLEncoder.encode(it.key, "UTF-8") + "=" + URLEncoder.encode(it.value, "UTF-8") }.toByteArray()
+        } else null
         try {
-            val code = c.responseCode
-            val text = (if (code < 400) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val (code, text) = if (sends) {
+                postSend(c, body!!)
+            } else {
+                if (body != null) {
+                    c.doOutput = true
+                    c.outputStream.use { it.write(body) }
+                }
+                val status = c.responseCode
+                status to (if (status < 400) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            }
             val json = runCatching { JSONObject(text) }.getOrDefault(JSONObject())
             // Only Twilio's own error message is surfaced, never the request or credentials.
             if (code >= 400) throw TwilioException(code, json.optString("message", "HTTP $code"))
@@ -146,6 +152,7 @@ class TwilioClient(private val creds: TwilioCredentials) {
     /**
      * Sends SMS (or MMS when [mediaUrl] is a public https URL) from Don's alias via the Messaging API.
      * User-initiated only, after the price dialog. The from-number is checked against the owned list.
+     * Throws [TwilioUnknownOutcome] when Twilio may have accepted the message; never retried here.
      */
     fun sendMessage(from: String, to: String, body: String, mediaUrl: String? = null): String {
         val owned = requireOwned(from)
@@ -154,7 +161,7 @@ class TwilioClient(private val creds: TwilioCredentials) {
             require(mediaUrl.startsWith("https://")) { "MMS media must be a public https URL." }
             form["MediaUrl"] = mediaUrl
         }
-        return call("POST", "$base/Messages.json", form).optString("sid")
+        return call("POST", "$base/Messages.json", form, sends = true).optString("sid")
     }
 
     /**

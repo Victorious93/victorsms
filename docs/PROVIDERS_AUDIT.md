@@ -48,7 +48,7 @@ Each comes from reading the code; none has been reproduced on a device.
 1. **A failed MMS download is dropped silently.** `MmsDownloadedReceiver` deletes the staged file when the result is not OK. There is no retry, no stored notification and no notice to the owner.
 2. **Fixed in code (13 December 2026), not device-tested: MMS download ignored the receiving SIM.** The subscription on the WAP push intent now selects the `SmsManager`.
 3. **Fixed in code (13 December 2026), not device-tested: incoming SMS and MMS did not record the SIM.** Both now write the subscription id when the delivery intent names one.
-4. **Twilio send has no unknown state.** A timeout after the POST surfaces as an error, so the owner can resend a message Twilio already accepted. There is no send journal for it in this pass's reading.
+4. **Partly fixed in code (13 December 2026), not tested against Twilio: Twilio send had no unknown state.** A lost or ambiguous answer after the POST is now shown as "outcome unknown". There is still no send journal, so the state is not saved and a later resend is not blocked.
 5. **The 1,600-character ceiling is not applied by `CarrierSms.submit`.** Long manual texts become many parts; this may be intended.
 
 ## Not covered
