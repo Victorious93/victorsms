@@ -78,7 +78,7 @@ fun TwilioScreen(onBack: () -> Unit) {
 
     fun run(label: String, block: suspend () -> String) = scope.launch {
         info = "$label…"
-        info = runCatching { withContext(Dispatchers.IO) { block() } }.getOrElse { "Failed: ${it.message ?: it.javaClass.simpleName}" }
+        info = runCatching { withContext(Dispatchers.IO) { block() } }.getOrElse { com.victorious.sms.twilio.sendErrorText(it) }
     }
 
     ScreenColumn {

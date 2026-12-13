@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed (a Twilio send with no answer is "outcome unknown", not "failed", 13 December 2026)
+
+- If the connection dropped or timed out after a Twilio message request went out, or Twilio answered with neither success nor a rejection, the app showed "Failed", inviting a resend of a message Twilio may have accepted. It now says the outcome is unknown and to check the alias messages first. The request body is streamed, so the HTTP stack cannot replay it.
+- New `TwilioSendOutcomeTest` (loopback stand-in, plain HTTP). Not tested against Twilio or on a phone. The unknown state is not saved: there is still no Twilio send journal, so it is forgotten when the screen closes.
+
 ### Fixed (the SIM that receives a message is now used and recorded, 13 December 2026)
 
 - MMS download always used the default SIM's `SmsManager`, so on a dual-SIM phone a message pushed to the other SIM could fail to download. It now uses the SIM named on the carrier push, and falls back to the default when the push names none.
