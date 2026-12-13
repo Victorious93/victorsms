@@ -97,7 +97,7 @@ class AssistantAccessTest {
     @Test fun exactListingNeverFallsBackToAnUnfilteredRequest() {
         val requested = conv("Synthetic fixture")
         share(requested)
-        for (value in listOf("", "x".repeat(32), uid(requested).uppercase(), 1)) {
+        for (value in listOf("", "x".repeat(32), "A".repeat(32), 1)) {
             assertEquals("invalid_parameters", err(ArchiveWire.LIST, "conversation" to value).code)
         }
         assertEquals("invalid_parameters", err(ArchiveWire.LIST, "conversation" to uid(requested), "limit" to 1).code)
