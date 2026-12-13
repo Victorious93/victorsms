@@ -24,7 +24,9 @@ object MmsStore {
         override fun hashCode() = (contentType.hashCode() * 31 + name.hashCode()) * 31 + data.contentHashCode()
     }
 
-    fun insertInbox(ctx: Context, m: MmsMessage, nowMs: Long = System.currentTimeMillis(), read: Boolean = false): Long? {
+    fun insertInbox(
+        ctx: Context, m: MmsMessage, nowMs: Long = System.currentTimeMillis(), read: Boolean = false, subscriptionId: Int? = null,
+    ): Long? {
         val v = ContentValues().apply {
             put(Telephony.Mms.MESSAGE_BOX, Telephony.Mms.MESSAGE_BOX_INBOX)
             put(Telephony.Mms.MESSAGE_TYPE, TYPE_RETRIEVE_CONF)
@@ -35,6 +37,7 @@ object MmsStore {
             put(Telephony.Mms.CONTENT_TYPE, m.contentType)
             m.subject?.let { put(Telephony.Mms.SUBJECT, it); put(Telephony.Mms.SUBJECT_CHARSET, UTF8) }
             m.messageId?.let { put(Telephony.Mms.MESSAGE_ID, it) }
+            subscriptionId?.let { put(Telephony.Mms.SUBSCRIPTION_ID, it) }
             m.transactionId?.let { put(Telephony.Mms.TRANSACTION_ID, it) }
             m.from?.let { from -> threadId(ctx, setOf(from) + m.to.toSet())?.let { put(Telephony.Mms.THREAD_ID, it) } }
         }
