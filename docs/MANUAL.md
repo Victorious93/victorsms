@@ -97,7 +97,8 @@ not decide or run fleet actions itself.
 4. Type in the box and tap **Send**. VictorSMS only sends SMS when you tap Send (or approve a
    remote request, see below).
 5. Links like `sms:` / `smsto:` from other apps open a new message. "Reply with text" on incoming
-   calls is supported.
+   calls is supported: it sends straight away, with no screen. If the text is refused, or its outcome is unknown, a
+   notice says so (if notifications are on); the text you typed is not kept, and nothing is resent for you.
 6. Incoming MMS (pictures) are downloaded and decoded when VictorSMS is the default SMS app (see **MMS** below). On a dual-SIM phone, the download uses the SIM that
    received the message (not yet tried on a phone). You can use SMS without any Matrix account:
    tap **Skip: use SMS only** on the sign-in screen.
