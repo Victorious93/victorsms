@@ -215,7 +215,7 @@ Spec: `Victorious93/droidcommand-AI` `docs/specs/UNIFIED_BACKUP.md` (DCA #236).
 - **Default SMS role:** `RoleManager.ROLE_SMS` on Android 10+, `ACTION_CHANGE_DEFAULT` before.
 - **Required components:** `SmsDeliverReceiver` (`SMS_DELIVER`, `BROADCAST_SMS`; writes to the
   Inbox provider), `MmsWapPushReceiver` (`WAP_PUSH_DELIVER`, `BROADCAST_WAP_PUSH`; parses the
-  notification and starts the carrier download, see `MmsDownloader`; needs a SIM to verify), `HeadlessSmsSendService` (`RESPOND_VIA_MESSAGE`,
+  notification and starts the carrier download, see `MmsDownloader`; needs a SIM to verify), the SIM named on the SMS/MMS push selects the MMS download's `SmsManager` and is stored as the row's subscription id (`receivingSubscription`), `HeadlessSmsSendService` (`RESPOND_VIA_MESSAGE`,
   `SEND_RESPOND_VIA_MESSAGE`), `ComposeSmsActivity` (`SEND`/`SENDTO` for sms/smsto/mms/mmsto).
 - **Read:** `SmsRepository` queries `Telephony.Sms` (latest row per `thread_id`, polled every 5 s).
 - **Send:** `SmsManager.sendMultipartTextMessage`, then written to `Sms.Sent`. Sends are always

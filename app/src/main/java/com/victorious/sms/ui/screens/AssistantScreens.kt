@@ -85,7 +85,7 @@ fun AssistantSettingsScreen(onBack: () -> Unit) {
         }
         Text("Saved personas", color = Cyan, fontWeight = FontWeight.SemiBold)
         Text(
-            "Save the active persona under a name, then switch later. Switching replaces the active persona; if the current text was never saved, it is kept as \"Autosaved before switch\" first.",
+            "Save the active persona under a name, then switch later. Switching replaces the active persona; if the current text was never saved, it is kept in a new autosave first.",
             color = onBg,
             fontSize = 12.sp,
         )
