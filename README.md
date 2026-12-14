@@ -96,4 +96,6 @@ Also: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/BRIDGES.md](docs/BRI
 
 The standard edition and this repository's own source files are Apache-2.0 — see [LICENSE](LICENSE).
 
+Third-party: the QR scanner and encoder (zxing-android-embedded 4.3.0 and ZXing core) are Apache-2.0 and ship in both editions. See [docs/EDITIONS.md](docs/EDITIONS.md).
+
 The voip edition binary, if distributed, is GPLv3 because it links Linphone — see [LICENSE-GPL-3.0](LICENSE-GPL-3.0) and [docs/EDITIONS.md](docs/EDITIONS.md). That is an engineering split, not legal advice.
