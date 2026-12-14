@@ -181,7 +181,7 @@ Spec: `Victorious93/droidcommand-AI` `docs/specs/UNIFIED_BACKUP.md` (DCA #236).
 - **Order of checks:** external-control switch (OFF by default → `external_control_disabled`) →
   paired + approved (`not_paired`) → op group granted (`permission_denied`) → sends always require
   on-device confirmation (`confirmation_required`).
-- **Op groups:** `READ` (capabilities, `node.status.get`, thread list/read, `assist.status`, `persona.list`, `persona.switch`, status) and `SEND`
+- **Op groups:** `READ` (capabilities, `node.status.get`, thread list/read, `assist.status`, `persona.list`, status), `PERSONA` (`persona.switch`; shown as "Switch persona" in Connected apps, separate from READ) and `SEND`
   (`sms.send`). Nothing is granted by default.
 - **Settings → Connected apps:** approve or revoke each app individually, tick op groups, or forget it.
 - Current state: authorization is real and the handlers are built (status, `sms.send`, config
@@ -590,7 +590,7 @@ budgeted context from it, and only from conversations the owner switched on (see
   `llmConfigured` — booleans and counts only. Never persona text, samples, consent notes, voice labels/ids, tokens, URLs, numbers, bodies, or paths. Voice
   registration consent gate (`VoiceRegistry`) is unchanged; this op does not send voice notes or switch personas. **Tested:** `AssistStatusOpsTest` (JVM).
   **Not verified:** a real bind from droidcommand-AI or device behaviour.
-- **Remote saved-persona list / switch (added 2026-12-12).** `persona.list` and `persona.switch` are answered under the READ grant
+- **Remote saved-persona list / switch (added 2026-12-12).** `persona.list` is answered under the READ grant and `persona.switch` under the separate PERSONA grant (since 2026-12-13; a Read-only-only app gets `permission_denied` for switch)
   (External control still OFF by default; denied with `external_control_disabled` while it is off, `not_paired` / `permission_denied` as for other ops).
   `persona.list` takes no params and replies `{"personas": [names...], "count": n}` with saved names only — never persona text, chat samples, or
   file paths. `persona.switch` takes `{"name": "<saved name>"}` and calls `PersonaStore.switchTo`, so unsaved active text is autosaved under the

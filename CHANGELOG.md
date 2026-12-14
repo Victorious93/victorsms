@@ -7,6 +7,14 @@
 - If the connection dropped or timed out after a Twilio message request went out, or Twilio answered with neither success nor a rejection, the app showed "Failed", inviting a resend of a message Twilio may have accepted. It now says the outcome is unknown and to check the alias messages first. The request body is streamed, so the HTTP stack cannot replay it.
 - New `TwilioSendOutcomeTest` (loopback stand-in, plain HTTP). Not tested against Twilio or on a phone. The unknown state is not saved: there is still no Twilio send journal, so it is forgotten when the screen closes.
 
+### Changed (persona.switch needs its own grant, 13 December 2026)
+
+- `persona.switch` is no longer covered by **Read-only**. It now needs a new, separate Connected apps grant, **Switch persona** (`OpGroup.PERSONA`), which is off until you tick it. A paired app with only Read-only gets `permission_denied` for `persona.switch`. `persona.list` stays under Read-only.
+- The existing **Drafts** grant was not reused: it means handing drafts to VictorSMS for your review, not changing which persona writes them.
+- Apps that were granted Read-only before this change lose the ability to switch personas until you tick **Switch persona** for them. Pairing grants are stored on the device and are not part of config import, so an import cannot turn the new grant on.
+- The Connected apps Read-only label no longer says "switch"; the new grant has its own label.
+- Unit tests (`PersonaBridgeOpsTest`) cover Read-only alone being denied and the Switch persona grant being allowed. Unit tests only; not run on a device or against droidcommand-AI.
+
 ### Added (remote saved-persona list / switch over EXTERNAL_NODE, 12 December 2026)
 
 - Paired apps with **Read-only** can call `persona.list` and `persona.switch` on the on-device bridge (External control still off by default; both are denied with `external_control_disabled` while it is off).

@@ -10,15 +10,17 @@ import java.security.MessageDigest
 
 /**
  * Op groups a paired app may be granted. Nothing is granted by default.
- * READ covers status, capabilities, live SMS thread list/read, assist.status (persona/voice booleans), and persona.list / persona.switch (saved persona names only;
- * switch autosaves unsaved active text like the on-device switch). DRAFT (desktop drafts for owner review) is granted separately from SEND. ARCHIVE_READ lets an app read the saved
+ * READ covers status, capabilities, live SMS thread list/read, assist.status (persona/voice booleans), and persona.list (saved persona names only).
+ * PERSONA ("Switch persona") covers persona.switch, which changes the active persona (unsaved active text is autosaved like the on-device switch);
+ * it is separate from READ, off unless the owner ticks it. DRAFT (desktop drafts for owner review) is granted separately from SEND. ARCHIVE_READ lets an app read the saved
  * conversations the owner switched on for the assistant; it is separate from READ because message text crosses the bridge.
  */
-enum class OpGroup { READ, SEND, DRAFT, ARCHIVE_READ }
+enum class OpGroup { READ, SEND, DRAFT, ARCHIVE_READ, PERSONA }
 
 /** Which group an op belongs to; null = not exposed to paired apps. */
 fun opGroupOf(op: String): OpGroup? = when (op) {
-    in BridgeReads.CAPABILITIES, in BridgeReads.STATUS, in SmsThreadCapability.OPS, in AssistStatusCapability.OPS, in PersonaBridgeCapability.OPS -> OpGroup.READ
+    in BridgeReads.CAPABILITIES, in BridgeReads.STATUS, in SmsThreadCapability.OPS, in AssistStatusCapability.OPS, PersonaBridgeCapability.LIST -> OpGroup.READ
+    PersonaBridgeCapability.SWITCH -> OpGroup.PERSONA
     "sms.send", "sms.send.status" -> OpGroup.SEND
     DraftCapability.OP_DELIVER, DraftCapability.OP_FROM_ARCHIVE, DraftCapability.OP_STATUS, DraftCapability.OP_MEDIA_TARGET -> OpGroup.DRAFT
     else -> if (ArchiveWire.isArchiveOp(op)) OpGroup.ARCHIVE_READ else null
