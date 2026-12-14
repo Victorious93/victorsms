@@ -59,6 +59,14 @@ No screenshots have been captured yet. Real ones will be added after testing on 
 
 > **What `v0.4.0` contains:** everything merged through pull request #60 (commit `2e0672a`). Compared with `v0.3.0` that adds carrier MMS, per-message SIM selection and send-outcome tracking, the remote action log, Matrix rooms ordered by latest activity, and review fixes; the [changelog](CHANGELOG.md) lists each change. The `SHA256SUMS` file matches all three APKs. None of it has run on a real device.
 
+> **Merged after `v0.4.0` (in `main`, not in the release APKs).** All of this is host-tested only (JVM and Robolectric); none of it has run on a phone or against the real droidcommand-AI.
+>
+> - **On-device multi-persona library** with a safe switch (stored personas are kept when you autosave before switching).
+> - **Fleet bridge ops** over `EXTERNAL_NODE` (External control stays off by default): `sms.list_threads` and `sms.read_thread`, one exact shared conversation preview without listing the archive, and `persona.list` / `persona.switch`. `persona.switch` needs its own **Switch persona** grant, separate from Read-only. Refused bridge callers are logged (rate-limited).
+> - **Fixes:** the SIM that receives a message is now used and recorded (MMS download on a dual-SIM phone); an email whose character set Java does not know no longer blocks its folder from syncing; a refused email recipient is now shown as Rejected, not "may have been delivered"; discarded messages leave the Outbox; IMAP sync no longer skips older mail in a large mailbox.
+> - **Safety checks:** drafts stay declined after an encrypted reload, paired draft review cannot submit after consent is revoked, and live-thread privacy rules fail closed.
+> - **Docs:** a provider audit ([docs/PROVIDERS_AUDIT.md](docs/PROVIDERS_AUDIT.md)) of send limits, SIM handling, delivery status and retry rules as the code implements them, plus a [CLAUDE.md](CLAUDE.md) and [ROADMAP.md](ROADMAP.md) phase plan. The full list is under *Unreleased* in the [changelog](CHANGELOG.md).
+
 Older pre-releases, [v0.3.0](https://github.com/Victorious93/victorsms/releases/tag/v0.3.0), [v0.2.0](https://github.com/Victorious93/victorsms/releases/tag/v0.2.0) and [v0.1.0-debug](https://github.com/Victorious93/victorsms/releases/tag/v0.1.0-debug), are still available. They use the older file names `app-<abi>-debug.apk`.
 
 ## Build from source
