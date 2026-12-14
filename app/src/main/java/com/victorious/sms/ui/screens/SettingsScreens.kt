@@ -103,10 +103,11 @@ fun ConnectedAppsScreen(onBack: () -> Unit) {
                             })
                             Text(
                                 when (g) {
-                                    OpGroup.READ -> "Read-only: status, capabilities, live SMS threads (message text leaves VictorSMS), persona/voice status (booleans only), and saved persona names (list and switch)"
+                                    OpGroup.READ -> "Read-only: status, capabilities, live SMS threads (message text leaves VictorSMS), persona/voice status (booleans only), and saved persona names (list only)"
                                     OpGroup.SEND -> "Send (each send still needs your confirmation)"
                                     OpGroup.DRAFT -> "Drafts for review in VictorSMS"
                                     OpGroup.ARCHIVE_READ -> "Archive read: message text from saved conversations you switch on for the assistant (read-only)"
+                                    OpGroup.PERSONA -> "Switch persona: change the active persona to one of your saved personas"
                                 },
                                 color = MaterialTheme.colorScheme.onBackground, fontSize = 13.sp,
                             )
