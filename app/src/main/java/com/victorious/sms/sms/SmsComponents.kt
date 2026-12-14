@@ -47,20 +47,39 @@ class SmsDeliverReceiver : BroadcastReceiver() {
     }
 }
 
-/** RESPOND_VIA_MESSAGE ("reply with text" on incoming calls). Sends only text the user typed. */
+/** Why a quick reply needs the owner's attention. [reason] is the fixed refusal text; it names no number and no content. */
+internal sealed class QuickReplyProblem {
+    data class NotSent(val reason: String) : QuickReplyProblem()
+
+    object Unknown : QuickReplyProblem()
+
+    companion object {
+        /** Null when Android took the text. A failure reported later by the carrier is in SMS activity, not here. */
+        fun of(result: Result<SmsSubmission>): QuickReplyProblem? = when (val submission = result.getOrNull()) {
+            null -> Unknown
+            is SmsSubmission.Refused -> NotSent(submission.reason)
+            is SmsSubmission.Tracked -> Unknown.takeIf { submission.receipt.state() == SmsSubmissionState.UNKNOWN }
+        }
+    }
+}
+
+/**
+ * RESPOND_VIA_MESSAGE ("reply with text" on incoming calls). Sends only text the user typed. There is no screen, so a reply
+ * that was refused or has no known outcome raises a notice instead of disappearing. Nothing is retried.
+ */
 class HeadlessSmsSendService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val to = intent?.data?.schemeSpecificPart?.substringBefore("?")?.let(Uri::decode)
         val body = intent?.getStringExtra(Intent.EXTRA_TEXT)
-        if (to.isNullOrBlank() || body.isNullOrBlank()) {
+        if (body.isNullOrBlank()) {
             stopSelf(startId)
         } else {
             Thread {
                 try {
-                    SmsRepository(this).send(to, body, com.victorious.comms.Author.OWNER)
-                } catch (_: Exception) {
-                    // The carrier journal keeps any dispatch that was already recorded.
+                    val problem = QuickReplyProblem.of(
+                        runCatching { SmsRepository(this).send(to.orEmpty(), body, com.victorious.comms.Author.OWNER) })
+                    if (problem != null) runCatching { IncomingSmsNotifications.postQuickReplyProblem(this, problem) }
                 } finally {
                     stopSelf(startId)
                 }

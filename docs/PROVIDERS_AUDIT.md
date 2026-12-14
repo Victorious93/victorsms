@@ -51,6 +51,8 @@ Each comes from reading the code; none has been reproduced on a device.
 4. **Partly fixed in code (13 December 2026), not tested against Twilio: Twilio send had no unknown state.** A lost or ambiguous answer after the POST is now shown as "outcome unknown". Since 14 December the unanswered send is recorded (hash and time) and the confirm dialog warns before the same message is sent again; it is a warning, not a block, and there is no list of unknown sends to review.
 5. **The 1,600-character ceiling is not applied by `CarrierSms.submit`.** Long manual texts become many parts; this may be intended.
 
+6. **Fixed in code (14 December 2026), not device-tested: a refused quick reply was dropped silently.** The "reply with text" service ignored the send result. It now raises a generic notice; the typed text is still not kept, and a failure the carrier reports later appears only in SMS activity.
+
 ## Not covered
 
 Matrix send and retry behaviour, group MMS, attachment limits for email and Matrix, the relay's
