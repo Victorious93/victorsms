@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added (remote saved-persona list / switch over EXTERNAL_NODE, 12 December 2026)
+
+- Paired apps with **Read-only** can call `persona.list` and `persona.switch` on the on-device bridge (External control still off by default; both are denied with `external_control_disabled` while it is off).
+- `persona.list` is read-only and returns saved persona names only (`personas`, `count`). It never returns persona text, chat samples, or file paths.
+- `persona.switch` takes `{"name": "<saved name>"}` and calls `PersonaStore.switchTo`, so unsaved active text is autosaved exactly as the on-device switch does. The reply is `name`, `autosaved`, and `autosavedAs` when an autosave happened. A missing, blank, non-string, or invalid name returns `invalid_parameters`; a valid name with no saved copy returns `not_found`. Either way the active persona is left unchanged.
+- No remote delete, no remote import of persona content, no remote send, no voice-note send. The remote action log records only the op and outcome, never the requested name or persona text.
+- Both ops are advertised in `capabilities.get`. The Connected apps Read-only label now mentions saved persona names (list and switch).
+- 10 Robolectric/JVM tests (`PersonaBridgeOpsTest`). The bound bridge service dispatcher is not exercised by these tests; not run against a real bind or on a device.
+
 ### Fixed (the SIM that receives a message is now used and recorded, 13 December 2026)
 
 - MMS download always used the default SIM's `SmsManager`, so on a dual-SIM phone a message pushed to the other SIM could fail to download. It now uses the SIM named on the carrier push, and falls back to the default when the push names none.
@@ -23,7 +32,7 @@
 ### Added (multi-persona library on device, 12 December 2026)
 
 - `PersonaStore` still keeps the active persona in app-private `persona.txt` (Drafter and other readers of `text()` unchanged). Named copies live under `files/personas/`.
-- Assistant & persona screen: save the current active persona under a label, list saved names, switch the active persona to a saved copy, delete a saved copy. No remote list/switch bridge ops; External control stays off by default.
+- Assistant & persona screen: save the current active persona under a label, list saved names, switch the active persona to a saved copy, delete a saved copy. External control stays off by default. (Remote list/switch bridge ops were added later; see above.)
 - **Switch safety:** if the active text is non-blank and is not already identical to any saved persona, it is written under the reserved name `Autosaved before switch` before the switch (or `Autosaved before switch (previous)` when switching *to* that autosave slot). Unsaved active text is never discarded.
 - Name validation rejects blank labels, `/`, `\\`, `..`, control characters, and names longer than 64 characters. Persona text and library paths are not logged.
 - JVM/Robolectric tests (`PersonaStoreTest`): save, list, switch, delete, name validation, migration of an existing `persona.txt`, and autosave behaviour.

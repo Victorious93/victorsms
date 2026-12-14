@@ -170,6 +170,20 @@ class BridgeService : Service() {
                 audit(caller, op, "ok")
                 ok(id, AssistStatusOps.toJson(snap))
             }
+            in PersonaBridgeCapability.OPS -> {
+                // Local app-private files only; answer on this thread. Outcome only in the audit log — never the name or text.
+                val store = com.victorious.sms.assist.PersonaStore(applicationContext)
+                val reply = when (op) {
+                    PersonaBridgeCapability.LIST -> PersonaBridgeOps.list(store)
+                    else -> PersonaBridgeOps.switch(store, params)
+                }
+                val out = when (reply) {
+                    is PersonaBridgeOps.Reply.Ok -> ok(id, reply.result)
+                    is PersonaBridgeOps.Reply.Err -> err(id, reply.code)
+                }
+                audit(caller, op, AuditOutcomes.reply(out.optBoolean("ok"), out.optString("error")))
+                out
+            }
             in SmsThreadCapability.OPS -> {
                 // Provider reads run off the binder thread. Re-check the grant inside the worker the same way archive does.
                 worker.execute {
