@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added (warning before resending an alias message with no known outcome, 14 December 2026)
+
+- Each Twilio alias message is now recorded (a hash and a time only: no number, text or link), in the encrypted Twilio settings, before the request goes out. The record is removed when Twilio accepts or rejects it or nothing was sent. If the same message to the same number from the same alias is about to be sent again while a record remains, the confirm dialog warns that it may arrive twice. It never blocks or resends by itself. Records last 7 days, at most 100; **Remove** credentials clears them.
+- New `UnknownSendsTest`. Not tried on a phone or against Twilio.
+
 ### Fixed (a Twilio send with no answer is "outcome unknown", not "failed", 13 December 2026)
 
 - If the connection dropped or timed out after a Twilio message request went out, or Twilio answered with neither success nor a rejection, the app showed "Failed", inviting a resend of a message Twilio may have accepted. It now says the outcome is unknown and to check the alias messages first. The request body is streamed, so the HTTP stack cannot replay it.

@@ -46,6 +46,11 @@ class TwilioCredentials(context: Context) {
     var fcmSenderId: String get() = p.getString("fcm.senderId", "").orEmpty(); set(v) = p.edit().putString("fcm.senderId", v.trim()).apply()
     fun fcmSet() = fcmProjectId.isNotBlank() && fcmAppId.isNotBlank() && fcmApiKey.isNotBlank() && fcmSenderId.isNotBlank()
     fun isSet() = accountSid.startsWith("AC") && apiKeySid.isNotBlank() && apiKeySecret.isNotBlank()
+    /** Written with commit: the record must be on disk before the request it describes goes out. */
+    val unknownSends = UnknownSends(
+        { p.getStringSet("send.unknown", null)?.toSet() ?: emptySet() },
+        { p.edit().putStringSet("send.unknown", it).commit() },
+    )
     fun clear() = p.edit().clear().apply()
 }
 
@@ -161,7 +166,9 @@ class TwilioClient(private val creds: TwilioCredentials) {
             require(mediaUrl.startsWith("https://")) { "MMS media must be a public https URL." }
             form["MediaUrl"] = mediaUrl
         }
-        return call("POST", "$base/Messages.json", form, sends = true).optString("sid")
+        return creds.unknownSends.track(owned, to, body, mediaUrl) {
+            call("POST", "$base/Messages.json", form, sends = true).optString("sid")
+        }
     }
 
     /**
