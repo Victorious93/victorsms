@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed (app theme aligned with the fleet theme, 14 December 2026)
+
+- The built-in dark theme now uses the fleet base **#0B0F1A** instead of #16181C, for the app background, the window and the status and navigation bars. Primary stays **#00E5FF** and secondary **#FF2BD6**; the tertiary colour is now #FF2BD6 as well (it was a default purple).
+- Cards and other surfaces are lifted from that base (#101624, #141B2D, #171F35, #1B2540), and the muted text, outline and container colours are set explicitly, so Material defaults (grey-purple) no longer show through. There is no white background. The only white left is the notification icon, which Android requires.
+- The VictorLaunch fleet palette still overrides these colours per key when it is available. Its surface and tile colours now also drive the card container levels.
+- New FleetThemeColorsTest pins the colours and checks text contrast on the background, surfaces and buttons. Only checked as numbers in unit tests; not looked at on a phone, so spacing and how it looks are unconfirmed.
+
 ### Added (QR pairing for the phone relay, 14 December 2026)
 
 - Roadmap item 4, approved by Don with the camera permission. After **Wait for pairing**, the waiting phone shows a QR code (its address and certificate fingerprint, both public; no token, code or permission). On the other phone, **Scan QR code** fills the address and remembers that fingerprint. Typing the address still works and is unchanged.
