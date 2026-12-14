@@ -248,8 +248,15 @@ place a call through its SIM, or receive a mirror of the other's incoming texts.
   unknown certs may complete TLS but may only call `relay.pair.hello`). Phone A enters B's mesh
   address and taps *Pair*. Both show a 6-digit code = SHA-256 over both cert fingerprints. Don
   confirms on **each** phone only if the codes match. That stops a man-in-the-middle, because an
-  attacker's cert would produce a different code. QR exchange is planned (it would need a QR
-  library such as ZXing, Apache-2.0).
+  attacker's cert would produce a different code.
+- **Pairing by QR (optional, same flow):** after *Wait for pairing* the waiting phone also shows a QR of
+  `victorsms-pair:v1|HOST:PORT|FINGERPRINT` (its first IPv4 address and its 64-hex certificate SHA-256: both public, no token, no
+  code, no grant). The other phone taps *Scan QR code*; the scan is parsed strictly by `RelayPairingQr.parse` (200-character cap, exact
+  scheme and version, three fields, IPv4 or DNS host with port 1..65535, 64 hex fingerprint; anything else is refused with a fixed message that
+  never echoes the scan) and only fills the address and **pins** the fingerprint: `relay.pair.hello` is then sent pinned, so a different
+  certificate fails the TLS handshake. It never pairs by itself: the owner taps *Pair*, both phones still show the 6-digit code, and every
+  grant of the new phone starts off. Payloads are never logged. The camera permission is asked only when *Scan QR code* is tapped.
+  Libraries: zxing-android-embedded 4.3.0 (scanner) with `com.google.zxing:core` (encoder), Apache-2.0, in both editions.
 - **Victorious Mesh integration point:** the relay only needs an IP-reachable `host:port`. Today it
   is typed in (the screen lists this phone's IPv4 addresses). Later, Victorious Mesh should provide
   the peer address (for example via a `mesh.peers` query or a Headscale MagicDNS name) and keep it
