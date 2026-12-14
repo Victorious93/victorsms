@@ -70,7 +70,7 @@ not decide or run fleet actions itself.
 ### Fleet saved persona list / switch (built, not device-tested)
 1. With **External control** on and **Read-only** ticked for a paired app, that app can call `persona.list` and `persona.switch` over the on-device bridge. While External control is off, both are refused.
 2. `persona.list` returns only the names of your saved personas. It never sends persona text, chat samples, or file locations.
-3. `persona.switch` with `{"name": "<saved name>"}` switches the active persona to that saved copy, the same way the **Switch** button on Assistant & persona does: if the current active text was never saved, it is kept as "Autosaved before switch" first.
+3. `persona.switch` with `{"name": "<saved name>"}` switches the active persona to that saved copy, the same way the **Switch** button on Assistant & persona does: if the current active text was never saved, it is kept in a new autosave first, without replacing existing saved personas or earlier autosaves.
 4. A missing or invalid name, or a name with no saved copy, is refused and the active persona stays as it was.
 5. A paired app cannot delete saved personas, import persona content, send messages, or send voice notes this way.
    `[screenshot: connected apps]`
@@ -98,7 +98,8 @@ not decide or run fleet actions itself.
    remote request, see below).
 5. Links like `sms:` / `smsto:` from other apps open a new message. "Reply with text" on incoming
    calls is supported.
-6. Incoming MMS (pictures) are downloaded and decoded when VictorSMS is the default SMS app (see **MMS** below). You can use SMS without any Matrix account:
+6. Incoming MMS (pictures) are downloaded and decoded when VictorSMS is the default SMS app (see **MMS** below). On a dual-SIM phone, the download uses the SIM that
+   received the message (not yet tried on a phone). You can use SMS without any Matrix account:
    tap **Skip: use SMS only** on the sign-in screen.
    `[screenshot: sms thread]`
 
@@ -231,7 +232,7 @@ Needs your PC on the mesh running an Ollama-compatible LLM (and optionally a voi
    the model, and the **PC token**.
 2. **Import** your `persona.md`, chat exports, or a `.zip` of them. Optionally **Save current as**
    a named persona; you can **Switch** or **Delete** saved personas later. Switching replaces the
-   active persona; if the current text was never saved, it is kept as "Autosaved before switch" first.
+   active persona; if the current text was never saved, it is kept in a new autosave first. Existing saved personas and earlier autosaves are not replaced.
 3. In a thread, tap **Draft reply**. The draft appears in the message box. **Review and edit it;
    it is never sent automatically.**
 4. **Voice notes:** enter the voice URL (e.g. `http://100.64.0.2:8765/tts`), register the voice on the PC
@@ -379,7 +380,7 @@ You can deny any optional permission; the related feature simply stays off.
 * **Add an account:** Settings → Email accounts → manual IMAP/SMTP. TLS is required (implicit TLS or STARTTLS; plaintext is never offered). Certificates are validated; for a private server you may pin its certificate SHA-256. Passwords are stored encrypted (Android Keystore) and never leave the phone. Sign-in with Google/Microsoft needs this project's own OAuth registration and is **not available** in this build: use an app password.
 * **Inbox:** texts, email, Matrix and alias chats appear together with a channel badge and the SIM/account under the title. Filters: All, SMS, Email, Matrix, Alias, Unread. Each filter shows how many unread conversations it holds, for example "SMS (3)", and Unread shows the total; search covers names, addresses, accounts and text. Two contacts with the same name stay separate rows; the same person over SMS and email has two rows, and each reply goes out on its own channel and identity. A failed send never switches channel.
 * **Compose / Reply / Reply all / Forward / Cc / Bcc / attachments / drafts:** replies use the account the mail arrived on and honour Reply-To; threading headers are kept.
-* **Outbox:** sends are queued on the phone. If the connection drops after the server may have accepted a message the state is **UNCERTAIN**: it is never re-sent automatically; choose "Send again anyway" (same Message-ID) or "It arrived".
+* **Outbox:** sends are queued on the phone. If the connection drops after the server may have accepted a message the state is **UNCERTAIN**: it is never re-sent automatically; choose "Send again anyway" (same Message-ID) or "It arrived". "Discard" drops a message that has not been sent and removes it from the Outbox.
 * **Remote images are blocked** in HTML mail by default (per-message "show"); scripts, forms and frames are always removed.
 * Email-only use needs neither the default-SMS role nor Matrix; SMS-only use needs no email login.
 

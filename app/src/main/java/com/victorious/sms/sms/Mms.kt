@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.telephony.SmsManager
+import android.telephony.SubscriptionManager
 import androidx.core.content.FileProvider
 import com.victorious.sms.block.BlockAction
 import com.victorious.sms.block.Blocklist
@@ -42,12 +43,22 @@ object MmsPdu {
     }
 }
 
+/**
+ * The SIM (subscription) an incoming SMS or MMS push arrived on, as the platform puts it on the delivery intent
+ * (`EXTRA_SUBSCRIPTION_INDEX`, or the older "subscription" extra). Null when the intent names none.
+ */
+internal fun receivingSubscription(intent: Intent): Int? {
+    val legacy = intent.getIntExtra("subscription", SubscriptionManager.INVALID_SUBSCRIPTION_ID)
+    return intent.getIntExtra(SubscriptionManager.EXTRA_SUBSCRIPTION_INDEX, legacy)
+        .takeIf { it >= 0 && it != Int.MAX_VALUE } // Int.MAX_VALUE is Android's "default subscription" placeholder.
+}
+
 /** Receives the MMS WAP push (default-SMS role only) and starts the carrier download. Needs a SIM and an MMS-capable carrier to verify. */
 class MmsWapPushReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != "android.provider.Telephony.WAP_PUSH_DELIVER") return
         val n = MmsPdu.parseNotification(intent.getByteArrayExtra("data") ?: return) ?: return
-        MmsDownloader.start(context, n)
+        MmsDownloader.start(context, n, receivingSubscription(intent))
     }
 }
 
@@ -65,7 +76,16 @@ object MmsDownloader {
         return File(File(ctx.cacheDir, "mms-dl"), "$id.dat")
     }
 
-    fun start(ctx: Context, n: MmsNotification) {
+    /** The manager for the SIM that received the push; the default one when the push named none. */
+    @Suppress("DEPRECATION")
+    internal fun managerFor(ctx: Context, subscriptionId: Int?): SmsManager? {
+        val default = if (Build.VERSION.SDK_INT >= 31) ctx.getSystemService(SmsManager::class.java) else SmsManager.getDefault()
+        if (subscriptionId == null) return default
+        return if (Build.VERSION.SDK_INT >= 31) default?.createForSubscriptionId(subscriptionId)
+        else SmsManager.getSmsManagerForSubscriptionId(subscriptionId)
+    }
+
+    fun start(ctx: Context, n: MmsNotification, subscriptionId: Int? = null) {
         val id = UUID.randomUUID().toString().replace("-", "")
         val out = downloadFile(ctx, id)
         var uri: Uri? = null
@@ -78,9 +98,9 @@ object MmsDownloader {
             ctx.grantUriPermission("com.android.phone", content, flags)
             val callback = Intent(ctx, MmsDownloadedReceiver::class.java).setAction(ACTION_DONE)
                 .setData(Uri.Builder().scheme("victorsms").authority("mms-download").appendPath(id).build())
+            subscriptionId?.let { callback.putExtra(SubscriptionManager.EXTRA_SUBSCRIPTION_INDEX, it) }
             val done = PendingIntent.getBroadcast(ctx, 0, callback, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT)
-            val sms = if (Build.VERSION.SDK_INT >= 31) ctx.getSystemService(SmsManager::class.java) else @Suppress("DEPRECATION") SmsManager.getDefault()
-            checkNotNull(sms).downloadMultimediaMessage(ctx, n.contentLocation, content, null, done)
+            checkNotNull(managerFor(ctx, subscriptionId)).downloadMultimediaMessage(ctx, n.contentLocation, content, null, done)
         } catch (_: Exception) {
             uri?.let { runCatching { ctx.revokeUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } }
             out.delete()
@@ -101,9 +121,10 @@ internal object MmsIngest {
 
     fun process(
         context: Context, id: String, pdu: ByteArray,
+        subscriptionId: Int? = null,
         decide: (String, String) -> BlockAction = { from, text -> Blocklist(context).decideSms(from, text) },
         spam: (String, String) -> Unit = { from, text -> SpamFolder(context).add(SpamMessage(from, text, System.currentTimeMillis())) },
-        insert: (MmsMessage, Boolean) -> Long? = { m, read -> MmsStore.insertInbox(context, m, read = read) },
+        insert: (MmsMessage, Boolean) -> Long? = { m, read -> MmsStore.insertInbox(context, m, read = read, subscriptionId = subscriptionId) },
         notify: (Long) -> Unit = { id -> IncomingSmsNotifications.postForStoredMms(context, id) },
     ): Outcome {
         val message = runCatching { MmsRetrieve.parse(pdu) }.getOrNull()
@@ -149,26 +170,27 @@ class MmsDownloadedReceiver : BroadcastReceiver() {
         val data = intent.data?.takeIf { it.scheme == "victorsms" && it.authority == "mms-download" } ?: return
         val id = data.pathSegments.singleOrNull()?.takeIf(MmsDownloader::validDownloadId) ?: return
         val result = resultCode
+        val subscriptionId = receivingSubscription(intent)
         val app = context.applicationContext
         // Decoding up to 8 MiB and writing parts to the telephony provider must not run on the main thread.
         val pending = goAsync()
         executor.execute {
             try {
-                handle(app, id, result)
+                handle(app, id, result, subscriptionId)
             } finally {
                 pending.finish()
             }
         }
     }
 
-    private fun handle(context: Context, id: String, result: Int) {
+    private fun handle(context: Context, id: String, result: Int, subscriptionId: Int?) {
         val src = MmsDownloader.downloadFile(context, id)
         try {
             if (result == android.app.Activity.RESULT_OK && src.length() in 1..MmsRetrieve.MAX_PDU_BYTES.toLong()) {
                 val pdu = src.inputStream().use { it.readNBytesCompat(MmsRetrieve.MAX_PDU_BYTES + 1) }
                 if (pdu.size > MmsRetrieve.MAX_PDU_BYTES) return
                 // Keep the original staged file if saving the recovery copy fails.
-                if (MmsIngest.process(context, id, pdu) == MmsIngest.Outcome.RECOVERY_FAILED) return
+                if (MmsIngest.process(context, id, pdu, subscriptionId) == MmsIngest.Outcome.RECOVERY_FAILED) return
             }
             src.delete()
         } catch (_: Exception) {

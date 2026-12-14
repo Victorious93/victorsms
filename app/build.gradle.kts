@@ -91,9 +91,46 @@ kotlin {
     jvmToolchain(17)
 }
 
+// Robolectric's Android SDK jar is resolved by Gradle, not downloaded by Robolectric at test time.
+// Its own runtime fetch (MavenArtifactFetcher) failed with IOExceptions in CI on 2026-12-12 and
+// turned 114 tests red. Gradle retries, and setup-gradle caches the jars between runs. The tests
+// use @Config(sdk = [34]), and Robolectric also loads its newest supported SDK (35), so both
+// jars are needed; CI showed it asking for the SDK 35 jar. Versions: Robolectric 4.14.1
+// DefaultSdkProvider (34 = 14-robolectric-10818077, 35 = 15-robolectric-12650502,
+// PREINSTRUMENTED_VERSION = 7). Update them when Robolectric is bumped.
+// One configuration per SDK: two versions of the same module in one configuration would be
+// resolved to the newest one only (Gradle conflict resolution).
+val robolectricSdk34 by configurations.creating {
+    isTransitive = false
+    isCanBeConsumed = false
+}
+val robolectricSdk35 by configurations.creating {
+    isTransitive = false
+    isCanBeConsumed = false
+}
+val robolectricSdkJars = files(robolectricSdk34, robolectricSdk35)
+val robolectricJarDir = layout.buildDirectory.dir("robolectric-sdk-jars")
+val prepareRobolectricSdkJars by tasks.registering(Sync::class) {
+    from(robolectricSdkJars)
+    into(robolectricJarDir)
+    val expected = listOf(
+        "android-all-instrumented-14-robolectric-10818077-i7.jar",
+        "android-all-instrumented-15-robolectric-12650502-i7.jar",
+    )
+    doLast {
+        val dir = robolectricJarDir.get().asFile
+        val names = dir.listFiles()?.map { "${it.name} (${it.length()} bytes)" }.orEmpty()
+        logger.lifecycle("Robolectric SDK jars in $dir: $names")
+        expected.forEach { jar -> check(dir.resolve(jar).isFile) { "Missing $jar in $dir; found $names" } }
+    }
+}
 tasks.withType<Test>().configureEach {
-    // Robolectric resolves its SDK jars at test runtime, outside Gradle's mavenCentral().
-    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+    dependsOn(prepareRobolectricSdkJars)
+    inputs.files(robolectricSdkJars).withPropertyName("robolectricSdkJars")
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", robolectricJarDir.get().asFile.absolutePath)
+    // Print the full message of a failing test (for example the exact jar Robolectric asked for).
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
 
 dependencies {
@@ -120,6 +157,8 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // Android SQLite on the JVM (native mode) to verify the archive adapter; not a device.
     testImplementation("org.robolectric:robolectric:4.14.1")
+    robolectricSdk34("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
+    robolectricSdk35("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
     // Compose UI tests rendered by Robolectric on the JVM (not a device).
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation("androidx.compose.ui:ui-test-junit4")

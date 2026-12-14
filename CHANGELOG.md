@@ -11,6 +11,24 @@
 - Both ops are advertised in `capabilities.get`. The Connected apps Read-only label now mentions saved persona names (list and switch).
 - 10 Robolectric/JVM tests (`PersonaBridgeOpsTest`). The bound bridge service dispatcher is not exercised by these tests; not run against a real bind or on a device.
 
+### Fixed (the SIM that receives a message is now used and recorded, 13 December 2026)
+
+- MMS download always used the default SIM's `SmsManager`, so on a dual-SIM phone a message pushed to the other SIM could fail to download. It now uses the SIM named on the carrier push, and falls back to the default when the push names none.
+- Incoming SMS and MMS are now stored with that SIM's subscription id (outgoing rows already had it).
+- New `ReceivingSimTest` (Robolectric, API 34; the pre-31 `SmsManager` path is not tested). Not run on a phone, on a dual-SIM device or against a carrier.
+
+### Docs (provider audit, 13 December 2026)
+
+- Added `docs/PROVIDERS_AUDIT.md`: send limits, SIM selection, delivery status and retry rules as the code implements them, with five gaps found by reading it. No code change; nothing run on a device or against a provider.
+
+### Fixed (one unreadable email stopped a whole folder from syncing, 12 December 2026)
+
+- A message whose text declared a character set or transfer encoding Java does not know made `ImapClient.sync` throw, so no mail in that folder was fetched, on that run or any later one. Such a message is now kept: an unknown character set is read as UTF-8 (non-ASCII characters may be replaced), and an unknown transfer encoding shows the bytes as sent. 2 JVM tests against a fake IMAP server. Not tried against a real mail server or on a device.
+
+### Fixed (a refused email recipient was reported as "may have been delivered", 12 December 2026)
+
+- When the server refused a recipient (for example a mistyped address), the message was marked UNCERTAIN with a warning to check Sent before sending again. Nothing had been sent: the transaction ends before the message data. It is now FAILED and names the refused address. 1 JVM test against a fake SMTP server. Not tried against a real mail server or on a device.
+
 ### Added (multi-persona library on device, 12 December 2026)
 
 - `PersonaStore` still keeps the active persona in app-private `persona.txt` (Drafter and other readers of `text()` unchanged). Named copies live under `files/personas/`.
@@ -18,6 +36,10 @@
 - **Switch safety:** if the active text is non-blank and is not already identical to any saved persona, it is written under the reserved name `Autosaved before switch` before the switch (or `Autosaved before switch (previous)` when switching *to* that autosave slot). Unsaved active text is never discarded.
 - Name validation rejects blank labels, `/`, `\\`, `..`, control characters, and names longer than 64 characters. Persona text and library paths are not logged.
 - JVM/Robolectric tests (`PersonaStoreTest`): save, list, switch, delete, name validation, migration of an existing `persona.txt`, and autosave behaviour.
+
+### Fixed (discarded mail leaves the Outbox, 12 December 2026)
+
+- "Discard" in the mail Outbox marked the message FAILED, but the screen lists everything that is not SENT, so the row never went away and the button appeared to do nothing. Discarded messages are now hidden (including ones discarded before this change). The record is kept, so the same draft id cannot be queued or sent again. `discard` also no longer turns an already-sent message into "failed". 4 JVM tests (`OutboxDecisionsTest`). The Outbox screen change was not run on a device.
 
 ### Added (fleet persona / voice-clone status over EXTERNAL_NODE, 12 December 2026)
 

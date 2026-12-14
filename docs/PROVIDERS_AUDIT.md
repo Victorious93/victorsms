@@ -1,0 +1,57 @@
+# Provider audit — what VictorSMS does today
+
+Roadmap item 1 (first pass, 13 December 2026, `main` at `ed4871a`). Read from the source code only.
+Nothing here was run on a phone or against a carrier, mail server or Twilio account, and carrier,
+Android platform and Twilio limits were **not** checked against their published documentation.
+
+## Channels
+
+`comms-core/.../Providers.kt` is the one table of what a conversation label can send.
+
+The Matrix and email ceilings are the table's values, applied by the scheduler; this pass did not check that
+direct sends apply them.
+
+| Channel | Send | Text ceiling | Delivery receipt | Retry after an unknown outcome |
+|---|---|---|---|---|
+| Carrier SMS | yes | 1,600 chars in scheduled and handed-off drafts; `CarrierSms.submit` itself accepts up to 100,000 | yes, per part | never automatic |
+| Carrier MMS | yes | see MMS limits | no | never automatic |
+| Email (IMAP/SMTP) | yes | 100,000 chars | no | only the owner's "Send again anyway" |
+| Matrix (and bridges) | yes | 30,000 chars | no | not covered by this pass |
+| Twilio alias | yes | no check in `sendMessage` | no status callback | not automatic (`TwilioClient.call` makes one request) |
+| WhatsApp, TextNow, paste, zip | no, import only | — | — | — |
+
+## Carrier SMS
+
+- Splitting and sending: `divideMessage`, then `sendMultipartTextMessage` with a sent and a delivery callback per part.
+- SIM: the requested subscription, else the default SMS SIM, else the only active one; otherwise refused. A chosen SIM that is inactive is refused, never swapped.
+- Journal: one row per request key before dispatch; the same key never dispatches twice.
+- States: sending, sent, failed, partial, unknown. No callback within 120 s shows as unknown.
+- Delivery: "Delivered" only when every part has a successful status report (3GPP and 3GPP2 decoded); otherwise "unconfirmed" or "failed".
+
+## MMS
+
+- Requires carrier configuration to say MMS is enabled and to give a size limit; the send limit is the smaller of that and 5 MiB. It is checked again at submit.
+- At most 8 attachments, 16 KiB of text, 40 MiB of staged payloads.
+- One claim per key; never retried. No delivery report is requested or read.
+- Download: WAP push, then `downloadMultimediaMessage`; decode limit 8 MiB and 64 parts. A PDU that downloads but cannot be decoded or stored is kept as a recovery copy (20 files, 32 MiB).
+
+## Email
+
+- Implicit TLS or required STARTTLS; system trust with hostname check, or one owner-pinned certificate. 20 s connect, read and write timeouts.
+- Outbox: `SENDING` is saved before the network is used. Not attempted stays queued; a server rejection is failed; anything that may have left is uncertain and is not retried. Same `Message-ID` on an owner resend.
+- Sync reads at most 500 messages per folder per call and does not mark them seen.
+
+## Gaps found
+
+Each comes from reading the code; none has been reproduced on a device.
+
+1. **A failed MMS download is dropped silently.** `MmsDownloadedReceiver` deletes the staged file when the result is not OK. There is no retry, no stored notification and no notice to the owner.
+2. **Fixed in code (13 December 2026), not device-tested: MMS download ignored the receiving SIM.** The subscription on the WAP push intent now selects the `SmsManager`.
+3. **Fixed in code (13 December 2026), not device-tested: incoming SMS and MMS did not record the SIM.** Both now write the subscription id when the delivery intent names one.
+4. **Twilio send has no unknown state.** A timeout after the POST surfaces as an error, so the owner can resend a message Twilio already accepted. There is no send journal for it in this pass's reading.
+5. **The 1,600-character ceiling is not applied by `CarrierSms.submit`.** Long manual texts become many parts; this may be intended.
+
+## Not covered
+
+Matrix send and retry behaviour, group MMS, attachment limits for email and Matrix, the relay's
+remote sends, and real carrier, device and provider behaviour.
