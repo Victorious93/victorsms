@@ -31,7 +31,7 @@ detail lives in `docs/ARCHITECTURE.md`; the cross-repo communications tracker is
 | 1a | Fix audit gaps: failed MMS download handling, receiving-SIM for MMS download and stored messages, Twilio unknown-outcome state | next | `docs/PROVIDERS_AUDIT.md` "Gaps found". Receiving SIM (gaps 2 and 3) fixed in code, not device-tested; failed MMS downloads (1) now raise one generic notice, with no retry or stored record, not device-tested; Twilio now shows an unknown outcome (4) and warns before the same message is sent again, not device-tested. A refused "reply with text" now raises a notice (6), not device-tested. |
 | 2 | Import/handoff for unsupported services (redacted exports for parser tests) | in progress | Telegram Desktop JSON chat export reader added (synthetic fixtures; not yet checked against a real export). Signal and others remain queued. TextNow live automation stays out of scope. |
 | 3 | Audio bridging for alias calls and voice notes sent as MMS or Matrix audio | queued | ARCHITECTURE §19–§20 say these are not built. |
-| 4 | QR exchange for phone-to-phone relay pairing | queued | ARCHITECTURE §16 says it is planned. |
+| 4 | QR exchange for phone-to-phone relay pairing | done (not device-tested) | Don approved the camera permission on 14 Dec 2026. The waiting phone shows a QR, the other scans it, strict parsing, key pinned, same 6-digit confirm, all grants off. Never run on a phone. |
 | 5 | VictorLinux coordination: node discovery, draft queue status, PC inference/TTS | queued | Tracker P1 "VictorLinux coordination". |
 | 6 | P2 audit: semantic archive search, follow-up reminders, at-rest protection, translation | queued | Tracker P2. |
 | R | Signed release with checksums | owner | Releases need the owner's OK. |

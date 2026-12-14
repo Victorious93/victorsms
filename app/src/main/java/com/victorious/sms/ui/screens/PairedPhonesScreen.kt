@@ -1,8 +1,15 @@
 package com.victorious.sms.ui.screens
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,11 +21,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +36,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -34,11 +45,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.victorious.sms.relay.PairedPhone
 import com.victorious.sms.relay.RelayCrypto
+import com.victorious.sms.relay.RelayPairingQr
 import com.victorious.sms.relay.RelayNode
 import com.victorious.sms.relay.RelayService
 import com.victorious.sms.ui.theme.Charcoal
 import com.victorious.sms.ui.theme.Cyan
 import com.victorious.sms.ui.theme.Magenta
+import androidx.core.content.ContextCompat
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -64,6 +79,28 @@ fun PairedPhonesScreen(onBack: () -> Unit) {
     val candidate by node.candidate.collectAsState()
     var peerAddr by remember { mutableStateOf("") }
     var info by remember { mutableStateOf<String?>(null) }
+    var waiting by remember { mutableStateOf(false) }
+    // Set only by a QR scan that passed RelayPairingQr.parse. It pins the key the pair request must meet; it grants nothing.
+    var scannedFp by remember { mutableStateOf<String?>(null) }
+    var scannedAddr by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(waiting) { if (waiting) { delay(5 * 60_000L); waiting = false } }
+    val scanner = rememberLauncherForActivityResult(ScanContract()) { result ->
+        val contents = result.contents
+        if (contents == null) info = "Scan cancelled."
+        else when (val parsed = RelayPairingQr.parse(contents)) {
+            is RelayPairingQr.Result.Valid -> {
+                peerAddr = parsed.payload.address; scannedAddr = parsed.payload.address; scannedFp = parsed.payload.fingerprint
+                info = "QR code accepted. Check the address below, then tap Pair. Nothing is allowed until you turn it on."
+            }
+            is RelayPairingQr.Result.Invalid -> { scannedFp = null; scannedAddr = null; info = parsed.reason.message }
+        }
+    }
+    fun launchScan() {
+        scanner.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("Scan the QR code on the other phone").setBeepEnabled(false).setOrientationLocked(false))
+    }
+    val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) launchScan() else info = RelayPairingQr.CAMERA_DENIED_MESSAGE
+    }
     val myFp = remember { runCatching { RelayCrypto.myFingerprint() }.getOrDefault("unavailable") }
     val myAddrs = remember {
         runCatching {
@@ -89,21 +126,42 @@ fun PairedPhonesScreen(onBack: () -> Unit) {
         Text("Key fingerprint: " + myFp.chunked(4).joinToString(" "), color = Cyan.copy(alpha = 0.6f), fontSize = 10.sp, fontFamily = FontFamily.Monospace)
 
         Text("Pair a new phone", color = Cyan, fontWeight = FontWeight.SemiBold)
-        Text("On the other phone: turn Phone relay on and tap Wait for pairing. Here: enter its mesh address and tap Pair. Both phones then show a 6-digit code; confirm only if they match.",
+        Text("On the other phone: turn Phone relay on and tap Wait for pairing. Here: enter its mesh address and tap Pair. Or tap Scan QR code here and scan the code the other phone shows. Both phones then show a 6-digit code; confirm only if they match.",
             color = MaterialTheme.colorScheme.onBackground, fontSize = 12.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { node.startPairingWindow(); info = "Waiting for pairing for 5 minutes…" }) { Text("Wait for pairing") }
+            Button(onClick = { node.startPairingWindow(); waiting = true; info = "Waiting for pairing for 5 minutes…" }) { Text("Wait for pairing") }
         }
-        OutlinedTextField(peerAddr, { peerAddr = it }, label = { Text("Peer address (host:port)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        if (waiting && candidate == null) {
+            val qrText = remember(myAddrs, myFp) { myAddrs.firstOrNull()?.let { RelayPairingQr.encode(it, myFp) } }
+            if (qrText != null) {
+                Text("Scan this with the other phone (Paired phones → Scan QR code). It only holds this phone's address and key fingerprint, no permission.",
+                    color = MaterialTheme.colorScheme.onBackground, fontSize = 12.sp)
+                PairingQr(qrText)
+            } else {
+                Text("No QR code: this phone has no IPv4 address on the network right now. Type its address on the other phone instead.", color = Magenta, fontSize = 12.sp)
+            }
+        }
+        OutlinedButton(onClick = {
+            if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) launchScan()
+            else cameraPermission.launch(Manifest.permission.CAMERA)
+        }) { Text("Scan QR code", color = Cyan) }
+        OutlinedTextField(peerAddr, { peerAddr = it; if (it.trim() != scannedAddr) { scannedFp = null; scannedAddr = null } },
+            label = { Text("Peer address (host:port)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        if (scannedFp != null) Text("Key from QR: " + scannedFp!!.take(16).chunked(4).joinToString(" ") + "… The other phone must present this key.",
+            color = Cyan.copy(alpha = 0.8f), fontSize = 11.sp, fontFamily = FontFamily.Monospace)
         Button(enabled = peerAddr.isNotBlank(), onClick = {
             node.startPairingWindow()
+            val pin = scannedFp
             scope.launch {
                 info = withContext(Dispatchers.IO) {
-                    runCatching {
+                    try {
                         val r = node.request(peerAddr.trim(), "relay.pair.hello",
-                            node.envelope().put("name", Build.MODEL).put("address", myAddrs.firstOrNull().orEmpty()))
-                        if (r.optBoolean("ok")) "Compare the code below with the other phone." else "Pairing refused: " + r.optString("error")
-                    }.getOrElse { "Could not connect: ${it.javaClass.simpleName}" }
+                            node.envelope().put("name", Build.MODEL).put("address", myAddrs.firstOrNull().orEmpty()), pin)
+                        if (r.optBoolean("ok")) "Compare the code below with the other phone."
+                        else RelayPairingQr.pairFailureMessage(pin != null, null, r.optString("error"))
+                    } catch (e: Exception) {
+                        RelayPairingQr.pairFailureMessage(pin != null, e, null)
+                    }
                 }
             }
         }) { Text("Pair") }
@@ -111,8 +169,8 @@ fun PairedPhonesScreen(onBack: () -> Unit) {
             Text("Pairing code: ${c.code}", color = Magenta, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Text("With ${c.name} (${c.address})", color = MaterialTheme.colorScheme.onBackground, fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { node.confirmCandidate(); phones = node.phones.all(); info = "Paired. All permissions are off." }) { Text("Codes match") }
-                TextButton(onClick = { node.rejectCandidate(); info = "Pairing cancelled." }) { Text("Cancel", color = Magenta) }
+                Button(onClick = { node.confirmCandidate(); phones = node.phones.all(); waiting = false; scannedFp = null; scannedAddr = null; info = "Paired. All permissions are off." }) { Text("Codes match") }
+                TextButton(onClick = { node.rejectCandidate(); waiting = false; scannedFp = null; scannedAddr = null; info = "Pairing cancelled." }) { Text("Cancel", color = Magenta) }
             }
         }
         info?.let { Text(it, color = Cyan, fontSize = 12.sp) }
@@ -167,3 +225,18 @@ private fun RelayActions(node: RelayNode, p: PairedPhone) {
     }
     status?.let { Text(it, color = Cyan, fontSize = 12.sp) }
 }
+
+/** The pairing QR. Cyan tile with charcoal modules: fleet colours, and the dark-on-light contrast scanners need (no white). */
+@Composable
+private fun PairingQr(text: String) {
+    val m = remember(text) { RelayPairingQr.matrix(text) } ?: return
+    val n = m.size
+    Box(Modifier.size(260.dp).background(Cyan).padding(20.dp)) {
+        Canvas(Modifier.fillMaxSize()) {
+            val cell = size.width / n
+            for (y in 0 until n) for (x in 0 until n) if (m[y][x]) drawRect(QrDark, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
+        }
+    }
+}
+
+private val QrDark = androidx.compose.ui.graphics.Color(0xFF0B0F1A)

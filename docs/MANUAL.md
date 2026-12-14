@@ -130,8 +130,10 @@ not decide or run fleet actions itself.
 Use a second phone's SIM from this phone, over the Victorious Mesh.
 1. On **both** phones: Settings → **Paired phones** → turn on **Phone relay**.
 2. On the phone you want to pair with, tap **Wait for pairing** (open for 5 minutes).
-3. On this phone, type the other phone's address (shown on its screen, e.g. `100.64.0.7:47320`)
-   and tap **Pair**.
+3. On this phone, either tap **Scan QR code** and scan the QR code the other phone now shows, or type the other
+   phone's address (shown on its screen, e.g. `100.64.0.7:47320`). Then tap **Pair**. A scan only fills in the address and
+   remembers the other phone's key; it does not pair or allow anything by itself. If the phone at that address has a
+   different key than the QR code, pairing is refused. A code that is not a VictorSMS pairing code is refused with a short message.
 4. Both phones show a 6-digit code. Tap **Codes match** on each phone only if the codes are the
    same. Otherwise tap Cancel.
 5. Everything is off after pairing. On the phone with the SIM you want to use, turn on what that
@@ -277,6 +279,7 @@ forwards; it never runs the command.
 | Dialer role, `CALL_PHONE` | Be your phone app and place calls | built |
 | `READ_CALL_LOG` | Recents list | built |
 | `READ_CONTACTS` | Caller names (first lookup step) | built |
+| `CAMERA` | Scan a phone-pairing QR code (asked only when you tap **Scan QR code**; denying it keeps typing the address working) | built, not device-tested |
 | `INTERNET` | Matrix, mesh and phone-relay traffic | built |
 | Foreground service (special use) | Keeps the phone-relay listener running while you have it on | built |
 
@@ -322,6 +325,8 @@ You can deny any optional permission; the related feature simply stays off.
 
 - **Pair says "Could not connect".** Phone relay must be on on the other phone, both phones must
   be on the mesh, and port 47320 must be reachable.
+- **Scan QR code says the camera is off.** You denied the Camera permission. Allow it in Android settings, or type the other phone address instead.
+- **"not the one in the QR code".** The phone at that address has a different key than the QR code you scanned: scan again on the right phone, or check the address.
 - **Pairing refused: not_pairing.** Tap **Wait for pairing** on the other phone first.
 - **peer_cert_mismatch.** The device at that address is not the phone you paired with (or it was
   reset). Check the address; if the phone was reset, revoke the pairing and pair again.
