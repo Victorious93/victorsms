@@ -455,8 +455,8 @@ minutes, the text shows **Outcome unknown**. A late callback can update it. Vict
 **Undo and delete:** each import has *Undo this import* (removes only the messages that import alone added). *Delete…* removes the messages and the
 search index, and lets you choose whether approved facts, summaries and the original files go too. Both ask first.
 
-**Supported files:** CSV, JSON, SMS Backup & Restore XML, WhatsApp "Export chat" text, pasted text with dates, and ZIPs of those. HTML is not
-supported. **TextNow:** its help centre ([How to Export Your Conversations — Android](https://help.textnow.com/hc/en-us/articles/360053936194-How-to-Export-Your-Conversations-Android))
+**Supported files:** CSV, JSON, SMS Backup & Restore XML, WhatsApp "Export chat" text, Telegram Desktop chat exports, pasted text with dates, and ZIPs of those. HTML is not
+supported. **Telegram:** in Telegram Desktop open one chat, choose *Export chat history*, set the format to **JSON** (the default is HTML, which VictorSMS cannot read), then import result.json or the zip. Telegram does not say which messages are yours, so the wizard asks who you are. Photos, voice notes and files are not imported, only a note that one was there; formatted links keep their visible text but not their address; join/call/pin entries are skipped. An export of the whole account (several chats in one file) is refused: export one chat at a time. **TextNow:** its help centre ([How to Export Your Conversations — Android](https://help.textnow.com/hc/en-us/articles/360053936194-How-to-Export-Your-Conversations-Android))
 says the feature is Android-only; the file format is not published, so there is no dedicated TextNow reader. If the export is CSV, JSON or text with
 dates, the wizard can read it (you may need to name the columns). Importing it saves *history*; it does **not** give VictorSMS access to your TextNow
 number and never sends from TextNow.
