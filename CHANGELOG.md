@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (Telegram Desktop chat export import, 14 December 2026)
+
+- Roadmap item 2. The import wizard now reads a Telegram Desktop "Export chat history" file in **JSON** format (result.json, or the zip around it). One chat per file; a whole-account export is refused with a message to export one chat at a time.
+- Time comes from Telegram's exact UTC field; if only the zoneless local date is present, the wizard's chosen zone is used and a warning says so. Formatted text is joined; link addresses of formatted links are not kept (counted in a warning). Service entries (calls, joins, pins) are skipped and counted. Photos, voice notes and files are not imported, only their name, type and size; a message with neither text nor a recognised attachment is reported as an error, never given an invented body. Telegram does not mark which messages are yours, so the wizard asks who you are, as for other exports. Telegram is an import-only provider (no sending).
+- 12 JVM tests (`TelegramJsonImporterTest`, synthetic fixtures including a zip and a full import with re-import). Only checked against invented samples shaped like Telegram's format, not a real export and not on a phone. HTML exports remain unsupported.
+
 ### Fixed (a quick reply from the incoming-call screen could vanish silently, 14 December 2026)
 
 - "Reply with text" ignored the send result. A refused send (no default SMS SIM on a dual-SIM phone, missing permission, unusable number) left no message and no record. It now raises a notice with the reason, and one saying to check SMS activity when the outcome is unknown. The notice holds no number or text, and nothing is retried. If notifications are off for the app or the Incoming SMS channel, there is still no notice, and the typed text is not kept.
@@ -65,7 +71,7 @@
 - `PersonaStore` still keeps the active persona in app-private `persona.txt` (Drafter and other readers of `text()` unchanged). Named copies live under `files/personas/`.
 - Assistant & persona screen: save the current active persona under a label, list saved names, switch the active persona to a saved copy, delete a saved copy. External control stays off by default. (Remote list/switch bridge ops were added later; see above.)
 - **Switch safety:** if the active text is non-blank and is not already identical to any saved persona, it is written under the reserved name `Autosaved before switch` before the switch (or `Autosaved before switch (previous)` when switching *to* that autosave slot). Unsaved active text is never discarded.
-- Name validation rejects blank labels, `/`, `\\`, `..`, control characters, and names longer than 64 characters. Persona text and library paths are not logged.
+- Name validation rejects blank labels, `/`, `\`, `..`, control characters, and names longer than 64 characters. Persona text and library paths are not logged.
 - JVM/Robolectric tests (`PersonaStoreTest`): save, list, switch, delete, name validation, migration of an existing `persona.txt`, and autosave behaviour.
 
 ### Fixed (discarded mail leaves the Outbox, 12 December 2026)

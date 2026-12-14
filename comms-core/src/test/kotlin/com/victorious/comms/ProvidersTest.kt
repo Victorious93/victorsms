@@ -26,7 +26,7 @@ class ProvidersTest {
     }
 
     @Test fun importOnlyLabelsCanImportButNeverSend() {
-        for (p in listOf("whatsapp", "textnow", "paste", "zip")) {
+        for (p in listOf("whatsapp", "textnow", "telegram", "paste", "zip")) {
             val c = Providers.of(p)
             assertTrue("$p imports", c.canImport)
             assertFalse("$p must not send", c.canSend)
