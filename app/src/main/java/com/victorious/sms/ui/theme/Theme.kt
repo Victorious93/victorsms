@@ -11,23 +11,46 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-val Charcoal = Color(0xFF16181C)
-val CharcoalSurface = Color(0xFF22252B)
+// Fleet theme (dark base #0B0F1A, accents #00E5FF and #FF2BD6). The names keep the old "Charcoal" wording; the value is the fleet navy-black.
+// Every surface is derived from the base by lifting it a little, so cards stay readable and nothing is white.
+val Charcoal = Color(0xFF0B0F1A)
+val CharcoalSurface = Color(0xFF141B2D)
 val Cyan = Color(0xFF00E5FF)
 val Magenta = Color(0xFFFF2BD6)
 val OnCharcoal = Color(0xFFE6E8EB)
+private val SurfaceLow = Color(0xFF101624)
+private val SurfaceHigh = Color(0xFF171F35)
+private val SurfaceHighest = Color(0xFF1B2540)
+private val Muted = Color(0xFFAAB4C8)
+private val Outline = Color(0xFF44506E)
+private val OutlineVariant = Color(0xFF2A3350)
 
 val AccentGradient: Brush = Brush.linearGradient(listOf(Cyan, Magenta))
 
 private val NeonColors = darkColorScheme(
     primary = Cyan,
     secondary = Magenta,
+    tertiary = Magenta,
     background = Charcoal,
     surface = CharcoalSurface,
+    surfaceVariant = SurfaceHigh,
+    surfaceContainerLowest = Charcoal,
+    surfaceContainerLow = SurfaceLow,
+    surfaceContainer = CharcoalSurface,
+    surfaceContainerHigh = SurfaceHigh,
+    surfaceContainerHighest = SurfaceHighest,
+    primaryContainer = Color(0xFF003C47),
+    onPrimaryContainer = Color(0xFFB8F5FF),
+    secondaryContainer = Color(0xFF4D0F41),
+    onSecondaryContainer = Color(0xFFFFD0F4),
     onPrimary = Charcoal,
     onSecondary = Charcoal,
+    onTertiary = Charcoal,
     onBackground = OnCharcoal,
     onSurface = OnCharcoal,
+    onSurfaceVariant = Muted,
+    outline = Outline,
+    outlineVariant = OutlineVariant,
 )
 
 /** Maps palette keys to M3 roles per FLEET_THEME.md; a null key keeps the neon default for its roles. */
@@ -41,6 +64,11 @@ internal fun schemeFor(p: FleetPalette): ColorScheme {
         onSecondary = p.background.or(d.onSecondary),
         onError = p.background.or(d.onError),
         surface = p.surface.or(d.surface),
+        surfaceContainer = p.surface.or(d.surfaceContainer),
+        surfaceContainerLow = p.surface.or(d.surfaceContainerLow),
+        surfaceContainerLowest = p.background.or(d.surfaceContainerLowest),
+        surfaceContainerHigh = p.tile.or(d.surfaceContainerHigh),
+        surfaceContainerHighest = p.tile.or(d.surfaceContainerHighest),
         primary = p.primary.or(d.primary),
         secondary = p.secondary.or(d.secondary),
         onBackground = p.onBackground.or(d.onBackground),
