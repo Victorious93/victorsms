@@ -20,7 +20,8 @@ object PersonaBridgeCapability {
  * Switching goes through [PersonaStore.switchTo], so unsaved active text is autosaved exactly as the
  * on-device switch does. A missing, invalid, or unknown name fails before anything is written, so the
  * active persona is left unchanged. There is no remote delete, import, send, or voice-note path here.
- * The bridge still gates both ops behind External control OFF-by-default and the paired app's READ grant.
+ * The bridge still gates both ops behind External control OFF-by-default; list needs the paired app's READ grant,
+ * switch needs the separate PERSONA ("Switch persona") grant, so Read-only alone cannot switch.
  * Replies and the audit log never echo the requested name or any persona text.
  */
 object PersonaBridgeOps {

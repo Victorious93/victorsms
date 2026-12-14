@@ -15,8 +15,8 @@ import java.io.File
 
 /**
  * Victorious Framework: persona.list / persona.switch over the EXTERNAL_NODE bridge, against the real
- * PersonaStore under Robolectric. Authorization (External control OFF by default + READ) is covered via
- * PairingPolicy. The bound BridgeService dispatcher itself is not run here.
+ * PersonaStore under Robolectric. Authorization (External control OFF by default, READ for list, the separate PERSONA grant for switch) is covered
+ * via PairingPolicy. The bound BridgeService dispatcher itself is not run here.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -135,22 +135,48 @@ class PersonaBridgeOpsTest {
         assertFalse(PersonaStore.AUTOSAVE_NAME in store.listSaved())
     }
 
-    @Test fun bothOpsAreReadGrantAndDeniedWhenExternalControlIsOff() {
+    @Test fun listIsReadGrantSwitchNeedsPersonaGrantAndBothDeniedWhenExternalControlIsOff() {
         assertEquals("persona.list", PersonaBridgeCapability.LIST)
         assertEquals("persona.switch", PersonaBridgeCapability.SWITCH)
+        assertEquals(OpGroup.READ, opGroupOf(PersonaBridgeCapability.LIST))
+        assertEquals(OpGroup.PERSONA, opGroupOf(PersonaBridgeCapability.SWITCH))
+        val listOk = PairingPolicy.decide(true, listOf(id), listOf(app(OpGroup.READ)), PersonaBridgeCapability.LIST).decision as AuthDecision.Allowed
+        assertFalse(listOk.needsUserConfirm)
+        val switchOk = PairingPolicy.decide(true, listOf(id), listOf(app(OpGroup.PERSONA)), PersonaBridgeCapability.SWITCH).decision as AuthDecision.Allowed
+        assertFalse(switchOk.needsUserConfirm)
         for (op in PersonaBridgeCapability.OPS) {
-            assertEquals(op, OpGroup.READ, opGroupOf(op))
-            val allowed = PairingPolicy.decide(true, listOf(id), listOf(app(OpGroup.READ)), op).decision as AuthDecision.Allowed
-            assertFalse(allowed.needsUserConfirm)
-            assertEquals(op, AuthDecision.Denied("permission_denied"),
-                PairingPolicy.decide(true, listOf(id), listOf(app(OpGroup.SEND)), op).decision)
             assertEquals(op, AuthDecision.Denied("not_paired"),
                 PairingPolicy.decide(true, listOf(id), emptyList(), op).decision)
             assertEquals(op, AuthDecision.Denied("external_control_disabled"),
-                PairingPolicy.decide(false, listOf(id), listOf(app(OpGroup.READ)), op).decision)
+                PairingPolicy.decide(false, listOf(id), listOf(app(OpGroup.READ, OpGroup.PERSONA)), op).decision)
         }
+        assertEquals(AuthDecision.Denied("permission_denied"),
+            PairingPolicy.decide(true, listOf(id), listOf(app(OpGroup.SEND)), PersonaBridgeCapability.LIST).decision)
         // External control is off until the owner turns it on.
         assertFalse(BridgeSettings(ctx).externalControlEnabled)
+    }
+
+    @Test fun readOnlyAloneCannotSwitchButTheSeparatePersonaGrantCan() {
+        val switch = PersonaBridgeCapability.SWITCH
+        // Read-only alone (the old grant for switch) is denied.
+        assertEquals(AuthDecision.Denied("permission_denied"),
+            PairingPolicy.decide(true, listOf(id), listOf(app(OpGroup.READ)), switch).decision)
+        // Other grants do not imply it either, including Drafts.
+        for (g in listOf(OpGroup.SEND, OpGroup.DRAFT, OpGroup.ARCHIVE_READ)) {
+            assertEquals(g.name, AuthDecision.Denied("permission_denied"),
+                PairingPolicy.decide(true, listOf(id), listOf(app(g)), switch).decision)
+        }
+        assertEquals(AuthDecision.Denied("permission_denied"),
+            PairingPolicy.decide(true, listOf(id), listOf(app(OpGroup.READ, OpGroup.SEND, OpGroup.DRAFT, OpGroup.ARCHIVE_READ)), switch).decision)
+        // The dedicated grant allows it, with or without Read-only.
+        assertTrue(PairingPolicy.decide(true, listOf(id), listOf(app(OpGroup.PERSONA)), switch).decision is AuthDecision.Allowed)
+        assertTrue(PairingPolicy.decide(true, listOf(id), listOf(app(OpGroup.READ, OpGroup.PERSONA)), switch).decision is AuthDecision.Allowed)
+        // The persona grant does not give list, and Read-only still lists.
+        assertEquals(AuthDecision.Denied("permission_denied"),
+            PairingPolicy.decide(true, listOf(id), listOf(app(OpGroup.PERSONA)), PersonaBridgeCapability.LIST).decision)
+        assertTrue(PairingPolicy.decide(true, listOf(id), listOf(app(OpGroup.READ)), PersonaBridgeCapability.LIST).decision is AuthDecision.Allowed)
+        // A new pairing starts with no grants, so the persona grant is off by default.
+        assertTrue(PairedApp(id.packageName, cert, approved = false, groups = emptySet()).groups.isEmpty())
     }
 
     @Test fun noRemoteDeleteOrImportOpIsExposed() {
