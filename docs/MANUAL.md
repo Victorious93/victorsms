@@ -181,6 +181,7 @@ instead of your SIM number. This is **not** caller-ID or SMS spoofing: the app r
 5. **Alias texts / MMS:** with an alias selected, tap Send. A dialog shows the Twilio price first;
    nothing is sent until you tap **Confirm**. For MMS, paste a public `https://` image URL
    (Twilio fetches media from a URL; US/Canada only).
+   If the app says **Outcome unknown**, Twilio may have accepted the text. Check the alias messages before sending it again.
 6. **Masked call:** enter your real phone under **Masked calls** and tap **Save phone**. In a thread
    using an alias, tap **Masked call** → confirm the per-minute price. Twilio rings **your**
    phone; answer and it connects the other person, who sees your alias number.

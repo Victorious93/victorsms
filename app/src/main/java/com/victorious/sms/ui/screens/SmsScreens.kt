@@ -286,7 +286,7 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
             confirmButton = {
                 TextButton(onClick = {
                     confirm = null
-                    scope.launch { status = runCatching { withContext(Dispatchers.IO) { action() } }.getOrElse { "Failed: " + (it.message ?: it.javaClass.simpleName) } }
+                    scope.launch { status = runCatching { withContext(Dispatchers.IO) { action() } }.getOrElse { com.victorious.sms.twilio.sendErrorText(it) } }
                 }) { Text("Confirm", color = Magenta) }
             },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } },

@@ -344,6 +344,7 @@ notifications, `SmsManager`) is not covered and is still not device-tested.
     dialog. Never automatic;
   - **alias SMS:** `POST /Messages.json` (`From` = chosen alias). User-initiated only (Twilio
     screen or the identity picker in an SMS thread, see 19a).
+    A lost or ambiguous answer after the POST is shown as "outcome unknown" (`SendOutcome.kt`), never resent by the app, and not saved.
 - **Calling: Twilio Voice Android SDK** (see 19b). `android.net.sip` is deprecated since API 31 and
   not used; Linphone and PJSIP (GPL) are not used.
 - Costs: alias texts, SIP minutes and numbers are billed by Twilio to Don's account.

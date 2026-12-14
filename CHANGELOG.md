@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed (a Twilio send with no answer is "outcome unknown", not "failed", 13 December 2026)
+
+- If the connection dropped or timed out after a Twilio message request went out, or Twilio answered with neither success nor a rejection, the app showed "Failed", inviting a resend of a message Twilio may have accepted. It now says the outcome is unknown and to check the alias messages first. The request body is streamed, so the HTTP stack cannot replay it.
+- New `TwilioSendOutcomeTest` (loopback stand-in, plain HTTP). Not tested against Twilio or on a phone. The unknown state is not saved: there is still no Twilio send journal, so it is forgotten when the screen closes.
+
 ### Fixed (a failed MMS download was dropped silently, 14 December 2026)
 
 - Provider audit gap 1 (roadmap item 1a). When the carrier download of a picture message failed, `MmsDownloadedReceiver` just deleted the staged file: no notice, nothing stored. The owner never learned a message had been lost. Now a failed download (any non-OK platform result), an OK result with an empty file, a download over the 8 MiB decoder limit (also silent before), and a download that arrived but could not be saved, each raise one notice: "A picture message could not be downloaded", with a one-line reason.
