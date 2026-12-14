@@ -75,6 +75,42 @@ internal object IncomingSmsNotifications {
         post(context, entry)
     }
 
+    /**
+     * One generic notice when a picture message could not be downloaded. It names no sender, number, carrier link or content,
+     * and a newer failure replaces the older notice instead of stacking. VictorSMS does not retry: the sender may need to resend.
+     */
+    @Synchronized
+    fun postMmsDownloadFailed(context: Context, failure: MmsDownloadFailure) {
+        val notifications = manager(context)
+        if (!notifications.areNotificationsEnabled()) return
+        createChannel(context)
+        if (notifications.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE) return
+        val reason = context.getString(when (failure) {
+            MmsDownloadFailure.CARRIER_ERROR -> R.string.mms_download_failed_carrier
+            MmsDownloadFailure.NOTHING_RECEIVED -> R.string.mms_download_failed_empty
+            MmsDownloadFailure.TOO_LARGE -> R.string.mms_download_failed_too_large
+            MmsDownloadFailure.NOT_SAVED -> R.string.mms_download_failed_not_saved
+        })
+        val title = context.getString(R.string.mms_download_failed_title)
+        val publicVersion = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_sms_alert)
+            .setContentTitle(title)
+            .build()
+        val alert = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_sms_alert)
+            .setContentTitle(title)
+            .setContentText(reason)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(reason))
+            .setCategory(NotificationCompat.CATEGORY_ERROR)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion)
+            .setAutoCancel(true)
+            .build()
+        notifications.notify(MMS_FAILED_TAG, NOTIFICATION_ID, alert)
+    }
+
+    private const val MMS_FAILED_TAG = "mms_download_failed"
+
     private fun post(context: Context, entry: SmsInboxEntry) {
         val notifications = manager(context)
         if (!entry.unread || entry.threadId <= 0 || entry.address.isBlank()) return
