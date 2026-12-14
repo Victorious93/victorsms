@@ -85,6 +85,47 @@ object MmsDownloader {
         else SmsManager.getSmsManagerForSubscriptionId(subscriptionId)
     }
 
+    /**
+     * What to do when the carrier download callback arrives. A download that did not produce a usable PDU is never silent:
+     * [onFailure] is told why (the owner gets one generic notice, see [IncomingSmsNotifications.postMmsDownloadFailed]) and the
+     * empty or oversized staged file is deleted. A PDU that downloaded but could not be saved keeps its staged file, as before,
+     * and is also reported. Nothing is retried automatically: the carrier link is not stored.
+     */
+    internal fun finish(
+        context: Context, id: String, result: Int, subscriptionId: Int?,
+        onFailure: (MmsDownloadFailure) -> Unit = { IncomingSmsNotifications.postMmsDownloadFailed(context, it) },
+    ) {
+        val src = downloadFile(context, id)
+        try {
+            val failure = MmsDownloadFailure.classify(result, src.length(), MmsRetrieve.MAX_PDU_BYTES)
+            if (failure != null) {
+                runCatching { onFailure(failure) }
+                src.delete()
+                return
+            }
+            val pdu = src.inputStream().use { MmsDownloadFailure.readUpTo(it, MmsRetrieve.MAX_PDU_BYTES + 1) }
+            if (pdu.size > MmsRetrieve.MAX_PDU_BYTES) {
+                runCatching { onFailure(MmsDownloadFailure.TOO_LARGE) }
+                src.delete()
+                return
+            }
+            // Keep the original staged file if saving the recovery copy fails.
+            if (MmsIngest.process(context, id, pdu, subscriptionId) == MmsIngest.Outcome.RECOVERY_FAILED) {
+                runCatching { onFailure(MmsDownloadFailure.NOT_SAVED) }
+                return
+            }
+            src.delete()
+        } catch (_: Exception) {
+            // Keep the staged file for diagnostics/recovery rather than crashing the receiver, but tell the owner.
+            runCatching { onFailure(MmsDownloadFailure.NOT_SAVED) }
+        } finally {
+            runCatching {
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.mms-download", src)
+                context.revokeUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            }
+        }
+    }
+
     fun start(ctx: Context, n: MmsNotification, subscriptionId: Int? = null) {
         val id = UUID.randomUUID().toString().replace("-", "")
         val out = downloadFile(ctx, id)
@@ -163,7 +204,7 @@ internal object MmsIngest {
     }.isSuccess
 }
 
-/** A failed decode or provider write preserves a bounded raw PDU. The callback is explicit and keyed by a generated id. */
+/** A failed decode or provider write preserves a bounded raw PDU; a failed download tells the owner. The callback is explicit and keyed by a generated id. */
 class MmsDownloadedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != MmsDownloader.ACTION_DONE) return
@@ -176,29 +217,9 @@ class MmsDownloadedReceiver : BroadcastReceiver() {
         val pending = goAsync()
         executor.execute {
             try {
-                handle(app, id, result, subscriptionId)
+                MmsDownloader.finish(app, id, result, subscriptionId)
             } finally {
                 pending.finish()
-            }
-        }
-    }
-
-    private fun handle(context: Context, id: String, result: Int, subscriptionId: Int?) {
-        val src = MmsDownloader.downloadFile(context, id)
-        try {
-            if (result == android.app.Activity.RESULT_OK && src.length() in 1..MmsRetrieve.MAX_PDU_BYTES.toLong()) {
-                val pdu = src.inputStream().use { it.readNBytesCompat(MmsRetrieve.MAX_PDU_BYTES + 1) }
-                if (pdu.size > MmsRetrieve.MAX_PDU_BYTES) return
-                // Keep the original staged file if saving the recovery copy fails.
-                if (MmsIngest.process(context, id, pdu, subscriptionId) == MmsIngest.Outcome.RECOVERY_FAILED) return
-            }
-            src.delete()
-        } catch (_: Exception) {
-            // Keep the staged file for diagnostics/recovery rather than crashing the receiver.
-        } finally {
-            runCatching {
-                val uri = FileProvider.getUriForFile(context, "${context.packageName}.mms-download", src)
-                context.revokeUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             }
         }
     }
@@ -206,19 +227,44 @@ class MmsDownloadedReceiver : BroadcastReceiver() {
     private companion object {
         val executor: java.util.concurrent.ExecutorService = java.util.concurrent.Executors.newSingleThreadExecutor()
     }
+}
 
-    private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {
-        val out = java.io.ByteArrayOutputStream()
-        val buffer = ByteArray(8192)
-        while (out.size() < max) {
-            val n = read(buffer, 0, minOf(buffer.size, max - out.size()))
-            if (n < 0) break
-            if (n == 0) {
-                val one = read()
-                if (one < 0) break
-                out.write(one)
-            } else out.write(buffer, 0, n)
+/**
+ * Why an MMS download produced nothing usable. Only these four generic reasons exist: the notice never carries the sender, the
+ * carrier link, the transaction id or any content, and nothing about the failed message is logged.
+ */
+enum class MmsDownloadFailure {
+    /** The platform reported a failure result for the download. */
+    CARRIER_ERROR,
+    /** The platform said OK but the staged file is empty. */
+    NOTHING_RECEIVED,
+    /** The download is larger than the decoder's limit. */
+    TOO_LARGE,
+    /** The message downloaded but could not be decoded, stored or kept as a recovery copy. */
+    NOT_SAVED;
+
+    companion object {
+        /** Null when the result is OK and the staged file is a plausible PDU size. */
+        fun classify(result: Int, stagedLength: Long, maxPduBytes: Int): MmsDownloadFailure? = when {
+            result != android.app.Activity.RESULT_OK -> CARRIER_ERROR
+            stagedLength <= 0L -> NOTHING_RECEIVED
+            stagedLength > maxPduBytes.toLong() -> TOO_LARGE
+            else -> null
         }
-        return out.toByteArray()
+
+        internal fun readUpTo(input: java.io.InputStream, max: Int): ByteArray {
+            val out = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            while (out.size() < max) {
+                val n = input.read(buffer, 0, minOf(buffer.size, max - out.size()))
+                if (n < 0) break
+                if (n == 0) {
+                    val one = input.read()
+                    if (one < 0) break
+                    out.write(one)
+                } else out.write(buffer, 0, n)
+            }
+            return out.toByteArray()
+        }
     }
 }
