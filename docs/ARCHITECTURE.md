@@ -44,6 +44,8 @@ drive phone-native messaging (SMS/MMS) through VictorSMS.
   - `sms.subscribe` – stream incoming message events — not implemented
   - `sms.status` / `node.status.get` – node status — **implemented**
   - `assist.status` – persona loaded + consented-voice / PC endpoint flags (booleans and counts only) — **implemented**
+  - `persona.list` – saved persona names only (no text, samples, or paths) — **implemented**
+  - `persona.switch` – switch the active persona to a saved copy (`{"name"}`); autosaves unsaved active text like the on-device switch — **implemented**
 - Example frame:
   ```json
   {"protocol_major":1,"id":"42","op":"sms.send","params":{"to":["+15551234567"],"body":"hi"}}
@@ -179,7 +181,7 @@ Spec: `Victorious93/droidcommand-AI` `docs/specs/UNIFIED_BACKUP.md` (DCA #236).
 - **Order of checks:** external-control switch (OFF by default → `external_control_disabled`) →
   paired + approved (`not_paired`) → op group granted (`permission_denied`) → sends always require
   on-device confirmation (`confirmation_required`).
-- **Op groups:** `READ` (capabilities, `node.status.get`, thread list/read, `assist.status`, status) and `SEND`
+- **Op groups:** `READ` (capabilities, `node.status.get`, thread list/read, `assist.status`, `persona.list`, `persona.switch`, status) and `SEND`
   (`sms.send`). Nothing is granted by default.
 - **Settings → Connected apps:** approve or revoke each app individually, tick op groups, or forget it.
 - Current state: authorization is real and the handlers are built (status, `sms.send`, config
@@ -426,8 +428,8 @@ notifications, `SmsManager`) is not covered and is still not device-tested.
   containing them (path-traversal entries skipped). App-private `persona.txt` is the **active**
   persona (capped at 200 KB; the last 24 KB goes into the prompt). Named saved copies live under
   `files/personas/`; the Assistant & persona screen can save, list, switch, and delete them.
-  Switching autosaves unsaved active text under a reserved label first. No remote list/switch
-  bridge ops yet.
+  Switching autosaves unsaved active text under a reserved label first. Remote list/switch is available
+  through `persona.list` / `persona.switch` (detailed under section 24, Conversation archive); there is no remote delete or import.
 - **Draft reply** (`Drafter`): system prompt = persona + samples; user prompt = the last 20
   messages. The result is **placed in the composer only**. Don reviews, edits and taps Send.
   **No autosend.** Shown in SMS threads and Matrix rooms.
@@ -588,6 +590,16 @@ budgeted context from it, and only from conversations the owner switched on (see
   `llmConfigured` — booleans and counts only. Never persona text, samples, consent notes, voice labels/ids, tokens, URLs, numbers, bodies, or paths. Voice
   registration consent gate (`VoiceRegistry`) is unchanged; this op does not send voice notes or switch personas. **Tested:** `AssistStatusOpsTest` (JVM).
   **Not verified:** a real bind from droidcommand-AI or device behaviour.
+- **Remote saved-persona list / switch (added 2026-12-12).** `persona.list` and `persona.switch` are answered under the READ grant
+  (External control still OFF by default; denied with `external_control_disabled` while it is off, `not_paired` / `permission_denied` as for other ops).
+  `persona.list` takes no params and replies `{"personas": [names...], "count": n}` with saved names only — never persona text, chat samples, or
+  file paths. `persona.switch` takes `{"name": "<saved name>"}` and calls `PersonaStore.switchTo`, so unsaved active text is autosaved under the
+  reserved autosave label exactly as the on-device switch does; the reply is `{"name", "autosaved", "autosavedAs"?}`. A missing, blank, non-string,
+  or invalid name (path separators, `..`, control characters, over 64 chars) returns `invalid_parameters`; a valid but unsaved name returns
+  `not_found`. In both failure cases nothing is written and the active persona is unchanged. No remote delete, persona-content import, send, or
+  voice-note send is exposed. The remote action log records only the op and outcome, never the requested name or persona text. Both ops run on the
+  bridge handler thread (local app-private files only) and are advertised in `capabilities.get`. **Tested:** `PersonaBridgeOpsTest` (Robolectric).
+  **Not verified:** the bound `BridgeService` dispatcher, a real bind from droidcommand-AI, or device behaviour.
 - **Live recording (opt-in; Victorious Framework, added 2026-11-24d).** Status: **Implemented, Built, Tested on the JVM and under Robolectric; NEVER RUN on a
   device, and the receiver and sender hook sites themselves have not been exercised** (they need a real telephony stack). Settings → Saved conversations → *Also save
   new texts here as they arrive and are sent*, **off by default**. When on, `SmsDeliverReceiver` (after the text is stored and the fleet trigger started),
