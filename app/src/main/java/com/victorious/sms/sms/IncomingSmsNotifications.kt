@@ -111,6 +111,44 @@ internal object IncomingSmsNotifications {
 
     private const val MMS_FAILED_TAG = "mms_download_failed"
 
+    /** A generic notice for a quick reply that did not go out. It names no number and does not repeat the text. */
+    @Synchronized
+    fun postQuickReplyProblem(context: Context, problem: QuickReplyProblem) {
+        val notifications = manager(context)
+        if (!notifications.areNotificationsEnabled()) return
+        createChannel(context)
+        if (notifications.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE) return
+        val title = context.getString(when (problem) {
+            is QuickReplyProblem.NotSent -> R.string.quick_reply_not_sent_title
+            QuickReplyProblem.Unknown -> R.string.quick_reply_unknown_title
+        })
+        val text = when (problem) {
+            is QuickReplyProblem.NotSent -> problem.reason
+            QuickReplyProblem.Unknown -> context.getString(R.string.quick_reply_unknown)
+        }
+        val open = PendingIntent.getActivity(context, 0,
+            Intent(context, com.victorious.sms.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE)
+        val publicVersion = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_sms_alert)
+            .setContentTitle(title)
+            .build()
+        val alert = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_sms_alert)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setCategory(NotificationCompat.CATEGORY_ERROR)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        notifications.notify(QUICK_REPLY_TAG, NOTIFICATION_ID, alert)
+    }
+
+    private const val QUICK_REPLY_TAG = "quick_reply_problem"
+
     private fun post(context: Context, entry: SmsInboxEntry) {
         val notifications = manager(context)
         if (!entry.unread || entry.threadId <= 0 || entry.address.isBlank()) return

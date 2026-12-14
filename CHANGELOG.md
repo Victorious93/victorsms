@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed (a quick reply from the incoming-call screen could vanish silently, 14 December 2026)
+
+- "Reply with text" ignored the send result. A refused send (no default SMS SIM on a dual-SIM phone, missing permission, unusable number) left no message and no record. It now raises a notice with the reason, and one saying to check SMS activity when the outcome is unknown. The notice holds no number or text, and nothing is retried. If notifications are off for the app or the Incoming SMS channel, there is still no notice, and the typed text is not kept.
+- New `QuickReplyTest`. Not tried on a phone.
+
 ### Added (warning before resending an alias message with no known outcome, 14 December 2026)
 
 - Each Twilio alias message is now recorded (a hash and a time only: no number, text or link), in the encrypted Twilio settings, before the request goes out. The record is removed when Twilio accepts or rejects it or nothing was sent. If the same message to the same number from the same alias is about to be sent again while a record remains, the confirm dialog warns that it may arrive twice. It never blocks or resends by itself. Records last 7 days, at most 100; **Remove** credentials clears them.
