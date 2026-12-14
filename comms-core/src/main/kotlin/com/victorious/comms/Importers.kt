@@ -485,6 +485,111 @@ class WhatsAppTextImporter : ChatLogImporter("whatsapp-txt", "WhatsApp exported 
 
 class PlainTextImporter : ChatLogImporter("text", "Plain text / pasted conversation ('[date time] Name: message')", "paste", 40)
 
+/**
+ * Telegram Desktop "Export chat history" in the JSON format (the default is HTML, which is not supported):
+ * one chat, {"name": ..., "type": "personal_chat", "id": ..., "messages": [...]}.
+ * Real messages keep their sender, text, Telegram message id and exact time (date_unixtime, UTC; the local-time date is only a
+ * fallback and reported as an assumed zone). Text sent as formatted segments is joined; the target of a formatted link is not kept (reported).
+ * Service entries (joins, calls, pins) are counted and skipped. A message with neither text nor a recognised attachment is a
+ * [ParseError], never an invented body. A file holding several chats (the whole-account export) is refused, not merged into one conversation.
+ */
+class TelegramJsonImporter : Importer {
+    override val id = "telegram-json"
+    override val label = "Telegram Desktop chat export (JSON)"
+    private val json = Json { isLenient = false }
+
+    override fun sniff(input: ImportInput): Int {
+        val head = input.text.take(6000)
+        if (!head.trimStart().startsWith("{") || !head.contains("\"messages\"")) return 0
+        val chatType = CHAT_TYPES.any { head.contains("\"type\": \"$it\"") || head.contains("\"type\":\"$it\"") }
+        val telegramFields = head.contains("\"date_unixtime\"") || head.contains("\"text_entities\"")
+        return when {
+            chatType && telegramFields -> 92
+            chatType || telegramFields -> 80
+            else -> 0
+        }
+    }
+
+    override fun parse(input: ImportInput, options: ParseOptions): ParseResult {
+        val warnings = ArrayList<String>()
+        val errors = ArrayList<ParseError>()
+        fun fail(message: String) = ParseResult(id, "telegram", null, emptyList(), errors + ParseError(0, message), warnings)
+        val root = try { json.parseToJsonElement(input.text) } catch (e: Exception) { return fail("Not valid JSON: ${e.message?.take(120)}") }
+        val chat = root as? JsonObject ?: return fail("Unexpected JSON shape; expected one exported chat.")
+        if (chat["chats"] != null && chat["messages"] == null) {
+            return fail("This is a whole-account export with several chats. Export one chat at a time (Telegram Desktop: open the chat, then Export chat history, format JSON).")
+        }
+        val array = chat["messages"] as? JsonArray ?: return fail("No messages array found.")
+        val msgs = ArrayList<RawMessage>()
+        var service = 0
+        var zoneAssumed = false
+        var linkTargetsDropped = 0
+        array.forEachIndexed { idx, el ->
+            val line = idx + 1
+            val o = el as? JsonObject
+            if (o == null) { errors.add(ParseError(line, "Element is not an object.")); return@forEachIndexed }
+            when (o.str("type")) {
+                "service" -> { service++; return@forEachIndexed }
+                "message" -> Unit
+                else -> { errors.add(ParseError(line, "Unknown entry type '${o.str("type").orEmpty().take(30)}'.")); return@forEachIndexed }
+            }
+            val text = StringBuilder()
+            when (val t = o["text"]) {
+                null, JsonNull -> Unit
+                is JsonPrimitive -> text.append(t.content)
+                is JsonArray -> t.forEach { seg ->
+                    when (seg) {
+                        is JsonPrimitive -> text.append(seg.content)
+                        is JsonObject -> {
+                            seg.str("text")?.let { text.append(it) }
+                            if (seg.str("type") == "text_link" && seg.str("href") != null) linkTargetsDropped++
+                        }
+                        else -> Unit
+                    }
+                }
+                else -> { errors.add(ParseError(line, "Unreadable text field.")); return@forEachIndexed }
+            }
+            val attachments = ArrayList<AttachmentMeta>()
+            o.str("photo")?.let { attachments.add(AttachmentMeta(fileName(it), "image/jpeg", o.num("photo_file_size"))) }
+            o.str("file")?.let { attachments.add(AttachmentMeta(o.str("file_name") ?: fileName(it) ?: o.str("media_type"), o.str("mime_type"), o.num("file_size"))) }
+            if (text.isEmpty() && attachments.isEmpty() && o.str("media_type") != null) attachments.add(AttachmentMeta(o.str("media_type"), o.str("mime_type"), null))
+            if (text.isEmpty() && attachments.isEmpty()) { errors.add(ParseError(line, "Message has no text and no recognised attachment.")); return@forEachIndexed }
+            val ts = timestamp(o, options)
+            if (ts == null) { errors.add(ParseError(line, "Unreadable timestamp.")); return@forEachIndexed }
+            if (ts.zoneAssumed) zoneAssumed = true
+            msgs.add(
+                RawMessage(
+                    sender = o.str("from").orEmpty().trim(), direction = null, body = text.toString(),
+                    ts = ts.ms, tsPrecisionMs = ts.precisionMs,
+                    providerId = o.prim("id")?.takeIf { it.isNotBlank() }, attachments = attachments, sourceLine = line,
+                ),
+            )
+        }
+        if (zoneAssumed) warnings.add("Some messages had no exact time; their local time was read in ${options.zone}, so that zone was assumed.")
+        if (service > 0) warnings.add("$service service entries (joins, calls, pins, renames) were skipped.")
+        if (linkTargetsDropped > 0) warnings.add("$linkTargetsDropped formatted links kept only their visible text; the link addresses are not imported.")
+        return ParseResult(id, "telegram", null, msgs, errors, warnings, titleGuess = chat.str("name")?.trim()?.takeIf { it.isNotEmpty() })
+    }
+
+    private fun timestamp(o: JsonObject, options: ParseOptions): Timestamps.Parsed? {
+        o.prim("date_unixtime")?.let { raw -> Timestamps.parse(raw, options.zone, DateOrder.MDY)?.let { return it } }
+        val local = o.str("date") ?: return null
+        return Timestamps.parse(local, options.zone, DateOrder.MDY)
+    }
+
+    /** Telegram writes a sentence in place of a path when the media was not exported. */
+    private fun fileName(path: String): String? =
+        if (path.startsWith("(")) null else path.substringAfterLast('/').takeIf { it.isNotBlank() }
+
+    private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+    private fun JsonObject.prim(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
+    private fun JsonObject.num(key: String): Long? = (this[key] as? JsonPrimitive)?.content?.toLongOrNull()
+
+    private companion object {
+        val CHAT_TYPES = listOf("personal_chat", "private_group", "private_supergroup", "public_supergroup", "private_channel", "public_channel", "bot_chat", "saved_messages")
+    }
+}
+
 /** A ZIP is opened in memory; each text entry is parsed by the matching importer. Media entries are only counted. */
 class ZipImporter : Importer {
     override val id = "zip"
@@ -545,7 +650,7 @@ class ZipImporter : Importer {
 
 object Importers {
     val all: List<Importer> = listOf(
-        ZipImporter(), SmsBackupXmlImporter(), WhatsAppTextImporter(), JsonImporter(), CsvImporter(), PlainTextImporter(),
+        ZipImporter(), SmsBackupXmlImporter(), TelegramJsonImporter(), WhatsAppTextImporter(), JsonImporter(), CsvImporter(), PlainTextImporter(),
     )
 
     /** Importers that recognise the input, best first. Empty means unsupported (for example HTML exports). */

@@ -34,6 +34,7 @@ object Providers {
         Capabilities("email", canSend = true, maxBodyChars = 100_000, attachments = true, deliveryReceipts = false, canImport = false),
         // Export formats and labels with no sender here. Importing them is fine; sending on them is not possible.
         Capabilities("whatsapp", canSend = false, maxBodyChars = 0, attachments = false, deliveryReceipts = false, canImport = true),
+        Capabilities("telegram", canSend = false, maxBodyChars = 0, attachments = false, deliveryReceipts = false, canImport = true),
         Capabilities("textnow", canSend = false, maxBodyChars = 0, attachments = false, deliveryReceipts = false, canImport = true),
         Capabilities("paste", canSend = false, maxBodyChars = 0, attachments = false, deliveryReceipts = false, canImport = true),
         Capabilities("zip", canSend = false, maxBodyChars = 0, attachments = false, deliveryReceipts = false, canImport = true),

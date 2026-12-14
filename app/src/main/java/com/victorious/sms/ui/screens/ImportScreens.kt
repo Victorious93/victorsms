@@ -172,7 +172,7 @@ fun ImportWizardScreen(targetConversation: Long?, onOpenConversation: (Long) -> 
     Column(Modifier.fillMaxSize().background(Charcoal).safeDrawingPadding().padding(16.dp).verticalScroll(rememberScrollState())) {
         ImportHeader(if (targetConversation != null) "Update conversation" else "Import a conversation", onBack)
         if (targetTitle != null) ImportNote("Adding newer messages to “$targetTitle”. Messages already saved are recognised and kept; nothing is deleted.", Magenta)
-        ImportNote("Supported: CSV, JSON, SMS Backup & Restore XML, WhatsApp “Export chat” text, pasted text with dates, and ZIPs of those. HTML is not supported. TextNow exports work as CSV, JSON or text if they match; there is no dedicated TextNow reader yet.")
+        ImportNote("Supported: CSV, JSON, SMS Backup & Restore XML, WhatsApp “Export chat” text, Telegram Desktop chat export (JSON format), pasted text with dates, and ZIPs of those. HTML is not supported. TextNow exports work as CSV, JSON or text if they match; there is no dedicated TextNow reader yet.")
         Button(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !busy, modifier = Modifier.padding(vertical = 8.dp)) { Text(if (fileLabel == null) "Choose a file" else "Choose a different file") }
         fileLabel?.let { ImportNote("Selected: $it") }
         error?.let { ImportNote(it, MaterialTheme.colorScheme.error) }

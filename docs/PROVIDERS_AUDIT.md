@@ -18,7 +18,7 @@ direct sends apply them.
 | Email (IMAP/SMTP) | yes | 100,000 chars | no | only the owner's "Send again anyway" |
 | Matrix (and bridges) | yes | 30,000 chars | no | not covered by this pass |
 | Twilio alias | yes | no check in `sendMessage` | no status callback | not automatic (`TwilioClient.call` makes one request) |
-| WhatsApp, TextNow, paste, zip | no, import only | — | — | — |
+| WhatsApp, Telegram (export file), TextNow, paste, zip | no, import only | — | — | — |
 
 ## Carrier SMS
 
