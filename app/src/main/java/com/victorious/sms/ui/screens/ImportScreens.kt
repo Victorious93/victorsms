@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -368,8 +369,10 @@ fun SavedConversationScreen(id: Long, onUpdate: () -> Unit, onBack: () -> Unit, 
         note?.let { ImportNote(it, Cyan) }
 
         ImportNote("Assistant access", Cyan)
+        var showAssistantId by remember(c.uid, c.assistantAccess) { mutableStateOf(false) }
         Row(
             Modifier.fillMaxWidth().clickable {
+                showAssistantId = false
                 scope.launch { withContext(Dispatchers.IO) { h.archive.setAssistantAccess(id, !c.assistantAccess) }; rev++ }
             },
             verticalAlignment = Alignment.CenterVertically,
@@ -384,6 +387,15 @@ fun SavedConversationScreen(id: Long, onUpdate: () -> Unit, onBack: () -> Unit, 
             if (c.assistantAccess) "On. An app can read this only if you approved it and granted it \"Archive read\" under Connected apps. Switch it off to stop at once."
             else "Off. No app can see that this conversation exists. Turning it on never sends anything anywhere by itself.",
         )
+        if (c.assistantAccess && d.canScheduleSms) {
+            TextButton(onClick = { showAssistantId = !showAssistantId }) {
+                Text(if (showAssistantId) "Hide assistant conversation ID" else "Show assistant conversation ID")
+            }
+            if (showAssistantId) {
+                ImportNote("Use this ID only in the setup screen of an assistant you trust. It does not grant access.")
+                SelectionContainer { ImportNote(c.uid) }
+            }
+        }
         d.access.forEach { r ->
             ImportNote("${r["caller"].orEmpty()} · ${r["op"].orEmpty().substringAfterLast('.')} · ${stamp(r["ts"]?.toLongOrNull())} · ${r["outcome"].orEmpty()}${r["returned"]?.takeIf { it != "0" }?.let { " · $it items" } ?: ""}", Magenta)
         }
