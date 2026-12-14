@@ -210,7 +210,10 @@ fun TwilioScreen(onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { confirmSend = null },
             title = { Text("Send from alias …${a.takeLast(4)}?") },
-            text = { Text("Charged to your Twilio account: " + (price ?: "price could not be loaded (see twilio.com/pricing)") + ". Nothing is sent unless you tap Send.") },
+            text = {
+                val warning = if (creds.unknownSends.contains(a, t, pendingBody, null)) com.victorious.sms.twilio.UnknownSends.WARNING + "\n\n" else ""
+                Text(warning + "Charged to your Twilio account: " + (price ?: "price could not be loaded (see twilio.com/pricing)") + ". Nothing is sent unless you tap Send.")
+            },
             confirmButton = {
                 TextButton(onClick = {
                     confirmSend = null; val b = pendingBody

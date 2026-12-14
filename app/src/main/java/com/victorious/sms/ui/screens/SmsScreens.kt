@@ -84,7 +84,7 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
     var pickIdentity by remember { mutableStateOf(false) }
     var mediaUrl by remember { mutableStateOf("") }
     // Paid action pending confirmation: (title, price text, action)
-    var confirm by remember { mutableStateOf<Triple<String, String?, suspend () -> String>?>(null) }
+    var confirm by remember { mutableStateOf<AliasConfirm?>(null) }
     fun editDraft(text: String) {
         draft = text
         requestKey = UUID.randomUUID().toString()
@@ -187,7 +187,7 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
                         if (twilio.myPhone.isBlank()) { status = "Set your real phone number in Settings → Twilio alias number first."; return@TextButton }
                         scope.launch {
                             val price = withContext(Dispatchers.IO) { runCatching { com.victorious.sms.twilio.TwilioClient(twilio).voicePricePerMinute(dest) }.getOrNull() }
-                            confirm = Triple("Masked call from alias …${id.number.takeLast(4)}?", price?.let { "about $it per leg (2 legs: your phone + the callee)" }) {
+                            confirm = AliasConfirm("Masked call from alias …${id.number.takeLast(4)}?", price?.let { "about $it per leg (2 legs: your phone + the callee)" }, null) {
                                 com.victorious.sms.twilio.TwilioClient(twilio).bridgeCall(id.number, twilio.myPhone, dest)
                                 "Calling your phone; answer to connect. They will see your alias."
                             }
@@ -228,9 +228,12 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
                     try {
                         if (id is com.victorious.sms.twilio.Identity.Alias) {
                             val price = withContext(Dispatchers.IO) { runCatching { com.victorious.sms.twilio.TwilioClient(twilio).smsPrice("US") }.getOrNull() }
-                            confirm = Triple(if (media != null) "Send MMS from alias …${id.number.takeLast(4)}?" else "Send SMS from alias …${id.number.takeLast(4)}?",
-                                price?.let { if (media != null) "SMS rate about $it; MMS is billed at Twilio's (higher) MMS rate" else "about $it" }) {
-                                com.victorious.sms.twilio.TwilioClient(twilio).sendMessage(id.number, com.victorious.sms.twilio.PhoneNumbers.normalize(dest), text, media)
+                            val recipient = com.victorious.sms.twilio.PhoneNumbers.normalize(dest)
+                            val warning = com.victorious.sms.twilio.UnknownSends.WARNING
+                                .takeIf { twilio.unknownSends.contains(id.number, recipient, text, media) }
+                            confirm = AliasConfirm(if (media != null) "Send MMS from alias …${id.number.takeLast(4)}?" else "Send SMS from alias …${id.number.takeLast(4)}?",
+                                price?.let { if (media != null) "SMS rate about $it; MMS is billed at Twilio's (higher) MMS rate" else "about $it" }, warning) {
+                                com.victorious.sms.twilio.TwilioClient(twilio).sendMessage(id.number, recipient, text, media)
                                 editDraft("")
                                 mediaUrl = ""
                                 "Sent via Twilio from your alias."
@@ -277,11 +280,11 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
             confirmButton = { TextButton(onClick = { pickIdentity = false }) { Text("Close") } },
         )
     }
-    confirm?.let { (title, price, action) ->
+    confirm?.let { (title, price, warning, action) ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { confirm = null },
             title = { Text(title) },
-            text = { Text("This is charged to your Twilio account: " + (price ?: "price could not be loaded (see twilio.com/pricing)") +
+            text = { Text((warning?.let { it + "\n\n" } ?: "") + "This is charged to your Twilio account: " + (price ?: "price could not be loaded (see twilio.com/pricing)") +
                 ". Nothing is sent or dialled unless you tap Confirm.") },
             confirmButton = {
                 TextButton(onClick = {
@@ -294,6 +297,9 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
     }
 }
 
+
+/** A charged alias action waiting for the owner's tap. */
+private data class AliasConfirm(val title: String, val price: String?, val warning: String?, val action: suspend () -> String)
 
 /** One row of the thread: a text or an MMS. [key] is unique across both, since their ids come from different tables. */
 internal class ThreadEntry(val sms: SmsMessage?, val mms: com.victorious.sms.sms.MmsThreadItem?) {
