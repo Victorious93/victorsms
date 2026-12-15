@@ -21,7 +21,8 @@ not decide or run fleet actions itself.
 2. Allow "Install unknown apps" for your file manager or browser, then open the APK.
 3. Open VictorSMS and accept the prompt to make it the default SMS app (built, not yet tried on a phone).
 4. Grant the SMS, contacts and notification permissions when asked.
-5. Optional: sign in to your Matrix homeserver (sliding sync required) to see bridged networks.
+5. On first start a welcome screen offers each part: make VictorSMS your SMS app, spam blocking, a second number, email, and (optional) Matrix. Each button only opens that screen or Android's prompt; **Go to my inbox** finishes it, and it does not come back. Without a Matrix account you go straight to the inbox from then on.
+6. Optional: sign in to your Matrix homeserver (sliding sync required) to see bridged networks.
 
 ## Features step-by-step
 
