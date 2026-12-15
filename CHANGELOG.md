@@ -6,7 +6,7 @@
 
 - A system notice that runs over several lines (for example a changed group description) no longer produces "Line has no timestamp" errors for its later lines. They are skipped with the notice and counted in the existing "system lines skipped" warning. Message text is unchanged.
 - Known limit, not changed: a system line that itself contains ": " (for example a subject change with a colon inside the quoted name) can still be read as a message from a sender with that name, because the format has no marker to tell them apart.
-- Test: `ImportersTest.aSystemLineThatContinuesOnLaterLinesIsSkippedWholeWithoutErrors`. Not run locally (Gradle could not fetch plugins in this sandbox); CI runs it.
+- Test: `ImportersTest.aSystemLineThatContinuesOnLaterLinesIsSkippedWholeWithoutErrors`. CI ran it: it first failed only because the last message body keeps the file's trailing newline (existing behaviour, untouched), so the test now trims the end. Not run locally (Gradle could not fetch plugins in this sandbox).
 
 ### Added (audio bridging for voice notes, 15 December 2026)
 
