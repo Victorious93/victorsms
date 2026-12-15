@@ -186,6 +186,10 @@ instead of your SIM number. This is **not** caller-ID or SMS spoofing: the app r
    (Twilio fetches media from a URL; US/Canada only).
    If the app says **Outcome unknown**, Twilio may have accepted the text. Check the alias messages before sending it again.
    If you try the same message again within 7 days, the confirm dialog warns you.
+   The Twilio screen shows **Sends with no known outcome** when there are any. **Check with Twilio** reads your
+   sent list (nothing is sent or charged) and clears the ones Twilio has, which means they reached Twilio; their
+   delivery status is in the alias messages. Picture messages, and texts Twilio changed (for example curly quotes),
+   cannot be matched: check the alias messages yourself, then use **Clear list**.
 6. **Masked call:** enter your real phone under **Masked calls** and tap **Save phone**. In a thread
    using an alias, tap **Masked call** → confirm the per-minute price. Twilio rings **your**
    phone; answer and it connects the other person, who sees your alias number.
