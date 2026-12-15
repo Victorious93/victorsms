@@ -336,6 +336,18 @@ notifications, `SmsManager`) is not covered and is still not device-tested.
 - Cleartext HTTP is allowed (`usesCleartextTraffic`) so mesh endpoints like `http://100.64.x.x`
   work. The mesh is WireGuard-encrypted; use https for anything off the mesh.
 
+### Audio bridging for voice notes and Matrix audio (2026-12-15; implemented, JVM-tested, not device-tested)
+
+- Scope: voice notes made by the voice-note feature can go out over **carrier MMS** or to a **Matrix room** (which includes bridged WhatsApp, Telegram and Signal rooms), and a received Matrix audio or voice message can be played in the room screen. **Not built:** audio bridging of phone calls (relay calls and Twilio alias calls). The relay call still happens on the remote phone, and alias calls use the Twilio Voice SDK's own audio path; capturing call audio needs the default dialer role and device work that cannot be checked here. Listed under Roadmap item 3 as remaining.
+- assist/AudioBridge (pure): sniffs the real type from the header (WAV, MP3, M4A, AMR, OGG; the file name and stated type are never trusted). forMatrix accepts any of those up to 20 MB. forMms accepts only AMR, MP3 and M4A (brand "M4A ", the same check MmsSendPdu applies) and says plainly why a WAV or OGG note cannot go; the carrier's own size limit is still enforced by CarrierMms.prepare. Labels such as "Voice message · 0:07".
+- **Confirmation, no autosend.** AssistBar gets a VoiceTarget. In an SMS thread, "Send as MMS" opens the existing MmsComposeDialog with the note attached; the dialog's Review step and its separate "Send MMS" button are the confirmation (recipient and SIM shown). In a Matrix room, "Send to room" first shows "Send this voice note?" naming the room and warning that a bridged room reaches the chat on the other side; only its Send button uploads. Neither runs remotely: there is no EXTERNAL_NODE op that sends a voice note (the assist.status op still says so), so remote sends needing on-device approval does not arise.
+- **Consent.** The note can only have been made from a registered, consented voice (unchanged VoiceRegistry gate). Bridging adds no new way to make a voice.
+- Matrix send: TimelineModel.sendAudio uploads with Timeline.sendAudio (m.audio; the SDK encrypts it in encrypted rooms). The SDK uploads from a path, so one short-lived plain copy is written to cacheDir/matrix_audio_send, deleted in a finally block right after the upload and again at every app start. That is the only plain copy; it is the same trade-off as the temporary playback copy of a note (section 25).
+- Matrix receive: TimelineModel maps MessageType.Audio (caption, size, duration, voice flag). MatrixAudioView downloads only when Play is tapped, refuses a stated size over 20 MB, checks the header, and plays from memory through BytesMediaSource (a MediaDataSource), so a received audio message is **never written to disk**. One player at a time (AudioPlayback); it stops when the message leaves the screen.
+- Voice contract change (additive): the PC voice request is now {"text","voice","format":"mp3"}. A wrapper that ignores the extra field and returns WAV still works, but its notes cannot go by MMS. The saved note's extension comes from its header.
+- Stored audio: generated notes stay AES-GCM encrypted (VoiceNotes, section 25); nothing else new is stored. VoiceNotes.read gives the bytes in memory for a send.
+- Tests: AudioBridgeTest (JVM), AudioBridgeInstrumentedTest (emulator: real MediaMetadataRetriever reads a WAV through BytesMediaSource). Not tested: a real Matrix upload or download, a real MMS, real playback sound.
+
 ## 19. Twilio alias number + SIP (implemented; not device-tested)
 
 - This is a **real second number owned by Don** in his own Twilio account, not spoofing. Texts
@@ -448,7 +460,7 @@ notifications, `SmsManager`) is not covered and is still not device-tested.
   The reference audio lives on the PC.
 - **Voice notes:** synthesized from the current draft into `files/voice_notes/`, played locally
   and shared by Don through the Android share sheet (`FileProvider`). Sending them automatically
-  as MMS or Matrix audio is not built.
+  as MMS or Matrix audio is not built here; see "Audio bridging" below (2026-12-15), which adds both as owner-confirmed sends.
 - Privacy: tapping Draft sends the persona text and the last 20 messages of that thread to Don's
   PC URL. Nothing is sent otherwise.
 

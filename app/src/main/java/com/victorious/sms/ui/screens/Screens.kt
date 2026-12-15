@@ -319,7 +319,8 @@ fun RoomScreen(accountId: String, roomId: String, onBack: () -> Unit) {
                     ) {
                         Text(m.sender, color = if (m.mine) Cyan else Magenta, fontSize = 11.sp)
                         m.image?.let { MatrixImageView(accountId, it, m.imageBytes) }
-                        if (m.image == null || m.body.isNotBlank()) Text(
+                        m.audio?.let { MatrixAudioView(accountId, it, m.audioBytes, m.voice, m.audioMillis) }
+                        if ((m.image == null && m.audio == null) || m.body.isNotBlank()) Text(
                             m.body, color = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier.background(CharcoalSurface, RoundedCornerShape(12.dp)).padding(10.dp),
                         )
@@ -327,7 +328,10 @@ fun RoomScreen(accountId: String, roomId: String, onBack: () -> Unit) {
                 }
                 item { TextButton(onClick = { scope.launch(Dispatchers.IO) { model.loadMore() } }) { Text("Load older", color = Cyan) } }
             }
-            AssistBar(room?.displayName() ?: roomId, { msgs.map { it.mine to it.body } }, draft) { draft = it }
+            AssistBar(
+                room?.displayName() ?: roomId, { msgs.map { it.mine to it.body } }, draft,
+                VoiceTarget.Matrix(room?.displayName() ?: roomId) { bytes -> model.sendAudio(ctx.cacheDir, bytes) },
+            ) { draft = it }
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(draft, { draft = it }, placeholder = { Text("Message") }, modifier = Modifier.weight(1f))
                 Spacer(Modifier.padding(4.dp))
