@@ -15,7 +15,7 @@ class ImageSamplingTest {
 
     @Test fun largeImagesAreSampledByPowersOfTwo() {
         assertEquals(2, ImageSampling.inSampleSize(1600, 900, 800))
-        assertEquals(4, ImageSampling.inSampleSize(3000, 4000, 800))
+        assertEquals("4000 / 4 is still over 800", 8, ImageSampling.inSampleSize(3000, 4000, 800))
         assertEquals(2, ImageSampling.inSampleSize(4000, 3000, 2048))
     }
 
