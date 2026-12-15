@@ -86,6 +86,14 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <!-- Follow-up reminders ("remind me if nobody replied"): the alarm, and re-arming after a reboot or an app update. Not exported. -->
+        <receiver android:name=".sms.FollowUpReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="com.victorious.sms.FOLLOW_UP_DUE" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <receiver android:name=".sms.MmsDownloadedReceiver" android:exported="false">
             <intent-filter><action android:name="com.victorious.sms.MMS_DOWNLOADED" /></intent-filter>
         </receiver>

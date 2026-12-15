@@ -14,7 +14,7 @@ package com.victorious.comms
  *    unapproved bot text.
  */
 object Schema {
-    const val VERSION = 4
+    const val VERSION = 5
 
     fun migrate(db: SqlDb) {
         val current = db.one("PRAGMA user_version")?.get("user_version")?.toIntOrNull() ?: 0
@@ -29,6 +29,7 @@ object Schema {
             db.exec("ALTER TABLE scheduled ADD COLUMN sms_subscription_id INTEGER")
             db.exec("PRAGMA user_version = 4")
         }
+        if (current < 5) db.tx { v5().forEach(db::exec); db.exec("PRAGMA user_version = 5") }
     }
 
     /**
@@ -45,6 +46,21 @@ object Schema {
             conversation TEXT NOT NULL DEFAULT '',
             returned INTEGER NOT NULL DEFAULT 0,
             outcome TEXT NOT NULL)""",
+    )
+
+    /** v5: follow-up reminders (see [FollowUps]). They only remind the owner; nothing is ever sent from this table. */
+    fun v5(): List<String> = listOf(
+        """CREATE TABLE followups(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            uid TEXT NOT NULL UNIQUE,
+            conversation INTEGER NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            due_at INTEGER NOT NULL,
+            state TEXT NOT NULL,
+            created INTEGER NOT NULL,
+            updated INTEGER NOT NULL)""",
+        "CREATE INDEX followups_due ON followups(state, due_at)",
+        "CREATE INDEX followups_conv ON followups(conversation, state)",
     )
 
     /** v3: owner-scheduled messages (see [Scheduler]). Separate from `outbox`, which is bot-reply machinery. */
