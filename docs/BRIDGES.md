@@ -26,6 +26,44 @@ AGPL requires you to offer them your modified source.
 - PostgreSQL (recommended for bridges; SQLite works for testing).
 - Docker or the bridges' prebuilt binaries.
 
+## Quick path with Docker Compose (WhatsApp, Telegram, Signal)
+
+`pc/bridges/` has a starter `docker-compose.yml` (the three bridges plus one PostgreSQL) and
+`init-dbs.sql` (one database per bridge). Run it on the machine that hosts your homeserver, or one
+that can reach it.
+
+1. `cp -r pc/bridges ~/bridges && cd ~/bridges`, then put `BRIDGES_DB_PASSWORD=<a long random value>`
+   in `.env` (the folder's `.gitignore` keeps it out of Git).
+2. Generate each config: `docker compose run --rm whatsapp` (and `telegram`, `signal`). Each writes
+   `config.yaml` into its folder and stops.
+3. In each `config.yaml` set `homeserver.address` and `homeserver.domain`, the database URI
+   `postgres://mautrix:<password>@bridges-db/mautrix_<bridge>?sslmode=disable`, and permissions with your
+   own Matrix id as `admin`. Telegram also needs an `api_id` and `api_hash` from my.telegram.org
+   (your Telegram account, your decision).
+4. Run step 2 again to write `registration.yaml`, add each one to Synapse's
+   `app_service_config_files`, restart Synapse, then `docker compose up -d`.
+5. In VictorSMS open **Settings → Connect chat networks (bridges)** and follow the next section.
+
+The template has not been run end to end against a homeserver from this repository; check each
+bridge's own docs (docs.mau.fi) when a config key differs.
+
+## Connect from the app
+
+**Settings → Connect chat networks (bridges)** lists WhatsApp, Telegram, Signal, Google Messages,
+Discord, Instagram and Messenger. For each one:
+
+- **Check bridge** asks your homeserver whether the bridge bot exists (`GET /profile/@<bot>:<server>`).
+  "No bot with this id" means the bridge is not registered, or your config uses another bot name: type
+  it in the *Bridge bot* field.
+- **Open chat** opens your direct chat with the bot, reusing the one in your `m.direct` list, or
+  creating a private one with only the bot invited.
+- The command buttons (`help`, `login`, and for WhatsApp `login phone`) send that one command and open
+  the chat, where the bot answers. Nothing is sent without a tap, and only these commands can be sent
+  from the setup screen; type anything else in the chat itself.
+- VictorSMS does not show pictures in Matrix chats yet. WhatsApp (`login phone`, an 8-character code)
+  and Telegram (phone number and code) can sign in with text alone. Signal and Google Messages pair by
+  QR code: scan it from another Matrix client for now.
+
 ## Steps (per bridge; WhatsApp shown)
 
 1. Generate a config:
