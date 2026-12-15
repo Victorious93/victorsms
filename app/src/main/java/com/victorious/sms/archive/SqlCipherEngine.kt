@@ -42,7 +42,9 @@ class SqlCipherEngine : ArchiveDbEngine {
 
     override fun export(plain: File, dest: File, key: ByteArray) {
         loadNative()
-        val db = SQLiteDatabase.openDatabase(plain.path, ByteArray(0), null, SQLiteDatabase.OPEN_READWRITE, null, null)
+        // CREATE_IF_NECESSARY matters: ATTACH inherits the open flags, and without it SQLite cannot create the new
+        // encrypted file ("unable to open database", found by the emulator test). The plain file always exists here.
+        val db = SQLiteDatabase.openDatabase(plain.path, ByteArray(0), null, SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.CREATE_IF_NECESSARY, null, null)
         try {
             val version = db.rawQuery("PRAGMA user_version", arrayOf<String>()).use { c -> c.moveToFirst(); c.getInt(0) }
             val hex = key.joinToString("") { "%02x".format(it) }
