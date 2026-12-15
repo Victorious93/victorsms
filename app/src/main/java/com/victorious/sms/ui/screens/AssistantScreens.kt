@@ -192,11 +192,13 @@ fun AssistBar(contact: String, history: () -> List<Pair<Boolean, String>>, draft
             }) { Text("Voice note", color = Cyan, fontSize = 12.sp) }
         }
         note?.let { f ->
-            TextButton(onClick = { runCatching { MediaPlayer().apply { setDataSource(f.absolutePath); setOnCompletionListener { it.release() }; prepare(); start() } } }) {
+            TextButton(onClick = { runCatching { val clear = com.victorious.sms.assist.VoiceNotes.playable(ctx, f); MediaPlayer().apply { setDataSource(clear.absolutePath); setOnCompletionListener { it.release() }; prepare(); start() } } }) {
                 Text("Play", color = Cyan, fontSize = 12.sp)
             }
             TextButton(onClick = {
-                val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+                val clear = runCatching { com.victorious.sms.assist.VoiceNotes.playable(ctx, f) }.getOrNull()
+                if (clear == null) { info = "That voice note can no longer be read."; return@TextButton }
+                val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", clear)
                 ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("audio/*").putExtra(Intent.EXTRA_STREAM, uri)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share voice note"))
             }) { Text("Share", color = Cyan, fontSize = 12.sp) }

@@ -226,7 +226,7 @@ internal object MmsIngest {
             total -= oldest.length()
             oldest.delete()
         }
-        File(dir, "$id.pdu").writeBytes(pdu)
+        com.victorious.sms.atrest.AtRest.protectedFiles(context).writeBytes(File(dir, "$id.pdu"), com.victorious.sms.atrest.AtRest.Purpose.MMS_RECOVERY, pdu)
     }.isSuccess
 }
 
