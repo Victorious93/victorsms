@@ -45,7 +45,7 @@ direct sends apply them.
 
 Each comes from reading the code; none has been reproduced on a device.
 
-1. **Fixed in code (14 December 2026), not device-tested: a failed MMS download was dropped silently.** A failed, empty, oversized or unsaved download now raises one generic notice (no sender, link or content). There is still no retry and no stored record: the carrier link is not kept, so the sender may need to resend.
+1. **Fixed in code (14 and 15 December 2026), not device-tested: a failed MMS download was dropped silently.** A failed, empty, oversized or unsaved download raises one generic notice (no sender, link or content). Since 15 December the carrier link is kept on the phone (app-private, outside backup, 7 days, at most 20) for downloads a retry can fix, and SMS activity lists them with **Try again** (owner tap only) and **Dismiss**. A download that could not start or got no answer within 30 minutes is listed too. Not checked: how long real carriers keep an undelivered MMS.
 2. **Fixed in code (13 December 2026), not device-tested: MMS download ignored the receiving SIM.** The subscription on the WAP push intent now selects the `SmsManager`.
 3. **Fixed in code (13 December 2026), not device-tested: incoming SMS and MMS did not record the SIM.** Both now write the subscription id when the delivery intent names one.
 4. **Partly fixed in code (13 December 2026), not tested against Twilio: Twilio send had no unknown state.** A lost or ambiguous answer after the POST is now shown as "outcome unknown". Since 14 December the unanswered send is recorded (hash and time) and the confirm dialog warns before the same message is sent again; it is a warning, not a block, and there is no list of unknown sends to review.
