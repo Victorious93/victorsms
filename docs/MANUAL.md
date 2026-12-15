@@ -364,7 +364,8 @@ You can deny any optional permission; the related feature simply stays off.
   Twilio over HTTPS. Alias texts and masked calls go through Twilio's servers. The app never
   logs phone numbers, message bodies or tokens.
 
-- Matrix sessions are stored per account, encrypted with a key in the Android Keystore. Tokens
+- **Stored messages are encrypted on this phone.** The conversation archive (saved messages, search index, reminders, scheduled texts) is an encrypted database. Its key is kept in the Android Keystore and never leaves the phone: it is not shown, exported or backed up, and there is no recovery. The persona text, saved personas, voice consent list and import originals are encrypted the same way. Settings shows the state on its first line. Not yet encrypted: email, the SMS/MMS send journals, the Matrix message store, attachments, generated voice notes and plain settings.
+- Matrix session tokens are stored per account, encrypted with a key in the Android Keystore (the Matrix message store itself is not encrypted yet). Tokens
   are never written to logs.
 - Messages, contacts and the blocklist stay on the device. Nothing goes to third-party clouds by
   default.
@@ -452,6 +453,16 @@ If the saved number changes or a chosen SIM becomes inactive, the scheduled text
 ### Follow-up reminders (built, not device-tested)
 On a saved conversation, under **Follow-up reminder**, tap **4 hours**, **1 day**, **3 days** or **1 week**. When that time comes, VictorSMS looks at the conversation: if nobody has written to you since you set the reminder, you get a notification ("No reply yet from …", plus nothing else); if a reply has arrived, you hear nothing. It only reminds you: it never sends or drafts anything. One reminder per conversation; **Cancel reminder** removes it, and **Dismiss** clears one that already fired. The notification text is hidden on the lock screen. If notifications are off for VictorSMS, the fired reminder still shows on that conversation's screen. Android may delay the alarm a little, and a reminder that comes due late (phone off) is still shown.
 
+### Stored messages encrypted on this phone (built, not device-tested)
+
+The first line of **Settings** says how your saved messages are stored:
+
+- **Stored messages: encrypted on this phone.** Normal state.
+- **Not encrypted yet.** The one-time move from the old plain archive did not finish. Your messages are still there and work as before; it tries again the next time the app starts. Nothing was deleted.
+- **Locked right now.** The phone's key store did not answer. Nothing was deleted. Live saving pauses and reminders wait; restart the app (or the phone) to try again.
+
+If the phone's key store loses the key (this can happen after some resets), the app cannot read the old encrypted archive. It moves that file aside, keeps it, starts a new empty archive, and tells you in Settings. There is no way to recover the key, on purpose. Import your backups again if you need the old messages.
+
 ### Search saved messages (built, not device-tested)
 Settings → **Search saved messages** (or *Saved conversations* → **Search all**). Type at least two letters; results appear as you type, best match first, each with the conversation, who wrote it, the date and a short piece of the message with your words highlighted. Tap a result to open that conversation at that message, outlined in cyan. The last word you type also matches the start of longer words ("dinn" finds "dinner"); capitals and accents do not matter.
 
@@ -509,3 +520,20 @@ Pair DroidCommand-AI under **Connected apps** and grant both **Archive read** an
 saved SMS conversation. An updated DroidCommand-AI can hand off a draft from that conversation. Open the notification or
 choose **Settings → Drafts to review**. Check the phone number and text, edit the message if needed, then select **Send** or
 **Decline**. Choose the sending SIM before approval. A change to the stored recipient or removal of a grant blocks submission.
+
+## Licences of included libraries
+
+- **SQLCipher for Android** 4.21.0 (net.zetetic:sqlcipher-android), used to encrypt the archive. Community Edition licence:
+
+  Copyright (c) 2008-2023, ZETETIC LLC. All rights reserved.
+
+  Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+  * Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+  * Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+  * Neither the name of the ZETETIC LLC nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+  THIS SOFTWARE IS PROVIDED BY ZETETIC LLC ''AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL ZETETIC LLC BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+  SQLCipher includes **OpenSSL** (Apache License 2.0) and **SQLite** (public domain).
+- **AndroidX SQLite** 2.7.0 (Apache License 2.0).
+- **ZXing** and zxing-android-embedded (Apache License 2.0), for QR codes.

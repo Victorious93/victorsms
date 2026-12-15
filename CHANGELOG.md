@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Added (stored data encrypted on this phone, 14 December 2026)
+
+- Roadmap item 6 (at-rest part): the **conversation archive is now encrypted** with SQLCipher for Android 4.21.0 (AES-256). That covers every saved message, the search index, follow-up reminders, scheduled texts, import records and the assistant request log. The database key is 32 random bytes, wrapped by an AES-GCM key in the Android Keystore that does not need a screen unlock, so reminders, scheduled texts and SMS intake keep working in the background. The wrapped key lives in the app's no-backup folder. The key is never logged, shown, exported or backed up, and there is no key export or recovery.
+- **Upgrading moves an existing archive over safely.** The old plain archive is copied into a new encrypted file, and every table's row count and the schema version are compared. Only when they match is the new file put in place (one atomic rename) and the old plain file deleted with its -wal, -shm and -journal files. If anything fails, the plain archive keeps working, nothing is deleted, and the move is retried at the next app start.
+- Also encrypted (AES-GCM, a second Keystore-wrapped key): the active persona text, saved personas, the voice consent list and the original files kept from imports. Older plain copies are still read and are converted in the background at app start. Writes never fall back to plain text.
+- **Settings** now opens with **Stored messages: encrypted on this phone** (or "not encrypted yet" or "locked right now" with the reason).
+- **If the key is lost** (for example after the Keystore was reset), the unreadable archive is moved aside, never deleted, a new empty encrypted archive starts, and Settings says so. If the Keystore is only unavailable for a moment, the archive is **locked** for that run: nothing is touched, live saving pauses, alarms stay armed, and it tries again at the next start. No crash loop, no silent wipe.
+- Backups: allowBackup was already off. New explicit data-extraction and backup rules also exclude the archive, its sidecar files, the persona and voice files and the import originals from cloud backup and from phone-to-phone transfer.
+- **Not encrypted yet** (see ARCHITECTURE section 25): the email database and attachments, the carrier SMS/MMS send journals, the Matrix SDK store, spam_sms.json, MMS attachments, generated voice notes and plain (non-secret) settings.
+- 26 new JVM tests (AtRestKeysTest 9, ArchiveDbOpenerTest 10, AtRestRuntimeTest 7) with a fake Keystore and a fake cipher engine, because Robolectric can't load SQLCipher or the Keystore. AtRestInstrumentedTest (2, emulator CI) runs the real Keystore and real SQLCipher. APK size: §APK§. Not tried on a phone.
+
 ### Added (archive search, 14 December 2026)
 
 - Roadmap item 6 (second part): **Search saved messages**. One search box over every saved conversation, imported (SMS backups, Telegram exports and so on) or saved live. Results are ranked best match first, show a short snippet with the matched words highlighted, and tapping a result opens that conversation at that message. Reach it from Settings, or from *Saved conversations* → **Search all**.

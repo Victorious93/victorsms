@@ -108,8 +108,10 @@ object ScheduledSms {
         runCatching {
             val app = context.applicationContext
             // Nothing can be scheduled before the archive exists; do not create it just to find that out.
-            if (scheduler == null && !app.getDatabasePath(ArchiveRuntime.DB_NAME).exists()) return
+            if (scheduler == null && !ArchiveRuntime.exists(app)) return
             val sched = scheduler ?: scheduler(app)
+            // A locked archive is a temporary empty one: do not cancel the real alarm because of it.
+            if (scheduler == null && ArchiveRuntime.isLocked()) return
             recover(sched)
             val alarms = app.getSystemService(AlarmManager::class.java) ?: return
             val pi = alarmIntent(app)
