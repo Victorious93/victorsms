@@ -1,0 +1,37 @@
+# Victorious Framework · VictorSMS — starter compose file for three mautrix bridges on YOUR homeserver host.
+# Steps and edits are in docs/BRIDGES.md ("Quick path with Docker Compose"). Nothing here runs by itself.
+# The bridges are AGPL-3.0 and run server-side only; VictorSMS never links or ships them.
+# Pin image tags (for example :v0.12.0) once a setup works, instead of :latest.
+
+services:
+  bridges-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mautrix
+      # Set BRIDGES_DB_PASSWORD in a .env file next to this file; never commit it.
+      POSTGRES_PASSWORD: ${BRIDGES_DB_PASSWORD:?set BRIDGES_DB_PASSWORD in .env}
+    volumes:
+      - ./postgres:/var/lib/postgresql/data
+      - ./init-dbs.sql:/docker-entrypoint-initdb.d/init-dbs.sql:ro
+
+  whatsapp:
+    image: dock.mau.dev/mautrix/whatsapp:latest
+    restart: unless-stopped
+    depends_on: [bridges-db]
+    volumes:
+      - ./whatsapp:/data
+
+  telegram:
+    image: dock.mau.dev/mautrix/telegram:latest
+    restart: unless-stopped
+    depends_on: [bridges-db]
+    volumes:
+      - ./telegram:/data
+
+  signal:
+    image: dock.mau.dev/mautrix/signal:latest
+    restart: unless-stopped
+    depends_on: [bridges-db]
+    volumes:
+      - ./signal:/data
