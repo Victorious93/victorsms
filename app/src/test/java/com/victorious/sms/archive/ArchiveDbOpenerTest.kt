@@ -124,6 +124,28 @@ class ArchiveDbOpenerTest {
         assertEquals(3L, messages(archiveOf(o)))
     }
 
+    @Test fun failureOpeningTheFinalCopyKeepsTheOriginalForTheNextStart() {
+        seedPlain(3)
+        val before = plain.readBytes()
+        var failFinalOpen = true
+        val transientEngine = object : ArchiveDbEngine by engine {
+            override fun open(file: File, key: ByteArray): OpenDb {
+                if (file == enc && failFinalOpen) throw IllegalStateException("synthetic final-open failure")
+                return engine.open(file, key)
+            }
+        }
+        val opener = ArchiveDbOpener(dbDir, quarantine, transientEngine, KeyVault(keyFile, wrapper)) { t0 }
+        assertTrue(runCatching { opener.open() }.exceptionOrNull() is IllegalStateException)
+        assertTrue("keep the source until the promoted file opens", plain.exists())
+        assertArrayEquals(before, plain.readBytes())
+
+        failFinalOpen = false
+        val retry = opener.open()
+        assertTrue(retry is ArchiveDbOpener.Outcome.Encrypted)
+        assertEquals(3L, messages(archiveOf(retry)))
+        assertFalse(plain.exists())
+    }
+
     @Test fun aCrashAfterTheSwapLeavesLeftoversThatTheNextStartDeletes() {
         seedPlain(3)
         val bytes = plain.readBytes()
