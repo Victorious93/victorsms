@@ -65,8 +65,24 @@ class DraftHandoffTest {
     @Test fun ownerSendSubmitsAtMostOnce() { val h = fresh(); h.deliver(dca, p("c"), 1000) { }; var n = 0
         repeat(3) { h.approve("c", 1500) { n++; DraftState.SUBMITTED to null } }; assertEquals(1, n); assertEquals(DraftState.SUBMITTED, h.status(dca, "c", 1500)) }
 
-    @Test fun declineSendsNothingAndBlocksALaterApprove() { val h = fresh(); h.deliver(dca, p("d"), 1000) { }; h.decline("d"); var n = 0
+    @Test fun declineSendsNothingAndBlocksALaterApprove() { val h = fresh(); h.deliver(dca, p("d"), 1000) { }; h.decline("d") { 1200 }; var n = 0
         h.approve("d", 1500) { n++; DraftState.SUBMITTED to null }; assertEquals(0, n); assertEquals(DraftState.DECLINED, h.status(dca, "d", 1500)) }
+
+    @Test fun declineOnAnExpiredReviewKeepsTheExpiredOutcomeAfterReload() {
+        val store = MemoryPendingStore()
+        val h = DraftHandoff
+        h.attachStore(store, 1000)
+        val id = "late-decline"
+        assertEquals(DraftHandoff.Result.Accepted(id, DraftState.RECEIVED),
+            h.deliver(dca, p(id).put("expiresMs", 2000), 1000) { })
+        // The review is still open, and no status poll has classified it yet.
+        assertFalse(h.decline(id, dca.packageName) { 2000 })
+        h.attachStore(store, 2001)
+        assertEquals(DraftState.DECLINED, h.status(dca, id, 2001))
+        assertEquals(DraftHandoff.EXPIRED_DETAIL, h.get(dca, id)?.detail)
+        assertTrue(h.pending(2001).isEmpty())
+        h.approve(id, 2001) { error("An expired draft must not reach the delivery callback") }
+    }
 
     @Test fun expiredDraftCannotBeSent() { val h = fresh(); h.deliver(dca, p("e").put("expiresMs", 2000), 1000) { }; var n = 0
         h.approve("e", 5000) { n++; DraftState.SUBMITTED to null }; assertEquals(0, n) }

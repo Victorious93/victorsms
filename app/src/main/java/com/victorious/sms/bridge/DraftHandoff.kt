@@ -234,14 +234,17 @@ object DraftHandoff {
         }
     }
 
-    fun decline(id: String, callerPackage: String? = null) {
-        val d = find(id, callerPackage) ?: return
-        synchronized(d) {
-            if (d.state != DraftState.RECEIVED || d.detail == IN_FLIGHT) return
+    /** Returns true only for a new owner decline before the review deadline. */
+    fun decline(id: String, callerPackage: String? = null, clock: () -> Long = { System.currentTimeMillis() }): Boolean {
+        val d = find(id, callerPackage) ?: return false
+        return synchronized(d) {
+            if (d.state != DraftState.RECEIVED || d.detail == IN_FLIGHT) return@synchronized false
+            val ownerDeclined = clock() < d.expiresAtMs
             d.state = DraftState.DECLINED
-            d.detail = OWNER_DECLINED_DETAIL
+            d.detail = if (ownerDeclined) OWNER_DECLINED_DETAIL else EXPIRED_DETAIL
             persist(d)
             changes.update { it + 1 }
+            ownerDeclined
         }
     }
 

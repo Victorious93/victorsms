@@ -166,7 +166,7 @@ class ReviewedDraftConsentInstrumentedTest {
             result(ask(DraftCapability.OP_FROM_ARCHIVE, args, now), "received")
             assertEquals(listOf("+12025550142"), prompts.single().to)
             assertEquals("Synthetic reply for review only", prompts.single().body)
-            DraftHandoff.decline(draftId, actor.packageName)
+            assertTrue(DraftHandoff.decline(draftId, actor.packageName) { now })
 
             // Clear the singleton's in-memory queue, then reopen durable preferences as a new store instance.
             DraftHandoff.attachStore(MemoryPendingStore(), now + 1)
