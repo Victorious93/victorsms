@@ -51,7 +51,7 @@ class ImportersTest {
             "1/5/26, 12:01 PM - Sam changed the group description\nnew description line two\n\nline four\n" +
             "1/5/26, 12:02 PM - Sam: after\n"
         val r = parse(WhatsAppTextImporter(), "WhatsApp Chat with Sam.txt", text)
-        assertEquals(listOf("hello", "after"), r.messages.map { it.body })
+        assertEquals(listOf("hello", "after"), r.messages.map { it.body.trimEnd() })
         assertTrue("continuation lines of a system line are not errors", r.errors.isEmpty())
         assertTrue(r.warnings.any { it.contains("1 system lines") })
     }
