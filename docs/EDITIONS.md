@@ -43,3 +43,4 @@ Since 15 December 2026:
 
 - The Matrix Rust SDK dominates and cannot be shrunk from here. A smaller Matrix client would mean a
   different SDK, which is a larger decision.
+- **Importers for Signal, Messenger and Instagram exports** (15 December 2026): no new dependency and no third-party code. They read the published output shape of signalbackup-tools (GPL-3.0) and signal-export (AGPL-3.0), which are separate programs the owner runs on a computer; nothing of either is bundled, copied or linked, so neither licence applies to VictorSMS.

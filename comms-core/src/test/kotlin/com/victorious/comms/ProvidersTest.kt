@@ -16,9 +16,9 @@ class ProvidersTest {
     }
 
     @Test fun unknownAndEmptyLabelsGetNothing() {
-        assertSame(Capabilities.NONE, Providers.of("signal"))
+        assertSame(Capabilities.NONE, Providers.of("viber"))
         assertSame(Capabilities.NONE, Providers.of(""))
-        assertFalse(Providers.of("signal").canImport)
+        assertFalse(Providers.of("viber").canImport)
     }
 
     @Test fun legacySmsBackupLabelIsSms() {
@@ -26,7 +26,7 @@ class ProvidersTest {
     }
 
     @Test fun importOnlyLabelsCanImportButNeverSend() {
-        for (p in listOf("whatsapp", "textnow", "telegram", "paste", "zip")) {
+        for (p in listOf("whatsapp", "textnow", "telegram", "signal", "messenger", "instagram", "paste", "zip")) {
             val c = Providers.of(p)
             assertTrue("$p imports", c.canImport)
             assertFalse("$p must not send", c.canSend)
@@ -52,7 +52,7 @@ class ProvidersTest {
     }
 
     @Test fun refusalOnUnknownProviderEvenWithAGoodBody() {
-        assertNotNull(Providers.refusal("signal", "hello"))
+        assertNotNull(Providers.refusal("viber", "hello"))
     }
 
     @Test fun blankBodyIsRefusedOnASendableProvider() {
