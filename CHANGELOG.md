@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added (connect chat networks from the app, 15 December 2026)
+
+- Gap report item "bridges breadth". **Settings → Connect chat networks (bridges)**: for WhatsApp, Telegram, Signal, Google Messages, Discord, Instagram and Messenger, check that the bridge bot exists on your homeserver, open your private chat with it (reusing the one in `m.direct`, or creating one with only the bot invited), and send `help`, `login` or (WhatsApp) `login phone` with one tap. The bot name defaults to the mautrix name on your server and can be changed.
+- Only the listed commands can be sent from the setup screen, only on a tap, and only to your own homeserver with your account's token (never logged). Bot ids and room ids are checked before use.
+- `pc/bridges/`: a Docker Compose starter for the WhatsApp, Telegram and Signal bridges with one PostgreSQL, and a "Quick path" section in `docs/BRIDGES.md`.
+- VictorSMS still does not show pictures in Matrix chats, so QR-only sign-ins (Signal, Google Messages) need another Matrix client for now; WhatsApp and Telegram can sign in with text codes.
+- New BridgeSetupTest (plain JVM). **Not tested against a real homeserver or bridge**, and the compose starter has not been run end to end.
 ### Added (review Twilio sends with no known outcome, 15 December 2026)
 
 - Provider audit gap 4, last part. The Twilio screen now shows **Sends with no known outcome: N** when an alias text's answer was lost in the last 7 days.

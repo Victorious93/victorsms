@@ -1,0 +1,5 @@
+.env
+postgres/
+whatsapp/
+telegram/
+signal/

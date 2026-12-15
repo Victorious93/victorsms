@@ -78,6 +78,7 @@ class MainActivity : ComponentActivity() {
                             onPairedPhones = { nav.navigate("paired_phones") },
                             extra = listOf(
                                 "SIP / VoIP (own server)" to { nav.navigate("sip") },
+                                "Connect chat networks (bridges)" to { nav.navigate("bridge_setup") },
                                 "Email accounts" to { nav.navigate("mail_accounts") },
                                 "Email outbox" to { nav.navigate("mail_outbox") },
                                 "Scheduled texts" to { nav.navigate("scheduled") },
@@ -211,6 +212,12 @@ class MainActivity : ComponentActivity() {
                         com.victorious.sms.ui.screens.MailComposeScreen(acc, e.arguments?.getString("mode").orEmpty(), Uri.decode(e.arguments?.getString("ref").orEmpty()).takeIf { it != "-" }.orEmpty()) { nav.popBackStack() }
                     }
                     composable("help") { HelpScreen { nav.popBackStack() } }
+                    composable("bridge_setup") {
+                        com.victorious.sms.ui.screens.BridgeSetupScreen(
+                            onOpenRoom = { acc, id -> nav.navigate("room/" + Uri.encode(acc) + "/" + Uri.encode(id)) },
+                            onHelp = { nav.navigate("help") },
+                        ) { nav.popBackStack() }
+                    }
                 }
             }
         }
