@@ -56,7 +56,7 @@ object PcLlm {
     }
 }
 
-/** TTS: POST {ttsUrl} {"text","voice"} -> audio (wav/mp3). Saved to files/voice_notes/. */
+/** TTS: POST {ttsUrl} {"text","voice"} -> audio (wav/mp3). Saved encrypted in files/voice_notes/. */
 object PcTts {
     fun synthesize(context: Context, s: PcSettings, voice: ConsentedVoice, text: String): File {
         require(s.ttsUrl.startsWith("http")) { "Set the PC voice URL in Settings → Assistant & persona" }
@@ -67,10 +67,18 @@ object PcTts {
             c.outputStream.use { it.write(JSONObject().put("text", text).put("voice", voice.pcVoiceId).toString().toByteArray()) }
             if (c.responseCode != 200) throw IllegalStateException("Voice endpoint returned HTTP ${c.responseCode}")
             val ext = if (c.contentType?.contains("mpeg") == true) "mp3" else "wav"
-            val dir = File(context.filesDir, "voice_notes").apply { mkdirs() }
-            val f = File(dir, "note_${System.currentTimeMillis()}.$ext")
-            c.inputStream.use { inp -> f.outputStream().use { inp.copyTo(it) } }
-            return f
+            val audio = java.io.ByteArrayOutputStream()
+            c.inputStream.use { inp ->
+                val buf = ByteArray(8192)
+                while (true) {
+                    val n = inp.read(buf)
+                    if (n < 0) break
+                    audio.write(buf, 0, n)
+                    check(audio.size() <= VoiceNotes.MAX_BYTES) { "The voice note is larger than expected." }
+                }
+            }
+            // Stored encrypted (see VoiceNotes); play or share through VoiceNotes.playable.
+            return VoiceNotes.save(context, "note_" + System.currentTimeMillis() + "." + ext, audio.toByteArray())
         } finally { c.disconnect() }
     }
 }

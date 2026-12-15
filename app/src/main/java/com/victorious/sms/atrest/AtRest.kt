@@ -28,7 +28,10 @@ object AtRest {
 
     fun keyDir(context: Context): File = context.applicationContext.noBackupFilesDir
 
-    fun dbKeys(context: Context) = KeyVault(File(keyDir(context), DB_KEY_FILE), wrapper())
+    fun dbKeys(context: Context) = keyVault(context, DB_KEY_FILE)
+
+    /** A wrapped random key kept in [keyDir] under [fileName]; each protected database has its own. */
+    fun keyVault(context: Context, fileName: String) = KeyVault(File(keyDir(context), fileName), wrapper())
 
     @Volatile private var fileCipher: FileCipher? = null
 
@@ -68,6 +71,9 @@ object AtRest {
         pf.protectInPlace(File(app.filesDir, "persona.txt"), Purpose.PERSONA)
         File(app.filesDir, "personas").listFiles()?.filter { it.isFile && !it.name.startsWith(".") }?.forEach { pf.protectInPlace(it, Purpose.PERSONA_LIBRARY) }
         pf.protectInPlace(File(app.filesDir, "voices.json"), Purpose.VOICES)
+        pf.protectInPlace(File(app.filesDir, "spam_sms.json"), Purpose.SPAM)
+        File(app.filesDir, "mms").listFiles()?.filter { it.isFile && it.name.endsWith(".pdu") }?.forEach { pf.protectInPlace(it, Purpose.MMS_RECOVERY) }
+        File(app.filesDir, "voice_notes").listFiles()?.filter { it.isFile && !it.name.startsWith(".") }?.forEach { pf.protectInPlace(it, Purpose.VOICE_NOTES) }
         File(app.filesDir, "originals").listFiles()?.filter { it.isFile && !it.name.startsWith(".") }?.forEach { pf.protectInPlace(it, Purpose.ORIGINALS) }
     }
 
@@ -79,6 +85,9 @@ object AtRest {
         const val PERSONA_LIBRARY = "persona-library"
         const val VOICES = "voices"
         const val ORIGINALS = "originals"
+        const val SPAM = "spam-folder"
+        const val MMS_RECOVERY = "mms-recovery"
+        const val VOICE_NOTES = "voice-notes"
     }
 }
 

@@ -27,11 +27,13 @@ class ArchiveDbOpener(
     private val quarantineDir: File,
     private val engine: ArchiveDbEngine,
     private val keys: KeyVault,
+    plainName: String = PLAIN_NAME,
+    encryptedName: String = ENCRYPTED_NAME,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    val plain = File(dbDir, PLAIN_NAME)
-    val encrypted = File(dbDir, ENCRYPTED_NAME)
-    val temporary = File(dbDir, ENCRYPTED_NAME + ".tmp")
+    val plain = File(dbDir, plainName)
+    val encrypted = File(dbDir, encryptedName)
+    val temporary = File(dbDir, encryptedName + ".tmp")
 
     sealed class Outcome {
         /** The archive is encrypted. [migrated]: a plaintext archive was converted now. [keptUnreadable]: an older encrypted copy that could not be unlocked was moved here. */

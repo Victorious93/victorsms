@@ -24,11 +24,7 @@ internal object CarrierMms {
 
     private fun store(ctx: Context): MmsSendStore = journal ?: synchronized(this) {
         journal ?: run {
-            val file = ctx.applicationContext.getDatabasePath("carrier_mms.db")
-            file.parentFile?.mkdirs()
-            val db = SQLiteDatabase.openOrCreateDatabase(file, null)
-            db.enableWriteAheadLogging()
-            MmsSendStore(AndroidSqlDb(db)).also { journal = it }
+            MmsSendStore(com.victorious.sms.atrest.ProtectedJournals.open(ctx, com.victorious.sms.atrest.ProtectedJournals.Kind.MMS).sql).also { journal = it }
         }
     }
 
