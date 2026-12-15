@@ -17,6 +17,7 @@ import com.victorious.sms.ui.screens.AuditLogScreen
 import com.victorious.sms.ui.screens.ConnectedAppsScreen
 import com.victorious.sms.ui.screens.CarrierSmsActivityScreen
 import com.victorious.sms.ui.screens.ImportWizardScreen
+import com.victorious.sms.ui.screens.ArchiveSearchScreen
 import com.victorious.sms.ui.screens.SavedConversationScreen
 import com.victorious.sms.ui.screens.SavedConversationsScreen
 import com.victorious.sms.ui.screens.ScheduledTextsScreen
@@ -85,6 +86,7 @@ class MainActivity : ComponentActivity() {
                                 "Incoming SMS notifications" to { IncomingSmsNotifications.openSettings(this@MainActivity) },
                                 "Drafts to review" to { nav.navigate("pending_drafts") },
                                 "Saved conversations (import)" to { nav.navigate("saved") },
+                                "Search saved messages" to { nav.navigate("search") },
                                 "Blocking & spam" to { nav.navigate("blocking") },
                                 "Spam folder" to { nav.navigate("spam") },
                                 "Caller lookup" to { nav.navigate("lookup") },
@@ -105,6 +107,23 @@ class MainActivity : ComponentActivity() {
                             onOpen = { nav.navigate("saved/$it") },
                             onImport = { nav.navigate("import/-1") },
                             onBack = { nav.popBackStack() },
+                            onSearch = { nav.navigate("search") },
+                        )
+                    }
+                    composable("search") {
+                        ArchiveSearchScreen(
+                            onOpen = { conv, msg -> nav.navigate("saved/$conv/at/$msg") },
+                            onBack = { nav.popBackStack() },
+                        )
+                    }
+                    composable("saved/{id}/at/{msg}") { e ->
+                        val cid = e.arguments?.getString("id")?.toLongOrNull() ?: -1L
+                        SavedConversationScreen(
+                            cid,
+                            onUpdate = { nav.navigate("import/$cid") },
+                            onBack = { nav.popBackStack() },
+                            onSchedule = { nav.navigate("scheduled/$cid") },
+                            focusMessage = e.arguments?.getString("msg")?.toLongOrNull(),
                         )
                     }
                     composable("saved/{id}") { e ->
