@@ -23,6 +23,7 @@ other network (SMS/RCS, WhatsApp, Signal, Telegram, and so on) shows up as Matri
 - The app treats bridged rooms as regular Matrix rooms and reads the bridge/network metadata
   (`m.bridge` / `uk.half-shot.bridge` state) to show network icons and capabilities.
 - Bridge login/management goes through each bridge's bot room or provisioning API.
+- **Guided setup (implemented 15 December 2026; unit-tested; not tested against a homeserver or bridge):** Settings → Connect chat networks (`BridgeSetupScreen`, `BridgeSetup`, `BridgeSetupApi`). Per network: `GET /profile` checks the bot exists; the bot DM comes from `m.direct` or `POST /createRoom` (`trusted_private_chat`, only the bot invited) and is recorded in `m.direct`; one listed command (`help`, `login`, WhatsApp `login phone`) is sent with `PUT /send/m.room.message` on a tap. Own homeserver and token only. Server starter: `pc/bridges/docker-compose.yml` (WhatsApp, Telegram, Signal, PostgreSQL). Pictures are not rendered in Matrix rooms yet, so QR-only logins need another client.
 
 ## 3. EXTERNAL_NODE bridge (Android Messenger)
 

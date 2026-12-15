@@ -109,6 +109,16 @@ not decide or run fleet actions itself.
 2. Each row has a badge: **SMS**, **Matrix**, or the bridged network (**WhatsApp**, **Telegram**,
    **Signal**, **Messenger**, **Instagram**, **Discord**, **Google Messages**).
 3. Bridged networks need mautrix bridges on your homeserver; see `docs/BRIDGES.md`.
+
+### Connect chat networks
+
+**Settings → Connect chat networks (bridges)** walks you through each network once its mautrix bridge
+runs on your homeserver (WhatsApp, Telegram and Signal have a Docker Compose starter in `pc/bridges/`).
+For each network: **Check bridge** (is the bot there?), **Open chat** (your private chat with the bot),
+then tap **login** (WhatsApp: **login phone** for an 8-character code you type in WhatsApp under
+Linked devices). The bot answers in that chat. Nothing is sent without a tap. VictorSMS cannot show
+QR pictures in Matrix chats yet, so Signal and Google Messages need another Matrix client to scan the
+code (built, not tested against a real homeserver or bridge).
    `[screenshot: unified inbox]`
 
 ### Bots: assistant, bridge, voice (planned)
