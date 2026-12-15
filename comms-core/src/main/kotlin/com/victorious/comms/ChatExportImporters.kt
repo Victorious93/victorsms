@@ -214,3 +214,73 @@ class MessengerJsonImporter : Importer {
         }
     }
 }
+
+/**
+ * Google Voice text threads from Google Takeout (Voice/Calls/"Name - Text - 2021-03-04T12_34_56Z.html", 15 December 2026).
+ * Written from the published shape of the file: one `<div class="message">` per text with `<abbr class="dt" title="ISO time with offset">`,
+ * `<cite class="sender vcard"><a class="tel" href="tel:+number"><abbr class="fn">Name</abbr></a></cite>` and `<q>text</q>`.
+ * Takeout labels your own messages "Me", which is read as sent by you. The time carries its offset, so no zone is assumed.
+ * Read with regular expressions, not an XML parser, so there is no entity or DTD handling to attack. Bodies are never logged;
+ * errors name the message number only. Not checked against a real Takeout export.
+ */
+class GoogleVoiceHtmlImporter : Importer {
+    override val id = "google-voice-html"
+    override val label = "Google Voice text thread (Google Takeout .html)"
+
+    private val message = Regex("""<div\s+class="message"[^>]*>(.*?)</div>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+    private val dt = Regex("""<abbr\s+class="dt"\s+title="([^"]*)"""", RegexOption.IGNORE_CASE)
+    private val tel = Regex("""<a\s+class="tel"\s+href="tel:([^"]*)"""", RegexOption.IGNORE_CASE)
+    private val fn = Regex("""<abbr\s+class="fn"[^>]*>(.*?)</abbr>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+    private val q = Regex("""<q>(.*?)</q>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+    private val br = Regex("""<br\s*/?>""", RegexOption.IGNORE_CASE)
+    private val tag = Regex("""<[^>]*>""")
+    private val numeric = Regex("""&#(x[0-9a-fA-F]{1,6}|\d{1,7});""")
+
+    override fun sniff(input: ImportInput): Int {
+        val head = input.text.take(200_000)
+        return if (head.contains("hChatLog") && message.containsMatchIn(head)) 94 else 0
+    }
+
+    override fun parse(input: ImportInput, options: ParseOptions): ParseResult {
+        val errors = ArrayList<ParseError>()
+        val msgs = ArrayList<RawMessage>()
+        var n = 0
+        for (m in message.findAll(input.text)) {
+            n++
+            val block = m.groupValues[1]
+            val rawTime = dt.find(block)?.groupValues?.get(1)
+            val ms = rawTime?.let { runCatching { java.time.OffsetDateTime.parse(it) }.getOrNull() }
+            val body = q.find(block)?.groupValues?.get(1)?.let { text(it) }
+            if (ms == null || body == null) { errors.add(ParseError(n, "Message $n has no readable time or text.")); continue }
+            val name = fn.find(block)?.groupValues?.get(1)?.let { text(it) }.orEmpty()
+            val number = tel.find(block)?.groupValues?.get(1)?.trim().orEmpty()
+            val mine = name.equals("Me", ignoreCase = true)
+            val fractional = rawTime.contains('.')
+            msgs.add(
+                RawMessage(
+                    if (mine) "Me" else name.ifBlank { number },  // one file is one thread, so no counterpart
+                    if (mine) Direction.OUT else Direction.IN,
+                    body, ms.toInstant().toEpochMilli(), if (fractional) 1L else 1000L,
+                    sourceLine = n,
+                ),
+            )
+        }
+        if (n == 0) errors.add(ParseError(0, "No messages found."))
+        val warnings = ArrayList<String>()
+        warnings.add("Pictures, voice notes and call records in the Takeout are not imported, only the text.")
+        val title = input.name.substringBeforeLast('.').substringBefore(" - Text - ").trim().takeIf { it.isNotEmpty() }
+        return ParseResult(id, "googlevoice", null, msgs, errors, warnings, titleGuess = title)
+    }
+
+    private fun text(html: String): String =
+        decode(tag.replace(br.replace(html, "\n"), "")).trim()
+
+    private fun decode(s: String): String {
+        val a = numeric.replace(s) { r ->
+            val v = r.groupValues[1]
+            val cp = if (v.startsWith("x")) v.substring(1).toIntOrNull(16) else v.toIntOrNull()
+            if (cp != null && Character.isValidCodePoint(cp)) String(Character.toChars(cp)) else r.value
+        }
+        return a.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&nbsp;", " ").replace("&amp;", "&")
+    }
+}
