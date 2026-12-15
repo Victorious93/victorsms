@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added (Signal, Messenger and Instagram importers, 15 December 2026)
+
+- Roadmap item 2: three more readers in the import wizard, all saved into the (encrypted) archive and the encrypted originals store like every other import. Nothing here turns on a grant, an automation or remote control, and imported history never causes replies.
+- **Signal, as text** (two tools that read Signal on your own computer): signalbackup-tools "--exporttxt" files ([2023-07-10 01:23] <alice> text, attachment lines, service lines skipped) and signal-export Markdown ([2019-05-29, 15:04] Me: text, attachment links pulled out of the text; "Me" is read as you, because that is how the tool marks sent messages). Times have no zone, so the chosen zone is assumed and said so. Attachment files are not imported, only their names. Reaction notes that the exporter appends stay in the text and are reported.
+- **Facebook Messenger and Instagram** "Download your information" JSON (message_1.json and so on, or the ZIP): sender, exact millisecond time, text, attachment names, shared links. Facebook's older broken character encoding (an accented letter or emoji written as several characters) is repaired only when it decodes cleanly, otherwise the text is kept as written. Calls, group changes, unsent messages and reactions are counted and skipped. The file does not say which person is you, so the wizard asks.
+- **Not supported, on purpose:** Signal's own encrypted .backup files (decrypting them means re-implementing Signal's AGPL backup format; use signalbackup-tools to export text or SMS-style XML instead, VictorSMS reads those), Signal Desktop's own export format (not checked against a real export), HTML exports, iMessage chat.db, and Instagram/Facebook HTML downloads. signalbackup-tools "--exportxml" produces SMS Backup & Restore XML, which already imports, but as an SMS conversation.
+- New provider labels signal, messenger and instagram (import only; VictorSMS cannot send on them). ZIPs now also read .md files.
+- 11 new JVM tests in ChatExportImportersTest with synthetic fixtures, including detection against WhatsApp, a ZIP, and the real import engine. Not checked against a real Signal, Facebook or Instagram export.
+
 ### Added (stored data encrypted on this phone, 14 December 2026)
 
 - Roadmap item 6 (at-rest part): the **conversation archive is now encrypted** with SQLCipher for Android 4.21.0 (AES-256). That covers every saved message, the search index, follow-up reminders, scheduled texts, import records and the assistant request log. The database key is 32 random bytes, wrapped by an AES-GCM key in the Android Keystore that does not need a screen unlock, so reminders, scheduled texts and SMS intake keep working in the background. The wrapped key lives in the app's no-backup folder. The key is never logged, shown, exported or backed up, and there is no key export or recovery.
