@@ -4,13 +4,12 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Base64
+import com.victorious.sms.atrest.AtRest
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.nio.file.FileAlreadyExistsException
-import java.nio.file.Files
-import java.nio.file.StandardOpenOption
 import java.util.zip.ZipInputStream
 
 /**
@@ -26,9 +25,11 @@ import java.util.zip.ZipInputStream
 class PersonaStore(private val context: Context) {
     private val file = File(context.filesDir, "persona.txt")
     private val libraryDir = File(context.filesDir, "personas")
+    // Persona text and saved copies are AES-256-GCM encrypted at rest (key wrapped by the Android Keystore).
+    private val pf = AtRest.protectedFiles(context)
     private val max = 200_000
 
-    fun text(): String = runCatching { file.readText() }.getOrDefault("")
+    fun text(): String = runCatching { pf.readText(file, AtRest.Purpose.PERSONA) }.getOrNull().orEmpty()
     fun clear() { file.delete() }
 
     /** Imports .md/.txt/.json/.csv directly, or text-like entries from a .zip. Returns chars added. */
@@ -52,7 +53,7 @@ class PersonaStore(private val context: Context) {
                 added.append("\n\n# ").append(name).append('\n').append(input.readBytes().toString(Charsets.UTF_8).take(max))
             }
         }
-        file.writeText((text() + added).takeLast(max))
+        pf.writeText(file, AtRest.Purpose.PERSONA, (text() + added).takeLast(max))
         return added.length
     }
 
@@ -74,7 +75,8 @@ class PersonaStore(private val context: Context) {
     /** True when some saved persona already has exactly this content. */
     fun isContentAlreadySaved(content: String): Boolean {
         if (!libraryDir.isDirectory) return false
-        return libraryDir.listFiles()?.any { runCatching { it.readText() }.getOrDefault("") == content } == true
+        return libraryDir.listFiles()?.filter { it.isFile && !it.name.startsWith(".") }
+            ?.any { runCatching { pf.readText(it, AtRest.Purpose.PERSONA_LIBRARY) }.getOrNull() == content } == true
     }
 
     /**
@@ -89,7 +91,7 @@ class PersonaStore(private val context: Context) {
         if (active.isNotBlank() && !isContentAlreadySaved(active)) {
             autosavedAs = preserveBeforeSwitch(label, active)
         }
-        file.writeText(target.takeLast(max))
+        pf.writeText(file, AtRest.Purpose.PERSONA, target.takeLast(max))
         return SwitchResult(autosavedAs)
     }
 
@@ -116,12 +118,12 @@ class PersonaStore(private val context: Context) {
     private fun readSaved(label: String): String? {
         val f = libraryFile(label)
         if (!f.isFile) return null
-        return runCatching { f.readText() }.getOrNull()
+        return runCatching { pf.readText(f, AtRest.Purpose.PERSONA_LIBRARY) }.getOrNull()
     }
 
     private fun writeSaved(label: String, content: String) {
         libraryDir.mkdirs()
-        libraryFile(label).writeText(content.takeLast(max))
+        pf.writeText(libraryFile(label), AtRest.Purpose.PERSONA_LIBRARY, content.takeLast(max))
     }
 
     private fun preserveBeforeSwitch(target: String, content: String): String {
@@ -133,7 +135,7 @@ class PersonaStore(private val context: Context) {
             if (label == target) continue
             try {
                 // Check and create in one filesystem operation, never truncate an occupied slot.
-                Files.write(libraryFile(label).toPath(), bytes, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)
+                pf.writeNew(libraryFile(label), AtRest.Purpose.PERSONA_LIBRARY, bytes)
                 return label
             } catch (_: FileAlreadyExistsException) {
                 // Preserve it and try another label. Other I/O failures stop the switch.
@@ -199,9 +201,10 @@ data class ConsentedVoice(
 /** Consent gate: voice notes can only use voices registered here with a declaration. */
 class VoiceRegistry(context: Context) {
     private val file = File(context.filesDir, "voices.json")
+    private val pf = AtRest.protectedFiles(context)
 
     fun all(): List<ConsentedVoice> = runCatching {
-        val a = JSONArray(file.readText())
+        val a = JSONArray(pf.readText(file, AtRest.Purpose.VOICES) ?: "[]")
         (0 until a.length()).map { a.getJSONObject(it) }.map {
             ConsentedVoice(it.getString("id"), it.getString("label"), VoiceOwnership.valueOf(it.getString("own")),
                 it.optString("from"), it.optString("note"), it.optLong("at"))
@@ -219,7 +222,7 @@ class VoiceRegistry(context: Context) {
 
     fun remove(id: String) = save(all().filter { it.pcVoiceId != id })
 
-    private fun save(list: List<ConsentedVoice>) = file.writeText(JSONArray().apply {
+    private fun save(list: List<ConsentedVoice>) = pf.writeText(file, AtRest.Purpose.VOICES, JSONArray().apply {
         list.forEach { put(JSONObject().put("id", it.pcVoiceId).put("label", it.label).put("own", it.ownership.name)
             .put("from", it.consentFrom).put("note", it.consentNote).put("at", it.declaredAtMs)) }
     }.toString())
