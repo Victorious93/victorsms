@@ -119,7 +119,7 @@ fun BridgeSetupScreen(onOpenRoom: (accountId: String, roomId: String) -> Unit, o
             }
         }
         Text("The chat with each bot is a normal Matrix room on your server. Codes and sign-in steps appear there, so " +
-            "keep the room private. VictorSMS does not show pictures in Matrix chats yet: for a QR code, use another Matrix client.",
+            "keep the room private. A QR code shows as a picture there: tap it to enlarge it. It has to be scanned by the app on a different phone, because a phone cannot scan its own screen.",
             fontSize = 12.sp)
         }
     }

@@ -117,9 +117,19 @@ not decide or run fleet actions itself.
 runs on your homeserver (WhatsApp, Telegram and Signal have a Docker Compose starter in `pc/bridges/`).
 For each network: **Check bridge** (is the bot there?), **Open chat** (your private chat with the bot),
 then tap **login** (WhatsApp: **login phone** for an 8-character code you type in WhatsApp under
-Linked devices). The bot answers in that chat. Nothing is sent without a tap. VictorSMS cannot show
-QR pictures in Matrix chats yet, so Signal and Google Messages need another Matrix client to scan the
-code (built, not tested against a real homeserver or bridge).
+Linked devices). The bot answers in that chat. Nothing is sent without a tap. Signal and Google
+Messages pair by QR code: the code shows as a picture in the bot chat; tap it to see it full screen and
+scan it with the app on another phone, because a phone cannot scan its own screen (built, not tested
+against a real homeserver or bridge).
+
+### Pictures in Matrix chats
+
+Images in Matrix and bridged chats (for example photos from WhatsApp) now show in the chat instead of
+a file name. They are downloaded through the Matrix SDK, which also decrypts them in encrypted rooms,
+only when the message is on screen; a server thumbnail is used when there is one. Tap a picture to see
+it full screen. Pictures over 20 MB, or with more than 50 million pixels, are not shown. Decoded
+pictures are kept in memory only, never saved by VictorSMS (built, not tested against a real
+homeserver).
    `[screenshot: unified inbox]`
 
 ### Bots: assistant, bridge, voice (planned)
