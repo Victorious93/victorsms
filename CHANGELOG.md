@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added (follow-up reminders, 14 December 2026)
+
+- Roadmap item 6 (first part): "remind me if nobody replied". On a saved conversation, pick 4 hours, 1 day, 3 days or 1 week. When it comes due, if nothing was received in that conversation since you set it, you get one notification ("No reply yet from …"; the lock screen shows only "Follow-up reminder"). If a reply arrived, nothing is shown. A reminder that is due late is still shown.
+- It only reminds you. It never sends, drafts or replies, and is not an automation trigger. One reminder per conversation, at most 100 open. Cancel or dismiss it on the conversation screen. If notifications are off, the fired reminder stays visible there.
+- No new permission: an inexact alarm, re-armed after a reboot or app update. The archive gains a table (schema version 5); existing archives migrate and keep everything. Deleting a conversation deletes its reminders.
+- 18 new tests: FollowUpsTest (12, comms-core), FollowUpRemindersTest (6, Robolectric). Not run on a phone: no real alarm has fired and no notification has been seen on a screen. There is no list of all reminders yet, and no repeating reminders.
+
 ### Changed (app theme aligned with the fleet theme, 14 December 2026)
 
 - The built-in dark theme now uses the fleet base **#0B0F1A** instead of #16181C, for the app background, the window and the status and navigation bars. Primary stays **#00E5FF** and secondary **#FF2BD6**; the tertiary colour is now #FF2BD6 as well (it was a default purple).
