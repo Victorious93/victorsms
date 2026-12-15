@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Victorious Framework. Android 12+ backup and device-to-device transfer rules.
+  Backup stays off (android:allowBackup="false"), but on Android 12 and later that attribute does not stop device-to-device
+  transfer, so the archive and the files encrypted with it are excluded explicitly. They could not be read on another phone
+  anyway: the Keystore key that unlocks them never leaves this one. The wrapped keys live in no_backup, which is never copied.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="database" path="archive.db" />
+        <exclude domain="database" path="archive.db-wal" />
+        <exclude domain="database" path="archive.db-shm" />
+        <exclude domain="database" path="archive.db-journal" />
+        <exclude domain="database" path="archive-encrypted.db" />
+        <exclude domain="database" path="archive-encrypted.db-wal" />
+        <exclude domain="database" path="archive-encrypted.db-shm" />
+        <exclude domain="database" path="archive-encrypted.db-journal" />
+        <exclude domain="database" path="archive-encrypted.db.tmp" />
+        <exclude domain="file" path="originals/" />
+        <exclude domain="file" path="personas/" />
+        <exclude domain="file" path="persona.txt" />
+        <exclude domain="file" path="voices.json" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="database" path="archive.db" />
+        <exclude domain="database" path="archive.db-wal" />
+        <exclude domain="database" path="archive.db-shm" />
+        <exclude domain="database" path="archive.db-journal" />
+        <exclude domain="database" path="archive-encrypted.db" />
+        <exclude domain="database" path="archive-encrypted.db-wal" />
+        <exclude domain="database" path="archive-encrypted.db-shm" />
+        <exclude domain="database" path="archive-encrypted.db-journal" />
+        <exclude domain="database" path="archive-encrypted.db.tmp" />
+        <exclude domain="file" path="originals/" />
+        <exclude domain="file" path="personas/" />
+        <exclude domain="file" path="persona.txt" />
+        <exclude domain="file" path="voices.json" />
+    </device-transfer>
+</data-extraction-rules>

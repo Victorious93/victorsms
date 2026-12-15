@@ -65,7 +65,9 @@ object LiveArchive {
                 try {
                     val words = secrets()
                     if (words.none { it.isNotEmpty() && body.contains(it) }) {
-                        LiveIngest(ArchiveRuntime.get(app).archive).record(address, body, ts, direction, author)
+                        val handle = ArchiveRuntime.get(app)
+                        // Locked = a temporary in-memory archive; a copy saved there would vanish, so none is made.
+                        if (!ArchiveRuntime.isLocked()) LiveIngest(handle.archive).record(address, body, ts, direction, author)
                     }
                 } catch (_: Throwable) {
                     // Delivery and sending must never depend on the archive.

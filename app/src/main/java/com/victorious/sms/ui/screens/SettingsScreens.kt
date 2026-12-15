@@ -33,13 +33,39 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.LaunchedEffect
+import com.victorious.sms.archive.ArchiveRuntime
+import com.victorious.sms.atrest.AtRest
 import com.victorious.sms.bridge.BridgeSettings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.victorious.sms.bridge.OpGroup
 import com.victorious.sms.bridge.PairedApp
 import com.victorious.sms.bridge.PairingRegistry
 import com.victorious.sms.ui.theme.Charcoal
 import com.victorious.sms.ui.theme.Cyan
 import com.victorious.sms.ui.theme.Magenta
+
+/** The Settings line about how saved messages are stored. First line is the headline; the others explain a problem. */
+internal fun storageProtectionLines(status: ArchiveRuntime.Status?, filesKeyReplaced: Boolean): List<String> {
+    val out = ArrayList<String>()
+    when (status?.protection) {
+        null -> out.add("Stored messages: checking…")
+        ArchiveRuntime.Protection.ENCRYPTED -> out.add("Stored messages: encrypted on this phone")
+        ArchiveRuntime.Protection.NOT_YET_ENCRYPTED -> {
+            out.add("Stored messages: not encrypted yet")
+            out.add("Encrypting did not finish (" + (status.reason ?: "unknown reason") + "). Nothing was lost; VictorSMS tries again the next time it starts.")
+        }
+        ArchiveRuntime.Protection.LOCKED -> {
+            out.add("Stored messages: locked right now")
+            out.add("The phone's key store did not answer, so saved conversations cannot be opened until VictorSMS restarts. Nothing was deleted. Texts that arrive meanwhile are not copied into saved conversations.")
+        }
+        ArchiveRuntime.Protection.TEST_PLAINTEXT -> out.add("Stored messages: not encrypted (test build)")
+    }
+    if (status?.keptUnreadable == true) out.add("An earlier copy of your saved messages could not be unlocked (the phone's key store was reset). It is kept on this phone, unread; new messages are saved normally.")
+    if (filesKeyReplaced) out.add("Persona files and import originals saved before the key store was reset can no longer be read; new ones are protected again.")
+    return out
+}
 
 @Composable
 fun SettingsScreen(onConnectedApps: () -> Unit, onPairedPhones: () -> Unit = {}, extra: List<Pair<String, () -> Unit>> = emptyList(), onBack: () -> Unit) {
@@ -50,6 +76,20 @@ fun SettingsScreen(onConnectedApps: () -> Unit, onPairedPhones: () -> Unit = {},
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Settings", color = Cyan, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             TextButton(onClick = onBack) { Text("Back", color = Cyan) }
+        }
+        var storage by remember { mutableStateOf<ArchiveRuntime.Status?>(null) }
+        var filesKeyReplaced by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            withContext(Dispatchers.IO) {
+                storage = runCatching { ArchiveRuntime.protection(ctx) }.getOrNull()
+                filesKeyReplaced = AtRest.filesKeyWasReplaced(ctx)
+            }
+        }
+        storageProtectionLines(storage, filesKeyReplaced).forEachIndexed { i, line ->
+            Text(
+                line, color = if (i == 0) MaterialTheme.colorScheme.onBackground else Magenta, fontSize = if (i == 0) 14.sp else 12.sp,
+                modifier = Modifier.padding(top = if (i == 0) 4.dp else 2.dp),
+            )
         }
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
