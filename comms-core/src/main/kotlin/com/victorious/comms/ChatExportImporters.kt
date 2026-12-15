@@ -232,6 +232,7 @@ class GoogleVoiceHtmlImporter : Importer {
     private val tel = Regex("""<a\s+class="tel"\s+href="tel:([^"]*)"""", RegexOption.IGNORE_CASE)
     private val fn = Regex("""<abbr\s+class="fn"[^>]*>(.*?)</abbr>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
     private val q = Regex("""<q>(.*?)</q>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+    private val media = Regex("""<(img|audio|video)\b""", RegexOption.IGNORE_CASE)
     private val br = Regex("""<br\s*/?>""", RegexOption.IGNORE_CASE)
     private val tag = Regex("""<[^>]*>""")
     private val numeric = Regex("""&#(x[0-9a-fA-F]{1,6}|\d{1,7});""")
@@ -245,12 +246,15 @@ class GoogleVoiceHtmlImporter : Importer {
         val errors = ArrayList<ParseError>()
         val msgs = ArrayList<RawMessage>()
         var n = 0
+        var mediaOnly = 0
         for (m in message.findAll(input.text)) {
             n++
             val block = m.groupValues[1]
             val rawTime = dt.find(block)?.groupValues?.get(1)
             val ms = rawTime?.let { runCatching { java.time.OffsetDateTime.parse(it) }.getOrNull() }
             val body = q.find(block)?.groupValues?.get(1)?.let { text(it) }
+            // A picture or voice message has a time but no text: it is counted and left out, not reported as a parse error.
+            if (ms != null && body.isNullOrEmpty() && media.containsMatchIn(block)) { mediaOnly++; continue }
             if (ms == null || body == null) { errors.add(ParseError(n, "Message $n has no readable time or text.")); continue }
             val name = fn.find(block)?.groupValues?.get(1)?.let { text(it) }.orEmpty()
             val number = tel.find(block)?.groupValues?.get(1)?.trim().orEmpty()
@@ -268,6 +272,7 @@ class GoogleVoiceHtmlImporter : Importer {
         if (n == 0) errors.add(ParseError(0, "No messages found."))
         val warnings = ArrayList<String>()
         warnings.add("Pictures, voice notes and call records in the Takeout are not imported, only the text.")
+        if (mediaOnly > 0) warnings.add("$mediaOnly picture or media message(s) with no text were left out.")
         val title = input.name.substringBeforeLast('.').substringBefore(" - Text - ").trim().takeIf { it.isNotEmpty() }
         return ParseResult(id, "googlevoice", null, msgs, errors, warnings, titleGuess = title)
     }
