@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (Google Voice importer, 15 December 2026)
+
+- Roadmap item 2: the import wizard reads Google Voice text threads from Google Takeout ("Name - Text - date.html", or the ZIP). Your "Me" messages are read as sent by you, times keep their own offset, and only the text is imported (pictures, voicemail and call records are not). Read with regular expressions, not an XML parser. Saved into the encrypted archive like every other import; imported history never causes replies.
+- New import-only provider label googlevoice. Other HTML files are still not supported.
+- 4 new JVM tests (GoogleVoiceHtmlImporterTest) with a synthetic fixture, including detection, ZIP handling and re-import adding nothing. Not checked against a real Takeout export.
+
 ### Added (send journals, spam and voice notes encrypted, 15 December 2026)
 
 - Roadmap item 6, second part of at-rest protection. The **SMS and MMS send journals** (numbers, bodies, delivery state) are now SQLCipher files like the archive, each with its own Keystore-wrapped key. An older plain journal is copied, every table's row count compared, and only then replaced; the plain file is deleted only after that check. A lost key moves the unreadable journal aside (never deleted) and starts a new one; a Keystore that does not answer gives a temporary in-memory journal for that run (texts still send, their history is not kept) and the real journal opens again next start.
