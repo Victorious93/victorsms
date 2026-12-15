@@ -56,7 +56,7 @@ object PcLlm {
     }
 }
 
-/** TTS: POST {ttsUrl} {"text","voice"} -> audio (wav/mp3). Saved encrypted in files/voice_notes/. */
+/** TTS: POST {ttsUrl} {"text","voice","format":"mp3"} -> audio (mp3 preferred; wav also accepted). Saved encrypted in files/voice_notes/. */
 object PcTts {
     fun synthesize(context: Context, s: PcSettings, voice: ConsentedVoice, text: String): File {
         require(s.ttsUrl.startsWith("http")) { "Set the PC voice URL in Settings → Assistant & persona" }
@@ -64,9 +64,8 @@ object PcTts {
         c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 5_000; c.readTimeout = 180_000
         c.setRequestProperty("Content-Type", "application/json"); c.pcAuth(s)
         try {
-            c.outputStream.use { it.write(JSONObject().put("text", text).put("voice", voice.pcVoiceId).toString().toByteArray()) }
+            c.outputStream.use { it.write(JSONObject().put("text", text).put("voice", voice.pcVoiceId).put("format", "mp3").toString().toByteArray()) }
             if (c.responseCode != 200) throw IllegalStateException("Voice endpoint returned HTTP ${c.responseCode}")
-            val ext = if (c.contentType?.contains("mpeg") == true) "mp3" else "wav"
             val audio = java.io.ByteArrayOutputStream()
             c.inputStream.use { inp ->
                 val buf = ByteArray(8192)
@@ -78,7 +77,10 @@ object PcTts {
                 }
             }
             // Stored encrypted (see VoiceNotes); play or share through VoiceNotes.playable.
-            return VoiceNotes.save(context, "note_" + System.currentTimeMillis() + "." + ext, audio.toByteArray())
+            val bytes = audio.toByteArray()
+            // The header decides the type; the stated content type is only a fallback.
+            val ext = AudioBridge.sniff(bytes)?.ext ?: if (c.contentType?.contains("mpeg") == true) "mp3" else "wav"
+            return VoiceNotes.save(context, "note_" + System.currentTimeMillis() + "." + ext, bytes)
         } finally { c.disconnect() }
     }
 }

@@ -161,14 +161,23 @@ fun AssistantSettingsScreen(onBack: () -> Unit) {
     }
 }
 
-/** Draft + voice-note controls for a thread. Never sends: the draft goes into the composer. */
+/** Where a finished voice note can be sent from this screen. Each is a request for the owner to confirm; nothing is sent by itself. */
+sealed interface VoiceTarget {
+    /** Opens the MMS composer with the note attached; its review step and its Send MMS button are the confirmation. */
+    class Mms(val compose: (com.victorious.mail.AttachmentData) -> Unit) : VoiceTarget
+    /** Asks "Send this voice note to [roomName]?" first, then uploads it as a Matrix audio message. */
+    class Matrix(val roomName: String, val send: suspend (ByteArray) -> Unit) : VoiceTarget
+}
+
+/** Draft + voice-note controls for a thread. Never sends by itself: the draft goes into the composer, and a voice note leaves only after you confirm. */
 @Composable
-fun AssistBar(contact: String, history: () -> List<Pair<Boolean, String>>, draft: String, onDraft: (String) -> Unit) {
+fun AssistBar(contact: String, history: () -> List<Pair<Boolean, String>>, draft: String, voiceTarget: VoiceTarget? = null, onDraft: (String) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf<String?>(null) }
     var note by remember { mutableStateOf<File?>(null) }
+    var confirmRoom by remember { mutableStateOf(false) }
     val voices = remember { VoiceRegistry(ctx).all() }
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         TextButton(enabled = !busy, onClick = {
@@ -202,7 +211,48 @@ fun AssistBar(contact: String, history: () -> List<Pair<Boolean, String>>, draft
                 ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("audio/*").putExtra(Intent.EXTRA_STREAM, uri)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share voice note"))
             }) { Text("Share", color = Cyan, fontSize = 12.sp) }
+            when (val target = voiceTarget) {
+                is VoiceTarget.Mms -> TextButton(onClick = {
+                    val bytes = runCatching { com.victorious.sms.assist.VoiceNotes.read(ctx, f) }.getOrNull()
+                    if (bytes == null) { info = "That voice note can no longer be read."; return@TextButton }
+                    when (val check = com.victorious.sms.assist.AudioBridge.forMms(bytes)) {
+                        is com.victorious.sms.assist.AudioBridge.Check.No -> info = check.reason
+                        is com.victorious.sms.assist.AudioBridge.Check.Ok -> {
+                            target.compose(com.victorious.mail.AttachmentData("voice-note." + check.kind.ext, check.kind.mime, bytes))
+                            info = "Voice note opened in the MMS composer. Nothing is sent until you review it and tap Send MMS."
+                        }
+                    }
+                }) { Text("Send as MMS", color = Cyan, fontSize = 12.sp) }
+                is VoiceTarget.Matrix -> TextButton(enabled = !busy, onClick = { confirmRoom = true }) { Text("Send to room", color = Cyan, fontSize = 12.sp) }
+                null -> {}
+            }
         }
+    }
+    val matrixTarget = voiceTarget as? VoiceTarget.Matrix
+    val noteToSend = note
+    if (confirmRoom && matrixTarget != null && noteToSend != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmRoom = false },
+            title = { Text("Send this voice note?") },
+            text = { Text("It will be uploaded to " + matrixTarget.roomName + ". Everyone in the room can hear it, and in a bridged room it reaches the chat on the other side too.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmRoom = false
+                    busy = true
+                    scope.launch {
+                        val bytes = withContext(Dispatchers.IO) { runCatching { com.victorious.sms.assist.VoiceNotes.read(ctx, noteToSend) }.getOrNull() }
+                        val check = bytes?.let { com.victorious.sms.assist.AudioBridge.forMatrix(it) }
+                        if (bytes == null) info = "That voice note can no longer be read."
+                        else if (check is com.victorious.sms.assist.AudioBridge.Check.No) info = check.reason
+                        else runCatching { withContext(Dispatchers.IO) { matrixTarget.send(bytes) } }
+                            .onSuccess { info = "Voice note sent to the room." }
+                            .onFailure { info = "The voice note was not sent: " + (it.message ?: it.javaClass.simpleName) }
+                        busy = false
+                    }
+                }) { Text("Send") }
+            },
+            dismissButton = { TextButton(onClick = { confirmRoom = false }) { Text("Cancel") } },
+        )
     }
     info?.let { Text(it, color = Cyan, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 12.dp)) }
 }

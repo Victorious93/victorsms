@@ -162,7 +162,7 @@ Use a second phone's SIM from this phone, over the Victorious Mesh.
 6. To send: under the paired phone, enter a number and text and tap **Send via …**. The other
    phone shows an approval screen; it sends only after someone taps **Approve** there.
 7. To call: tap **Call via**. The other phone asks for approval, then opens its dialer with the
-   number. The call audio stays on that phone for now (audio bridging is planned).
+   number. The call audio stays on that phone for now (call audio bridging is not built).
 8. **Revoke pairing** removes the phone completely.
 9. After pairing, this phone only talks to the exact certificate it paired with. If a different
    device answers at that address, the request fails with `peer_cert_mismatch`. To pair a new or
@@ -268,7 +268,7 @@ Needs your PC on the mesh running an Ollama-compatible LLM (and optionally a voi
 4. **Voice notes:** enter the voice URL (e.g. `http://100.64.0.2:8765/tts`), register the voice on the PC
    with `voicectl.py` (the PC also refuses voices without recorded consent), then add the same voice id here. You must declare it is **your own
    voice** or that the person gave **explicit consent** (who, how and when). No other voices can be used.
-5. With a draft in the box, tap **Voice note**, then **Play**. **Share** it yourself if you want.
+5. With a draft in the box, tap **Voice note**, then **Play**. **Share** it yourself if you want. Or send it from the app (see "Send a voice note by MMS or to a Matrix room" below).
    `[screenshot: draft reply]` `[screenshot: voices]`
 
 ### Assistant bots (built, not device-tested)
@@ -491,6 +491,14 @@ If the phone's key store loses the key (this can happen after some resets), the 
 ### Send history, spam and voice notes encrypted (built, not device-tested)
 
 Below the stored-messages line, **Settings** also shows **Send history (texts and picture messages)**. Normal state: *encrypted on this phone*. *Not encrypted yet* means the one-time move did not finish; sending works as before and it tries again at the next start. *Locked right now* means the phone's key store did not answer: texts still send, but the history of what you send during that run is not kept; restart the app to get the saved history back. If the key is lost, the old journal is set aside (not deleted) and a new one starts, and Settings says so. The spam folder and generated voice notes are encrypted too. When you play or share a voice note, the app makes a temporary readable copy for that moment; it is removed the next time the app starts.
+
+### Send a voice note by MMS or to a Matrix room, and play Matrix audio (built, not device-tested)
+
+- **In a text conversation:** after you make a voice note, tap **Send as MMS**. The MMS composer opens with the note attached. Nothing is sent until you tap **Review** and then **Send MMS**. An MMS can only carry MP3, M4A or AMR audio; if your PC voice service returns WAV, the app says so instead of attaching it. The app asks your PC for MP3.
+- **In a Matrix room (including bridged WhatsApp, Telegram and Signal rooms):** tap **Send to room**. A box asks "Send this voice note?" and names the room; it is uploaded only when you tap **Send**. In a bridged room it reaches the chat on the other side too.
+- **Playing audio you receive in a Matrix room:** voice and audio messages show **Play** with the length. They are downloaded only when you tap Play, played from memory and never saved on the phone. Files over 20 MB are not played.
+- Phone call audio is still not bridged: a call placed through another paired phone happens on that phone.
+- Voice notes still need a voice you registered as your own or one whose owner agreed. Nothing here sends by itself, and a remote app cannot send a voice note.
 
 ### Search saved messages (built, not device-tested)
 Settings → **Search saved messages** (or *Saved conversations* → **Search all**). Type at least two letters; results appear as you type, best match first, each with the conversation, who wrote it, the date and a short piece of the message with your words highlighted. Tap a result to open that conversation at that message, outlined in cyan. The last word you type also matches the start of longer words ("dinn" finds "dinner"); capitals and accents do not matter.

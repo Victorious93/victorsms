@@ -2,7 +2,10 @@ package com.victorious.sms.matrix
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.matrix.rustcomponents.sdk.AudioInfo
 import org.matrix.rustcomponents.sdk.MediaSource
+import org.matrix.rustcomponents.sdk.UploadParameters
+import org.matrix.rustcomponents.sdk.UploadSource
 import org.matrix.rustcomponents.sdk.MessageType
 import org.matrix.rustcomponents.sdk.MsgLikeKind
 import org.matrix.rustcomponents.sdk.ProfileDetails
@@ -22,6 +25,7 @@ import org.matrix.rustcomponents.sdk.messageEventContentFromMarkdown
 data class UiMessage(
     val key: String, val sender: String, val body: String, val mine: Boolean,
     val image: MediaSource? = null, val imageBytes: Long? = null,
+    val audio: MediaSource? = null, val audioBytes: Long? = null, val audioMillis: Long? = null, val voice: Boolean = false,
 )
 
 /** Applies timeline diffs to a local list and exposes text and image messages. */
@@ -70,12 +74,32 @@ class TimelineModel(private val room: Room) {
             is MessageType.Text -> UiMessage(key, name, t.content.body, ev.sender == me)
             is MessageType.Image -> UiMessage(key, name, t.content.caption.orEmpty(), ev.sender == me,
                 image = t.content.source, imageBytes = t.content.info?.size?.toLong())
+            is MessageType.Audio -> UiMessage(key, name, t.content.caption.orEmpty(), ev.sender == me,
+                audio = t.content.source, audioBytes = t.content.info?.size?.toLong(),
+                audioMillis = t.content.info?.duration?.toMillis(), voice = t.content.voice != null)
             else -> UiMessage(key, name, msg.content.body, ev.sender == me)
         }
     }
 
     suspend fun send(text: String) {
         timeline?.send(messageEventContentFromMarkdown(text))
+    }
+
+    /**
+     * Uploads one audio file to this room as an m.audio message. Only called after the owner confirmed it on screen. The SDK
+     * uploads from a path, so the bytes sit in one short-lived cache file that is deleted when the upload ends (or fails).
+     */
+    suspend fun sendAudio(cacheDir: java.io.File, bytes: ByteArray) {
+        val kind = (com.victorious.sms.assist.AudioBridge.forMatrix(bytes) as? com.victorious.sms.assist.AudioBridge.Check.Ok)?.kind
+            ?: throw IllegalArgumentException("Not a sendable audio file.")
+        val t = timeline ?: throw IllegalStateException("The room is not open.")
+        val dir = com.victorious.sms.assist.AudioBridge.sendTempDir(cacheDir).also { it.mkdirs() }
+        val f = java.io.File(dir, java.util.UUID.randomUUID().toString() + "." + kind.ext)
+        try {
+            f.writeBytes(bytes)
+            val params = UploadParameters(UploadSource.File(f.absolutePath), null, null, null, null, null)
+            t.sendAudio(params, AudioInfo(null, bytes.size.toULong(), kind.mime)).join()
+        } finally { f.delete() }
     }
 
     suspend fun loadMore() { runCatching { timeline?.paginateBackwards(30u) } }
