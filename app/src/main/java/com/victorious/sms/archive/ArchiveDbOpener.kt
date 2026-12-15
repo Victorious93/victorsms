@@ -14,7 +14,7 @@ import java.nio.file.StandardCopyOption
  * 1. export the plaintext database into a temporary encrypted file;
  * 2. compare row counts of every table (the full-text index included) and user_version between the two;
  * 3. move the temporary file to its final name in one atomic rename. From here on the encrypted file is the archive;
- * 4. delete the plaintext file and its -wal, -shm and -journal files.
+ * 4. open the encrypted file at its final path; only then delete the plaintext file and its sidecars.
  * A failure in 1 to 3 deletes only the temporary file and opens the plaintext archive as before; the next launch tries again.
  * A crash after 3 leaves plaintext leftovers, which the next launch deletes once the encrypted file has opened.
  *
@@ -101,8 +101,9 @@ class ArchiveDbOpener(
                 return Outcome.Plain(engine.openPlain(plain), reason)
             }
         }
+        val verifiedDb = engine.open(encrypted, key)
         DbFiles.deleteAll(plain) // if this fails, the next launch removes the leftovers after opening the encrypted file
-        return Outcome.Encrypted(engine.open(encrypted, key), true, kept)
+        return Outcome.Encrypted(verifiedDb, true, kept)
     }
 
     /** Moves an encrypted archive that cannot be unlocked into [quarantineDir]; null if it could not be moved. */
