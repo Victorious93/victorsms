@@ -38,6 +38,7 @@ object Providers {
         Capabilities("signal", canSend = false, maxBodyChars = 0, attachments = false, deliveryReceipts = false, canImport = true),
         Capabilities("messenger", canSend = false, maxBodyChars = 0, attachments = false, deliveryReceipts = false, canImport = true),
         Capabilities("instagram", canSend = false, maxBodyChars = 0, attachments = false, deliveryReceipts = false, canImport = true),
+        Capabilities("googlevoice", canSend = false, maxBodyChars = 0, attachments = false, deliveryReceipts = false, canImport = true),
         Capabilities("textnow", canSend = false, maxBodyChars = 0, attachments = false, deliveryReceipts = false, canImport = true),
         Capabilities("paste", canSend = false, maxBodyChars = 0, attachments = false, deliveryReceipts = false, canImport = true),
         Capabilities("zip", canSend = false, maxBodyChars = 0, attachments = false, deliveryReceipts = false, canImport = true),
