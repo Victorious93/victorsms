@@ -111,11 +111,8 @@ object CarrierSms {
 
     private fun store(context: Context): SmsSendStore = journal ?: synchronized(this) {
         journal ?: run {
-            val file = context.applicationContext.getDatabasePath(DB_NAME)
-            file.parentFile?.mkdirs()
-            val db = SQLiteDatabase.openOrCreateDatabase(file, null)
-            db.enableWriteAheadLogging()
-            SmsSendStore(AndroidSqlDb(db)).also { journal = it }
+            // Encrypted journal (see ProtectedJournals); a plaintext one from an older version is migrated on this first open.
+            SmsSendStore(com.victorious.sms.atrest.ProtectedJournals.open(context, com.victorious.sms.atrest.ProtectedJournals.Kind.SMS).sql).also { journal = it }
         }
     }
 

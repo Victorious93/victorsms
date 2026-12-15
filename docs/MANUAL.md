@@ -488,6 +488,10 @@ The first line of **Settings** says how your saved messages are stored:
 
 If the phone's key store loses the key (this can happen after some resets), the app cannot read the old encrypted archive. It moves that file aside, keeps it, starts a new empty archive, and tells you in Settings. There is no way to recover the key, on purpose. Import your backups again if you need the old messages.
 
+### Send history, spam and voice notes encrypted (built, not device-tested)
+
+Below the stored-messages line, **Settings** also shows **Send history (texts and picture messages)**. Normal state: *encrypted on this phone*. *Not encrypted yet* means the one-time move did not finish; sending works as before and it tries again at the next start. *Locked right now* means the phone's key store did not answer: texts still send, but the history of what you send during that run is not kept; restart the app to get the saved history back. If the key is lost, the old journal is set aside (not deleted) and a new one starts, and Settings says so. The spam folder and generated voice notes are encrypted too. When you play or share a voice note, the app makes a temporary readable copy for that moment; it is removed the next time the app starts.
+
 ### Search saved messages (built, not device-tested)
 Settings → **Search saved messages** (or *Saved conversations* → **Search all**). Type at least two letters; results appear as you type, best match first, each with the conversation, who wrote it, the date and a short piece of the message with your words highlighted. Tap a result to open that conversation at that message, outlined in cyan. The last word you type also matches the start of longer words ("dinn" finds "dinner"); capitals and accents do not matter.
 

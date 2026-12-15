@@ -1,5 +1,7 @@
 package com.victorious.sms.block
 
+import com.victorious.sms.atrest.AtRest
+import com.victorious.sms.atrest.ProtectedFileUnreadableException
 import android.content.Context
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
@@ -93,20 +95,55 @@ class Blocklist(context: Context) {
 
 data class SpamMessage(val address: String, val body: String, val dateMs: Long)
 
-/** Spam folder: filtered SMS are kept in an app-private file, not in the system inbox. */
+/**
+ * Spam folder: filtered SMS are kept in an app-private file, AES-GCM encrypted (see AtRest), not in the system inbox. If the
+ * Keystore does not answer, new spam is held in memory (at most [MAX_PENDING]) and written at the next successful write; an
+ * encrypted file that can no longer be decrypted is moved aside, never overwritten.
+ */
 class SpamFolder(context: Context) {
-    private val file = File(context.filesDir, "spam_sms.json")
+    private val app = context.applicationContext
+    private val file = File(app.filesDir, "spam_sms.json")
+    private val pf = AtRest.protectedFiles(app)
 
-    @Synchronized fun all(): List<SpamMessage> = runCatching {
-        val a = JSONArray(file.readText())
-        (0 until a.length()).map { a.getJSONObject(it) }.map { SpamMessage(it.getString("a"), it.getString("b"), it.getLong("d")) }
-    }.getOrDefault(emptyList())
+    /** Newest first. Only what is held in memory if the stored list cannot be read right now. */
+    @Synchronized fun all(): List<SpamMessage> = pending.toList() + (readStored() ?: emptyList())
 
-    @Synchronized fun add(m: SpamMessage) = write((listOf(m) + all()).take(500))
-    @Synchronized fun remove(m: SpamMessage) = write(all() - m)
-    @Synchronized fun clear() = write(emptyList())
+    @Synchronized fun add(m: SpamMessage) { commit(listOf(m) + all()) }
+    @Synchronized fun remove(m: SpamMessage) { pending.remove(m); readStored()?.let { stored -> write(stored - m) } }
+    @Synchronized fun clear() { pending.clear(); write(emptyList()) }
 
-    private fun write(list: List<SpamMessage>) = file.writeText(JSONArray().apply {
-        list.forEach { put(JSONObject().put("a", it.address).put("b", it.body).put("d", it.dateMs)) }
-    }.toString())
+    /** The stored list, or null when an encrypted file exists but cannot be read now (it is then left untouched). */
+    private fun readStored(): List<SpamMessage>? = try {
+        val text = pf.readText(file, AtRest.Purpose.SPAM)
+        if (text == null) emptyList() else {
+            val a = JSONArray(text)
+            (0 until a.length()).map { a.getJSONObject(it) }.map { SpamMessage(it.getString("a"), it.getString("b"), it.getLong("d")) }
+        }
+    } catch (e: ProtectedFileUnreadableException) { null } catch (e: org.json.JSONException) { emptyList() }
+
+    private fun commit(list: List<SpamMessage>) {
+        val keep = list.take(MAX)
+        if (write(keep)) pending.clear() else { pending.clear(); pending.addAll(keep.take(MAX_PENDING)) }
+    }
+
+    /** False when nothing could be written; never writes plain text. A file nobody can decrypt any more is moved aside first. */
+    private fun write(list: List<SpamMessage>): Boolean = try {
+        if (file.isFile && readStored() == null && AtRest.files(app) != null) {
+            // The files key was replaced, so the old list can never be read again; keep it rather than overwrite it.
+            file.renameTo(File(file.parentFile, "spam_sms.json.unreadable-" + System.currentTimeMillis()))
+        }
+        pf.writeText(file, AtRest.Purpose.SPAM, JSONArray().apply {
+            list.forEach { put(JSONObject().put("a", it.address).put("b", it.body).put("d", it.dateMs)) }
+        }.toString())
+        true
+    } catch (e: java.io.IOException) { false }
+
+    companion object {
+        private const val MAX = 500
+        private const val MAX_PENDING = 100
+        private val pending = ArrayList<SpamMessage>()
+
+        /** Tests only. */
+        @Synchronized internal fun resetForTests() { pending.clear() }
+    }
 }

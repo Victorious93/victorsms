@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added (send journals, spam and voice notes encrypted, 15 December 2026)
+
+- Roadmap item 6, second part of at-rest protection. The **SMS and MMS send journals** (numbers, bodies, delivery state) are now SQLCipher files like the archive, each with its own Keystore-wrapped key. An older plain journal is copied, every table's row count compared, and only then replaced; the plain file is deleted only after that check. A lost key moves the unreadable journal aside (never deleted) and starts a new one; a Keystore that does not answer gives a temporary in-memory journal for that run (texts still send, their history is not kept) and the real journal opens again next start.
+- Also encrypted: the **spam folder** (spam_sms.json; spam arriving while the key store is down is held in memory and written later), **MMS recovery copies** and **generated voice notes**. Play and Share of a voice note use a temporary decrypted copy that is cleared at the next app start. Older plain files are converted in the background.
+- **Settings** shows "Send history (texts and picture messages): encrypted on this phone" (or not yet / locked, with the reason). Cloud backup and device transfer rules exclude all the new files.
+- **Still not encrypted** (ARCHITECTURE section 25 lists the reasons): the email database and attachments, the Matrix SDK store (cannot be re-keyed without a new login), persona label file names, plain non-secret settings and short-lived MMS cache files.
+- 15 new JVM tests (AtRestMoreTest) and 3 emulator tests (AtRestMoreInstrumentedTest). Not tested on a real phone.
+
 ### Added (Signal, Messenger and Instagram importers, 15 December 2026)
 
 - Roadmap item 2: three more readers in the import wizard, all saved into the (encrypted) archive and the encrypted originals store like every other import. Nothing here turns on a grant, an automation or remote control, and imported history never causes replies.
