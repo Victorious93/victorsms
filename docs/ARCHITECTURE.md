@@ -23,6 +23,8 @@ other network (SMS/RCS, WhatsApp, Signal, Telegram, and so on) shows up as Matri
 - The app treats bridged rooms as regular Matrix rooms and reads the bridge/network metadata
   (`m.bridge` / `uk.half-shot.bridge` state) to show network icons and capabilities.
 - Bridge login/management goes through each bridge's bot room or provisioning API.
+- **Guided setup (implemented 15 December 2026; unit-tested; not tested against a homeserver or bridge):** Settings → Connect chat networks (`BridgeSetupScreen`, `BridgeSetup`, `BridgeSetupApi`). Per network: `GET /profile` checks the bot exists; the bot DM comes from `m.direct` or `POST /createRoom` (`trusted_private_chat`, only the bot invited) and is recorded in `m.direct`; one listed command (`help`, `login`, WhatsApp `login phone`) is sent with `PUT /send/m.room.message` on a tap. Own homeserver and token only. Server starter: `pc/bridges/docker-compose.yml` (WhatsApp, Telegram, Signal, PostgreSQL). QR codes from the bots show as pictures (see the timeline note below) and must be scanned from another phone.
+- **Pictures in rooms (implemented 15 December 2026; not tested against a homeserver):** `TimelineModel` maps `MessageType.Image` to a `UiMessage` with its `MediaSource`; `MatrixImageView` fetches it on screen with `Client.getMediaThumbnail` (800 px) or `getMediaContent` (decrypted by the SDK), refuses over 20 MB or 50 MP (`ImageSampling`), decodes with bounds checked first, caches in memory only (24 MB LRU) and opens full screen on a tap with no smoothing so QR codes stay sharp.
 
 ## 3. EXTERNAL_NODE bridge (Android Messenger)
 
@@ -215,7 +217,7 @@ Spec: `Victorious93/droidcommand-AI` `docs/specs/UNIFIED_BACKUP.md` (DCA #236).
 - **Default SMS role:** `RoleManager.ROLE_SMS` on Android 10+, `ACTION_CHANGE_DEFAULT` before.
 - **Required components:** `SmsDeliverReceiver` (`SMS_DELIVER`, `BROADCAST_SMS`; writes to the
   Inbox provider), `MmsWapPushReceiver` (`WAP_PUSH_DELIVER`, `BROADCAST_WAP_PUSH`; parses the
-  notification and starts the carrier download, see `MmsDownloader`; needs a SIM to verify), the SIM named on the SMS/MMS push selects the MMS download's `SmsManager` and is stored as the row's subscription id (`receivingSubscription`), a download that fails, comes back empty or oversized, or cannot be saved raises one generic notice via `MmsDownloader.finish` / `MmsDownloadFailure` (no automatic retry; tested on the JVM only), `HeadlessSmsSendService` (`RESPOND_VIA_MESSAGE`,
+  notification and starts the carrier download, see `MmsDownloader`; needs a SIM to verify), the SIM named on the SMS/MMS push selects the MMS download's `SmsManager` and is stored as the row's subscription id (`receivingSubscription`), a download that fails, comes back empty or oversized, or cannot be saved raises one generic notice via `MmsDownloader.finish` / `MmsDownloadFailure`; a carrier error, an empty download, a download that cannot start or one with no answer after 30 minutes stays in `MmsPendingDownloads` (app-private, no backup, 7 days, at most 20) and SMS activity offers **Try again** (owner tap only, no automatic retry) and **Dismiss** (tested on the JVM only), `HeadlessSmsSendService` (`RESPOND_VIA_MESSAGE`,
   `SEND_RESPOND_VIA_MESSAGE`), `ComposeSmsActivity` (`SEND`/`SENDTO` for sms/smsto/mms/mmsto).
 - **Read:** `SmsRepository` queries `Telephony.Sms` (latest row per `thread_id`, polled every 5 s).
 - **Send:** `SmsManager.sendMultipartTextMessage`, then written to `Sms.Sent`. Sends are always
@@ -351,7 +353,7 @@ notifications, `SmsManager`) is not covered and is still not device-tested.
     dialog. Never automatic;
   - **alias SMS:** `POST /Messages.json` (`From` = chosen alias). User-initiated only (Twilio
     screen or the identity picker in an SMS thread, see 19a).
-    A lost or ambiguous answer after the POST is shown as "outcome unknown" (`SendOutcome.kt`), never resent by the app. Each send is recorded as a hash and time before the request (`UnknownSends.kt`) until Twilio answers or nothing was sent; the confirm dialog warns before the same message is sent again.
+    A lost or ambiguous answer after the POST is shown as "outcome unknown" (`SendOutcome.kt`), never resent by the app. Each send is recorded as a hash and time before the request (`UnknownSends.kt`) until Twilio answers or nothing was sent; the confirm dialog warns before the same message is sent again. The Twilio screen shows how many sends have no known outcome; **Check with Twilio** (`TwilioClient.resolveUnknownSends`, a `GET /Messages.json?From=alias`, nothing sent) clears entries whose hash matches a media-free outbound message Twilio created at or after the entry (10-minute clock allowance), and **Clear list** empties it after a confirm. Picture messages and texts Twilio rewrote cannot be matched (unit-tested; Twilio not tested live).
 - **Calling: Twilio Voice Android SDK** (see 19b). `android.net.sip` is deprecated since API 31 and
   not used; Linphone and PJSIP (GPL) are not used.
 - Costs: alias texts, SIP minutes and numbers are billed by Twilio to Don's account.

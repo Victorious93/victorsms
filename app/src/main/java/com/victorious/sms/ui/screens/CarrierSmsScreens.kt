@@ -128,6 +128,7 @@ fun CarrierSmsActivityScreen(onBack: () -> Unit) {
             TextButton(onClick = onBack) { Text("Back") }
             Text("SMS activity", style = MaterialTheme.typography.titleLarge, color = colors.onBackground)
         }
+        FailedMmsDownloadsSection(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         val shown = rows
         when {
             unavailable -> Text("SMS activity could not be loaded.", modifier = Modifier.padding(16.dp), color = colors.error)

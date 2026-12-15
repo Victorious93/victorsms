@@ -12,6 +12,44 @@
 - Backups: allowBackup was already off. New explicit data-extraction and backup rules also exclude the archive, its sidecar files, the persona and voice files and the import originals from cloud backup and from phone-to-phone transfer.
 - **Not encrypted yet** (see ARCHITECTURE section 25): the email database and attachments, the carrier SMS/MMS send journals, the Matrix SDK store, spam_sms.json, MMS attachments, generated voice notes and plain (non-secret) settings.
 - 26 new JVM tests (AtRestKeysTest 9, ArchiveDbOpenerTest 10, AtRestRuntimeTest 7) with a fake Keystore and a fake cipher engine, because Robolectric can't load SQLCipher or the Keystore. AtRestInstrumentedTest (2, emulator CI) runs the real Keystore and real SQLCipher. APK size: §APK§. Not tried on a phone.
+### Added (pictures in Matrix chats, 15 December 2026)
+
+- Images in Matrix and bridged chats (WhatsApp photos, a bridge's QR code) now show in the chat instead of a file name, with the caption under them. Tap one to see it full screen; scaling keeps hard pixel edges so a QR code stays scannable.
+- Downloaded through the Matrix SDK (which decrypts media from encrypted rooms) only when the message is on screen, using the server's 800-pixel thumbnail when there is one. Files over 20 MB or images over 50 million pixels are refused; image bounds are read before decoding. Decoded pictures are kept in memory only (24 MB), never written to storage by VictorSMS.
+- Bridge setup now says to tap a QR code and scan it from another phone, since a phone cannot scan its own screen. That replaces the earlier "use another Matrix client" note.
+- New ImageSamplingTest (plain JVM). **Not tested against a real homeserver**: no image has been downloaded, decrypted or shown on a phone.
+### Changed (welcome screen and README headline, 15 December 2026)
+
+- Gap report item "lean into your edge". First start now shows a welcome screen instead of a Matrix sign-in: make VictorSMS your SMS app, spam blocking, a second number you own (price shown before any charge), email, and Matrix chat networks as an optional last step. Each button only opens that screen or Android's prompt.
+- Fix: a phone without a Matrix account used to land on the Matrix sign-in at every start, even after "Skip: use SMS only". Once the welcome is finished, VictorSMS opens the inbox.
+- README: a new tagline and a "Why VictorSMS" section that lead with the second number, spam blocking, the dialer and email, and bridges on your own server; a note on the smaller APK size from `main`.
+- New WelcomeScreenTest (Robolectric). **Not looked at on a phone.**
+
+### Changed (smaller APK, 15 December 2026)
+
+- Gap report item "shrink the APK". The v0.4.0 arm64 APK was 95.4 MB, and 76.5 MB of it was the Matrix and Twilio native libraries stored uncompressed (already stripped).
+- Native libraries are now stored compressed in the APK in every build. Measured in CI: the arm64 debug APK goes from 95.4 MB to 47.9 MB, and an R8 release build is 31.2 MB (table in `docs/EDITIONS.md`). Android extracts them at install, so the space used after install is larger than before. Details and the trade-off in `docs/EDITIONS.md` "APK size".
+- Release builds now use R8 code shrinking and resource shrinking with keep rules for JNA (Matrix SDK), Twilio, Linphone and Angus Mail. A new CI job builds an unsigned standard release and reports its size. Published pre-releases stay debug builds; a shrunk release has **not been run on a phone**.
+### Added (connect chat networks from the app, 15 December 2026)
+
+- Gap report item "bridges breadth". **Settings → Connect chat networks (bridges)**: for WhatsApp, Telegram, Signal, Google Messages, Discord, Instagram and Messenger, check that the bridge bot exists on your homeserver, open your private chat with it (reusing the one in `m.direct`, or creating one with only the bot invited), and send `help`, `login` or (WhatsApp) `login phone` with one tap. The bot name defaults to the mautrix name on your server and can be changed.
+- Only the listed commands can be sent from the setup screen, only on a tap, and only to your own homeserver with your account's token (never logged). Bot ids and room ids are checked before use.
+- `pc/bridges/`: a Docker Compose starter for the WhatsApp, Telegram and Signal bridges with one PostgreSQL, and a "Quick path" section in `docs/BRIDGES.md`.
+- VictorSMS still does not show pictures in Matrix chats, so QR-only sign-ins (Signal, Google Messages) need another Matrix client for now; WhatsApp and Telegram can sign in with text codes.
+- New BridgeSetupTest (plain JVM). **Not tested against a real homeserver or bridge**, and the compose starter has not been run end to end.
+### Added (review Twilio sends with no known outcome, 15 December 2026)
+
+- Provider audit gap 4, last part. The Twilio screen now shows **Sends with no known outcome: N** when an alias text's answer was lost in the last 7 days.
+- **Check with Twilio** reads the alias's sent list (`GET /Messages.json?From=alias`, newest 100, a read: nothing is sent or charged) and clears each unknown send whose exact text, sender and recipient Twilio lists as created at or after the attempt (with a 10-minute clock allowance). Those reached Twilio; their delivery status is in the alias messages. It says how many it found and how many are still unknown.
+- **Clear list…** empties the list after a confirm, for when you checked the alias messages yourself. Nothing is resent or deleted at Twilio.
+- Storage is unchanged: still only a hash and a time, never the number or text. Bodies from Twilio's list are compared in memory and not kept. Picture messages cannot be matched, because Twilio does not return the original media link, and nor can texts Twilio rewrote (for example smart-quote replacement).
+- New UnknownSendsReviewTest (6 tests, plain JVM). **Not tested against a real Twilio account**: the list request and Twilio's real body and date formats are taken from Twilio's documented response shape only.
+### Added (try again for picture messages that did not download, 15 December 2026)
+
+- Provider audit gap 1, second part. A picture message (MMS) whose download failed with a carrier error, came back empty, could not start, or got no answer within 30 minutes is now listed at the top of **SMS activity** under *Picture messages that did not download*. Each entry shows when it arrived and how often it was tried, never the sender, number, link or content. **Try again** starts one new download on the SIM that received it; **Dismiss** forgets it. Nothing is retried automatically.
+- The carrier link is kept only on the phone, in app-private storage outside backup (`noBackupFilesDir`), for 7 days and at most 20 entries. Downloads too large to open or that could not be saved are not kept, because a retry would not help. A download that could not even start was dropped silently before; it now raises the same generic notice.
+- The notice text now says you can try again from SMS activity, and that the carrier may delete the message after a few days.
+- New MmsPendingDownloadsTest (8 tests, Robolectric). **Not tried on a phone or carrier**: no real MMS download, failure or retry has ever run, and how long real carriers keep an undelivered MMS is unknown.
 
 ### Added (archive search, 14 December 2026)
 
