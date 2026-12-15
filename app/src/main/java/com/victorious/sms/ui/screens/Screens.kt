@@ -318,7 +318,8 @@ fun RoomScreen(accountId: String, roomId: String, onBack: () -> Unit) {
                         horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start,
                     ) {
                         Text(m.sender, color = if (m.mine) Cyan else Magenta, fontSize = 11.sp)
-                        Text(
+                        m.image?.let { MatrixImageView(accountId, it, m.imageBytes) }
+                        if (m.image == null || m.body.isNotBlank()) Text(
                             m.body, color = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier.background(CharcoalSurface, RoundedCornerShape(12.dp)).padding(10.dp),
                         )

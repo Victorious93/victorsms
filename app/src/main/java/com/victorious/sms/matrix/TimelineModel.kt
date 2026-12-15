@@ -2,6 +2,7 @@ package com.victorious.sms.matrix
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.matrix.rustcomponents.sdk.MediaSource
 import org.matrix.rustcomponents.sdk.MessageType
 import org.matrix.rustcomponents.sdk.MsgLikeKind
 import org.matrix.rustcomponents.sdk.ProfileDetails
@@ -14,9 +15,16 @@ import org.matrix.rustcomponents.sdk.TimelineItemContent
 import org.matrix.rustcomponents.sdk.TimelineListener
 import org.matrix.rustcomponents.sdk.messageEventContentFromMarkdown
 
-data class UiMessage(val key: String, val sender: String, val body: String, val mine: Boolean)
+/**
+ * One timeline message for the screen. [image] is set for an image message (shown by `MatrixImageView`, which
+ * downloads and decrypts it through the SDK only when it is on screen); [body] is then its caption, if any.
+ */
+data class UiMessage(
+    val key: String, val sender: String, val body: String, val mine: Boolean,
+    val image: MediaSource? = null, val imageBytes: Long? = null,
+)
 
-/** Applies timeline diffs to a local list and exposes text messages. */
+/** Applies timeline diffs to a local list and exposes text and image messages. */
 class TimelineModel(private val room: Room) {
     private val items = mutableListOf<TimelineItem>()
     private val _messages = MutableStateFlow<List<UiMessage>>(emptyList())
@@ -56,12 +64,14 @@ class TimelineModel(private val room: Room) {
         val ev = item.asEvent() ?: return null
         val msgLike = ev.content as? TimelineItemContent.MsgLike ?: return null
         val msg = msgLike.content.kind as? MsgLikeKind.Message ?: return null
-        val body = when (val t = msg.content.msgType) {
-            is MessageType.Text -> t.content.body
-            else -> msg.content.body
-        }
         val name = (ev.senderProfile as? ProfileDetails.Ready)?.displayName ?: ev.sender
-        return UiMessage("$i:${ev.sender}:${ev.timestamp}", name, body, ev.sender == me)
+        val key = "$i:${ev.sender}:${ev.timestamp}"
+        return when (val t = msg.content.msgType) {
+            is MessageType.Text -> UiMessage(key, name, t.content.body, ev.sender == me)
+            is MessageType.Image -> UiMessage(key, name, t.content.caption.orEmpty(), ev.sender == me,
+                image = t.content.source, imageBytes = t.content.info?.size?.toLong())
+            else -> UiMessage(key, name, msg.content.body, ev.sender == me)
+        }
     }
 
     suspend fun send(text: String) {

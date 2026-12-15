@@ -60,9 +60,9 @@ Discord, Instagram and Messenger. For each one:
 - The command buttons (`help`, `login`, and for WhatsApp `login phone`) send that one command and open
   the chat, where the bot answers. Nothing is sent without a tap, and only these commands can be sent
   from the setup screen; type anything else in the chat itself.
-- VictorSMS does not show pictures in Matrix chats yet. WhatsApp (`login phone`, an 8-character code)
-  and Telegram (phone number and code) can sign in with text alone. Signal and Google Messages pair by
-  QR code: scan it from another Matrix client for now.
+- WhatsApp (`login phone`, an 8-character code) and Telegram (phone number and code) can sign in with
+  text alone. Signal and Google Messages pair by QR code: it shows as a picture in the bot chat; tap it
+  to enlarge it and scan it with that app on another phone (a phone cannot scan its own screen).
 
 ## Steps (per bridge; WhatsApp shown)
 
