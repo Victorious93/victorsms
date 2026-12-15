@@ -33,14 +33,16 @@ import java.util.UUID
 
 /** Separate carrier MMS composer. Never silently falls back to SMS, email, or a different SIM. */
 @Composable
-internal fun MmsComposeDialog(address: String, requestedSim: Int?, onDismiss: () -> Unit, onStatus: (String) -> Unit) {
+internal fun MmsComposeDialog(
+    address: String, requestedSim: Int?, onDismiss: () -> Unit, onStatus: (String) -> Unit, initial: List<AttachmentData> = emptyList(),
+) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var caption by remember { mutableStateOf("") }
-    var attachments by remember { mutableStateOf(emptyList<AttachmentData>()) }
+    var attachments by remember { mutableStateOf(initial) }
     var prepared by remember { mutableStateOf<CarrierMms.Prepared?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf<String?>(null) }
+    var status by remember { mutableStateOf<String?>(if (initial.isNotEmpty()) "Voice note attached. Review it before sending." else null) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val recorder = remember(ctx) { VoiceNoteRecorder(ctx) }
     var recording by remember { mutableStateOf(false) }
