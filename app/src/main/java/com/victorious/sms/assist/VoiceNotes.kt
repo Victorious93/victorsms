@@ -22,10 +22,14 @@ object VoiceNotes {
         return f
     }
 
+    /** The decrypted bytes, held in memory only. Throws if the note cannot be read. */
+    fun read(context: Context, note: File): ByteArray =
+        AtRest.protectedFiles(context.applicationContext).readBytes(note, AtRest.Purpose.VOICE_NOTES) ?: throw FileNotFoundException("voice note missing")
+
     /** A temporary decrypted copy for the media player or the share sheet. Throws if the note cannot be read. */
     fun playable(context: Context, note: File): File {
         val app = context.applicationContext
-        val bytes = AtRest.protectedFiles(app).readBytes(note, AtRest.Purpose.VOICE_NOTES) ?: throw FileNotFoundException("voice note missing")
+        val bytes = read(app, note)
         clearTemporary(app)
         val out = File(tempDir(app), note.name).also { it.parentFile?.mkdirs() }
         out.writeBytes(bytes)
