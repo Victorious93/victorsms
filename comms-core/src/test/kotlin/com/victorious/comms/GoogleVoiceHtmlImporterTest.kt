@@ -35,6 +35,15 @@ class GoogleVoiceHtmlImporterTest {
         assertEquals("Alice", r.titleGuess)
     }
 
+    @Test fun pictureOnlyMessagesAreLeftOutWithoutAnError() {
+        val withPic = html.replace("</div></body>", """<div class="message"><abbr class="dt" title="2021-03-05T10:00:00-05:00">x</abbr>: <cite class="sender vcard"><a class="tel" href="tel:+15550100"><abbr class="fn" title="">Alice</abbr></a></cite>: <img src="pic.jpg" alt="MMS Attachment"/></div>
+</div></body>""")
+        val r = GoogleVoiceHtmlImporter().parse(input(withPic), utc)
+        assertEquals(2, r.messages.size)
+        assertEquals("only the bad-time message is an error", 1, r.errors.size)
+        assertTrue(r.warnings.any { it.startsWith("1 picture or media message") })
+    }
+
     @Test fun detectionClaimsGoogleVoiceButNotOtherText() {
         assertEquals("google-voice-html", Importers.detect(input(html)).first().first.id)
         assertTrue(Importers.detect(input("<html><body><p>hello</p></body></html>", "x.html")).isEmpty())
