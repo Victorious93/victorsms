@@ -452,6 +452,13 @@ If the saved number changes or a chosen SIM becomes inactive, the scheduled text
 ### Follow-up reminders (built, not device-tested)
 On a saved conversation, under **Follow-up reminder**, tap **4 hours**, **1 day**, **3 days** or **1 week**. When that time comes, VictorSMS looks at the conversation: if nobody has written to you since you set the reminder, you get a notification ("No reply yet from …", plus nothing else); if a reply has arrived, you hear nothing. It only reminds you: it never sends or drafts anything. One reminder per conversation; **Cancel reminder** removes it, and **Dismiss** clears one that already fired. The notification text is hidden on the lock screen. If notifications are off for VictorSMS, the fired reminder still shows on that conversation's screen. Android may delay the alarm a little, and a reminder that comes due late (phone off) is still shown.
 
+### Search saved messages (built, not device-tested)
+Settings → **Search saved messages** (or *Saved conversations* → **Search all**). Type at least two letters; results appear as you type, best match first, each with the conversation, who wrote it, the date and a short piece of the message with your words highlighted. Tap a result to open that conversation at that message, outlined in cyan. The last word you type also matches the start of longer words ("dinn" finds "dinner"); capitals and accents do not matter.
+
+Narrow the results with the chips: **source** (sms, telegram, ...), **who** (anyone, sent by me, from them, bot drafts), and **date** (7 days, 30 days, 1 year, or *Custom* with dates like 2026-03-07). The **Contact** box limits results to conversations whose name or number contains what you type. By default every word must appear; the first switch lets any word match. The second switch adds related words from a small built-in English list ("cancel" also finds "postponed"); it is off by default, runs on the phone only, and the screen lists the extra words it used. Smarter search on your PC is not available yet.
+
+Nothing you type here is stored, logged or sent anywhere, and no other app can use this search. Results cover only conversations saved on this phone (imported or saved live). If a result's message was deleted since, the conversation opens at its latest messages with a note.
+
 ### Send a text and check its status
 
 Tap **New text** in the inbox. Enter a number and tap **Choose SIM** to list active SIMs or eSIMs. Android asks for phone permission when you open the SIM picker.
