@@ -186,6 +186,16 @@ class Archive(
      * Oldest-first page of at most [limit] messages strictly after the position ([afterTs], [afterId]) in (time, id) order. Keyset paging:
      * messages that share a timestamp are never skipped or repeated at a page boundary. Start with `Long.MIN_VALUE, 0`.
      */
+    /** The message with up to [before] earlier and [after] later messages of the same conversation; empty if it is not in it. */
+    fun messagesAround(conversation: Long, messageId: Long, before: Int = 15, after: Int = 15): List<StoredMessage> {
+        val m = message(messageId)?.takeIf { it.conversation == conversation } ?: return emptyList()
+        val earlier = db.rows(
+            "$msgSelect WHERE m.conversation=? AND (m.ts<? OR (m.ts=? AND m.id<?)) ORDER BY m.ts DESC, m.id DESC LIMIT ?",
+            conversation, m.ts, m.ts, m.id, before,
+        ).map(::stored).reversed()
+        return earlier + m + messagesAfter(conversation, m.ts, m.id, after)
+    }
+
     fun messagesAfter(conversation: Long, afterTs: Long, afterId: Long, limit: Int): List<StoredMessage> =
         db.rows(
             "$msgSelect WHERE m.conversation=? AND (m.ts>? OR (m.ts=? AND m.id>?)) ORDER BY m.ts, m.id LIMIT ?",

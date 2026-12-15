@@ -14,7 +14,7 @@ package com.victorious.comms
  *    unapproved bot text.
  */
 object Schema {
-    const val VERSION = 5
+    const val VERSION = 6
 
     fun migrate(db: SqlDb) {
         val current = db.one("PRAGMA user_version")?.get("user_version")?.toIntOrNull() ?: 0
@@ -30,6 +30,7 @@ object Schema {
             db.exec("PRAGMA user_version = 4")
         }
         if (current < 5) db.tx { v5().forEach(db::exec); db.exec("PRAGMA user_version = 5") }
+        if (current < 6) db.tx { v6().forEach(db::exec); db.exec("PRAGMA user_version = 6") }
     }
 
     /**
@@ -46,6 +47,17 @@ object Schema {
             conversation TEXT NOT NULL DEFAULT '',
             returned INTEGER NOT NULL DEFAULT 0,
             outcome TEXT NOT NULL)""",
+    )
+
+    /**
+     * v6: archive search. Recreates the full-text index with a prefix index (search-as-you-type), backfills it from every stored
+     * message in the same transaction, and adds a timestamp index for date-range filters. Message rows are not touched.
+     */
+    fun v6(): List<String> = listOf(
+        "DROP TABLE IF EXISTS message_fts",
+        "CREATE VIRTUAL TABLE message_fts USING fts4(body, tokenize=unicode61, prefix=\"2,3\")",
+        "INSERT INTO message_fts(rowid, body) SELECT id, body FROM messages",
+        "CREATE INDEX IF NOT EXISTS messages_ts ON messages(ts)",
     )
 
     /** v5: follow-up reminders (see [FollowUps]). They only remind the owner; nothing is ever sent from this table. */

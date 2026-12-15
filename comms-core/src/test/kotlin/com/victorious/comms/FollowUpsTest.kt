@@ -132,7 +132,7 @@ class FollowUpsTest {
         db.exec("PRAGMA user_version = 4")
         db.exec("""INSERT INTO scheduled(uid,conversation,body,send_at,state,created,updated) VALUES('q',1,'kept',2000,'PENDING',1000,1000)""")
         val arc = Archive(db, clock = { 5000 })
-        assertEquals(5, Schema.VERSION)
+        assertEquals(Schema.VERSION.toString(), db.rows("PRAGMA user_version")[0]["user_version"])
         assertEquals("kept", Scheduler(arc).get("q")!!.body)
         assertTrue(FollowUps(arc).list().isEmpty())
     }
