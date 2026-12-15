@@ -325,6 +325,7 @@ You can deny any optional permission; the related feature simply stays off.
 
 - **Pair says "Could not connect".** Phone relay must be on on the other phone, both phones must
   be on the mesh, and port 47320 must be reachable.
+- **A follow-up reminder never appeared.** If somebody replied before its time it stays silent on purpose. Otherwise check that notifications are on for VictorSMS and that battery saver is not delaying alarms; a fired reminder also shows on the conversation screen.
 - **Scan QR code says the camera is off.** You denied the Camera permission. Allow it in Android settings, or type the other phone address instead.
 - **"not the one in the QR code".** The phone at that address has a different key than the QR code you scanned: scan again on the right phone, or check the address.
 - **Pairing refused: not_pairing.** Tap **Wait for pairing** on the other phone first.
@@ -447,6 +448,9 @@ Open a saved, one-to-one SMS conversation and tap **Schedule a text**. Write the
 Choose an active SIM or use Android's default at send time. Open **Settings → Scheduled texts** to check the queue and cancel pending texts. Android can delay the alarm.
 Texts more than 15 minutes overdue are marked **Missed**. A text interrupted during submission shows **Unknown outcome** and stays out of the send queue.
 If the saved number changes or a chosen SIM becomes inactive, the scheduled text fails before dispatch.
+
+### Follow-up reminders (built, not device-tested)
+On a saved conversation, under **Follow-up reminder**, tap **4 hours**, **1 day**, **3 days** or **1 week**. When that time comes, VictorSMS looks at the conversation: if nobody has written to you since you set the reminder, you get a notification ("No reply yet from …", plus nothing else); if a reply has arrived, you hear nothing. It only reminds you: it never sends or drafts anything. One reminder per conversation; **Cancel reminder** removes it, and **Dismiss** clears one that already fired. The notification text is hidden on the lock screen. If notifications are off for VictorSMS, the fired reminder still shows on that conversation's screen. Android may delay the alarm a little, and a reminder that comes due late (phone off) is still shown.
 
 ### Send a text and check its status
 
