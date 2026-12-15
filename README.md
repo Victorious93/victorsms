@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/banner.png" alt="VictorSMS — Part of the Victorious Framework fleet" width="1280" />
+<img src="docs/assets/logo.png" alt="VictorSMS logo: a glass chat bubble with a neon V and signal waves" width="320" />
 
 # VictorSMS
 
