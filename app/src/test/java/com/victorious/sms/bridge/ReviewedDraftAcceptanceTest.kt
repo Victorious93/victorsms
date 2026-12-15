@@ -102,7 +102,7 @@ class ReviewedDraftAcceptanceTest {
         assertEquals(listOf("+12025550142"), reviewPrompts.single().to)
         assertEquals("Synthetic review only", reviewPrompts.single().body)
 
-        DraftHandoff.decline(draftId, identity.packageName)
+        assertTrue(DraftHandoff.decline(draftId, identity.packageName) { now })
         DraftHandoff.attachStore(store, now + 1)
         val declined = ask(DraftCapability.OP_STATUS, status)
         state(declined, "declined")
@@ -119,6 +119,9 @@ class ReviewedDraftAcceptanceTest {
         val expiryStatus = JSONObject().put("draftId", expiryId)
         state(ask(DraftCapability.OP_FROM_ARCHIVE, expiring), "received")
         replyAt = reviewPrompts.last().expiresAtMs
+        // A late tap on an open review is expiry, even before any status poll.
+        assertFalse(DraftHandoff.decline(expiryId, identity.packageName) { replyAt })
+        DraftHandoff.attachStore(store, replyAt)
         val expired = ask(DraftCapability.OP_STATUS, expiryStatus)
         state(expired, "declined")
         assertEquals("expired", expired.getJSONObject("result").getString("review_outcome"))

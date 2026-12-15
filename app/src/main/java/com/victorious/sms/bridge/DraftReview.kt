@@ -358,8 +358,9 @@ class ReviewDraftActivity : ComponentActivity() {
                             scope.launch {
                                 try {
                                     withContext(Dispatchers.IO) {
-                                        DraftHandoff.decline(d.draftId, d.caller.packageName)
-                                        DraftReview.audit(applicationContext, d, "declined")
+                                        if (DraftHandoff.decline(d.draftId, d.caller.packageName)) {
+                                            DraftReview.audit(applicationContext, d, "declined")
+                                        }
                                     }
                                     NotificationManagerCompat.from(this@ReviewDraftActivity).cancel(DraftReview.notificationId(d))
                                     finish()
