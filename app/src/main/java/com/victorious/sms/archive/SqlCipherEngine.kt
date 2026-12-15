@@ -16,21 +16,27 @@ class SqlCipherEngine : ArchiveDbEngine {
     override fun open(file: File, key: ByteArray): OpenDb {
         loadNative()
         file.parentFile?.mkdirs()
+        // The database keeps a reference to this array (not a copy) and uses it again whenever it opens another
+        // connection, for example when WAL is switched on below. Zeroing it early makes those connections fail with
+        // "file is not a database" (found by the emulator test), so it is zeroed when the database is closed instead.
         val pass = rawKey(key)
         val db = try {
             SQLiteDatabase.openOrCreateDatabase(file, pass, null, null, null)
-        } catch (e: SQLiteNotADatabaseException) {
-            throw DbUnreadableException("not readable with this key", e)
-        } finally { pass.fill(0) }
+        } catch (e: Exception) {
+            pass.fill(0)
+            if (e is SQLiteNotADatabaseException) throw DbUnreadableException("not readable with this key", e)
+            throw e
+        }
         try {
             db.rawQuery("SELECT count(*) FROM sqlite_master", arrayOf<String>()).use { it.moveToFirst() }
+            db.enableWriteAheadLogging()
         } catch (e: Exception) {
             runCatching { db.close() }
+            pass.fill(0)
             if (e is SQLiteNotADatabaseException || e.message.orEmpty().contains("not a database")) throw DbUnreadableException("not readable with this key", e)
             throw e
         }
-        db.enableWriteAheadLogging()
-        return OpenDb(CipherSqlDb(db)) { db.close() }
+        return OpenDb(CipherSqlDb(db)) { try { db.close() } finally { pass.fill(0) } }
     }
 
     override fun openPlain(file: File): OpenDb {
@@ -65,13 +71,13 @@ class SqlCipherEngine : ArchiveDbEngine {
         val pass = if (key == null) ByteArray(0) else rawKey(key)
         val db = try {
             SQLiteDatabase.openDatabase(file.path, pass, null, SQLiteDatabase.OPEN_READWRITE, null, null)
-        } finally { pass.fill(0) }
+        } catch (e: Exception) { pass.fill(0); throw e }
         try {
             return countAll(
                 { sql -> db.rawQuery(sql, arrayOf<String>()).use { c -> val out = ArrayList<String>(); while (c.moveToNext()) out.add(c.getString(0)); out } },
                 { sql -> db.rawQuery(sql, arrayOf<String>()).use { c -> c.moveToFirst(); c.getLong(0) } },
             )
-        } finally { db.close() }
+        } finally { try { db.close() } finally { pass.fill(0) } }
     }
 
     companion object {
