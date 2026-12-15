@@ -48,7 +48,9 @@ class SqlCipherEngine : ArchiveDbEngine {
             val hex = key.joinToString("") { "%02x".format(it) }
             db.rawExecSQL("ATTACH DATABASE '" + dest.path.replace("'", "''") + "' AS victor_enc KEY \"x'" + hex + "'\"")
             try {
-                db.rawQuery("SELECT sqlcipher_export('victor_enc')", arrayOf<String>()).use { it.moveToFirst() }
+                // Same connection as the ATTACH above (a rawQuery may be served by another pooled connection, which
+                // does not know the attached name: "invalid target database"). This is the documented SQLCipher form.
+                db.rawExecSQL("SELECT sqlcipher_export('victor_enc')")
                 db.rawExecSQL("PRAGMA victor_enc.user_version = " + version)
             } finally {
                 db.rawExecSQL("DETACH DATABASE victor_enc")
