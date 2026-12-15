@@ -366,6 +366,7 @@ fun SavedConversationScreen(id: Long, onUpdate: () -> Unit, onBack: () -> Unit, 
         if (d.canScheduleSms && onSchedule != null) {
             OutlinedButton(onClick = onSchedule) { Text("Schedule a text") }
         }
+        FollowUpSection(id)
         note?.let { ImportNote(it, Cyan) }
 
         ImportNote("Assistant access", Cyan)
