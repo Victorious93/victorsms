@@ -351,7 +351,7 @@ notifications, `SmsManager`) is not covered and is still not device-tested.
     dialog. Never automatic;
   - **alias SMS:** `POST /Messages.json` (`From` = chosen alias). User-initiated only (Twilio
     screen or the identity picker in an SMS thread, see 19a).
-    A lost or ambiguous answer after the POST is shown as "outcome unknown" (`SendOutcome.kt`), never resent by the app. Each send is recorded as a hash and time before the request (`UnknownSends.kt`) until Twilio answers or nothing was sent; the confirm dialog warns before the same message is sent again.
+    A lost or ambiguous answer after the POST is shown as "outcome unknown" (`SendOutcome.kt`), never resent by the app. Each send is recorded as a hash and time before the request (`UnknownSends.kt`) until Twilio answers or nothing was sent; the confirm dialog warns before the same message is sent again. The Twilio screen shows how many sends have no known outcome; **Check with Twilio** (`TwilioClient.resolveUnknownSends`, a `GET /Messages.json?From=alias`, nothing sent) clears entries whose hash matches a media-free outbound message Twilio created at or after the entry (10-minute clock allowance), and **Clear list** empties it after a confirm. Picture messages and texts Twilio rewrote cannot be matched (unit-tested; Twilio not tested live).
 - **Calling: Twilio Voice Android SDK** (see 19b). `android.net.sip` is deprecated since API 31 and
   not used; Linphone and PJSIP (GPL) are not used.
 - Costs: alias texts, SIP minutes and numbers are billed by Twilio to Don's account.

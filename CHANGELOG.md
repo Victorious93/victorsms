@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added (review Twilio sends with no known outcome, 15 December 2026)
+
+- Provider audit gap 4, last part. The Twilio screen now shows **Sends with no known outcome: N** when an alias text's answer was lost in the last 7 days.
+- **Check with Twilio** reads the alias's sent list (`GET /Messages.json?From=alias`, newest 100, a read: nothing is sent or charged) and clears each unknown send whose exact text, sender and recipient Twilio lists as created at or after the attempt (with a 10-minute clock allowance). Those reached Twilio; their delivery status is in the alias messages. It says how many it found and how many are still unknown.
+- **Clear list…** empties the list after a confirm, for when you checked the alias messages yourself. Nothing is resent or deleted at Twilio.
+- Storage is unchanged: still only a hash and a time, never the number or text. Bodies from Twilio's list are compared in memory and not kept. Picture messages cannot be matched, because Twilio does not return the original media link, and nor can texts Twilio rewrote (for example smart-quote replacement).
+- New UnknownSendsReviewTest (6 tests, plain JVM). **Not tested against a real Twilio account**: the list request and Twilio's real body and date formats are taken from Twilio's documented response shape only.
 ### Added (try again for picture messages that did not download, 15 December 2026)
 
 - Provider audit gap 1, second part. A picture message (MMS) whose download failed with a carrier error, came back empty, could not start, or got no answer within 30 minutes is now listed at the top of **SMS activity** under *Picture messages that did not download*. Each entry shows when it arrived and how often it was tried, never the sender, number, link or content. **Try again** starts one new download on the SIM that received it; **Dismiss** forgets it. Nothing is retried automatically.
