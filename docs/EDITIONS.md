@@ -32,5 +32,13 @@ Since 15 December 2026:
   (`release.yml`), so R8 does not reach users until the owner decides to publish release builds, and a
   shrunk build has **not been run on a phone**: the Matrix SDK uses JNA and Twilio and Linphone use JNI,
   which R8 can break at run time even when the build passes.
+- Measured in CI on 15 December 2026 (job summaries of the `build` and `release-size` jobs):
+
+  | ABI | v0.4.0 debug | debug now | release with R8 (unsigned) |
+  |---|---|---|---|
+  | arm64-v8a | 95.4 MB | 47.9 MB | 31.2 MB |
+  | armeabi-v7a | 68.4 MB | 43.7 MB | 28.1 MB |
+  | x86_64 | 101.3 MB | 50.4 MB | 33.1 MB |
+
 - The Matrix Rust SDK dominates and cannot be shrunk from here. A smaller Matrix client would mean a
   different SDK, which is a larger decision.
