@@ -69,6 +69,7 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
     var selectedSim by remember(to) { mutableStateOf(subscriptions.preferred(to)) }
     var status by remember { mutableStateOf<String?>(null) }
     var showMms by remember { mutableStateOf(false) }
+    var mmsInitial by remember { mutableStateOf(emptyList<com.victorious.mail.AttachmentData>()) }
     var mmsItems by remember(threadId) { mutableStateOf(emptyList<com.victorious.sms.sms.MmsThreadItem>()) }
     val mmsReader = remember { com.victorious.sms.sms.MmsThreadReader(ctx) }
     var mmsReceipts by remember(to) { mutableStateOf(emptyList<MmsReceipt>()) }
@@ -172,7 +173,7 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
             }
         }
         status?.let { Text(it, color = Magenta, modifier = Modifier.padding(horizontal = 12.dp)) }
-        AssistBar(to, { msgs.map { it.outgoing to it.body } }, draft) { if (!sending) editDraft(it) }
+        AssistBar(to, { msgs.map { it.outgoing to it.body } }, draft, VoiceTarget.Mms { mmsInitial = listOf(it); showMms = true }) { if (!sending) editDraft(it) }
         // Identity in use, always visible. Tap to change for this thread.
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Sending as: " + com.victorious.sms.twilio.IdentityResolver.label(identity),
@@ -258,7 +259,7 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
         }
     }
 
-    if (showMms) MmsComposeDialog(to, selectedSim, onDismiss = { showMms = false }, onStatus = { status = it })
+    if (showMms) MmsComposeDialog(to, selectedSim, onDismiss = { showMms = false; mmsInitial = emptyList() }, onStatus = { status = it }, initial = mmsInitial)
 
     if (pickIdentity) {
         val options = listOf(com.victorious.sms.twilio.Identity.Sim) + twilio.aliases.sorted().map { com.victorious.sms.twilio.Identity.Alias(it) }
