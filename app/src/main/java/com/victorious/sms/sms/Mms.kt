@@ -89,35 +89,42 @@ object MmsDownloader {
      * What to do when the carrier download callback arrives. A download that did not produce a usable PDU is never silent:
      * [onFailure] is told why (the owner gets one generic notice, see [IncomingSmsNotifications.postMmsDownloadFailed]) and the
      * empty or oversized staged file is deleted. A PDU that downloaded but could not be saved keeps its staged file, as before,
-     * and is also reported. Nothing is retried automatically: the carrier link is not stored.
+     * and is also reported. Nothing is retried automatically. A carrier error or an empty download stays in [MmsPendingDownloads]
+     * so the owner can tap "Try again" in SMS activity; any other outcome removes it from there.
      */
     internal fun finish(
         context: Context, id: String, result: Int, subscriptionId: Int?,
+        pending: MmsPendingDownloads = MmsPendingDownloads.of(context),
         onFailure: (MmsDownloadFailure) -> Unit = { IncomingSmsNotifications.postMmsDownloadFailed(context, it) },
     ) {
         val src = downloadFile(context, id)
+        fun fail(failure: MmsDownloadFailure) {
+            runCatching { pending.failed(id, failure) }
+            runCatching { onFailure(failure) }
+        }
         try {
             val failure = MmsDownloadFailure.classify(result, src.length(), MmsRetrieve.MAX_PDU_BYTES)
             if (failure != null) {
-                runCatching { onFailure(failure) }
+                fail(failure)
                 src.delete()
                 return
             }
             val pdu = src.inputStream().use { MmsDownloadFailure.readUpTo(it, MmsRetrieve.MAX_PDU_BYTES + 1) }
             if (pdu.size > MmsRetrieve.MAX_PDU_BYTES) {
-                runCatching { onFailure(MmsDownloadFailure.TOO_LARGE) }
+                fail(MmsDownloadFailure.TOO_LARGE)
                 src.delete()
                 return
             }
             // Keep the original staged file if saving the recovery copy fails.
             if (MmsIngest.process(context, id, pdu, subscriptionId) == MmsIngest.Outcome.RECOVERY_FAILED) {
-                runCatching { onFailure(MmsDownloadFailure.NOT_SAVED) }
+                fail(MmsDownloadFailure.NOT_SAVED)
                 return
             }
+            runCatching { pending.succeeded(id) }
             src.delete()
         } catch (_: Exception) {
             // Keep the staged file for diagnostics/recovery rather than crashing the receiver, but tell the owner.
-            runCatching { onFailure(MmsDownloadFailure.NOT_SAVED) }
+            fail(MmsDownloadFailure.NOT_SAVED)
         } finally {
             runCatching {
                 val uri = FileProvider.getUriForFile(context, "${context.packageName}.mms-download", src)
@@ -126,10 +133,19 @@ object MmsDownloader {
         }
     }
 
-    fun start(ctx: Context, n: MmsNotification, subscriptionId: Int? = null) {
+    /**
+     * Starts one carrier download. It is recorded in [MmsPendingDownloads] first, so a download that cannot even start, or
+     * whose answer never comes, is not lost: the owner can try it again from SMS activity.
+     */
+    fun start(
+        ctx: Context, n: MmsNotification, subscriptionId: Int? = null,
+        pending: MmsPendingDownloads = MmsPendingDownloads.of(ctx),
+        onFailure: (MmsDownloadFailure) -> Unit = { IncomingSmsNotifications.postMmsDownloadFailed(ctx, it) },
+    ) {
         val id = UUID.randomUUID().toString().replace("-", "")
         val out = downloadFile(ctx, id)
         var uri: Uri? = null
+        runCatching { pending.begin(n, subscriptionId, id) }
         try {
             check(out.parentFile?.let { it.isDirectory || it.mkdirs() } == true)
             check(out.createNewFile())
@@ -145,7 +161,17 @@ object MmsDownloader {
         } catch (_: Exception) {
             uri?.let { runCatching { ctx.revokeUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } }
             out.delete()
+            // The download never started: keep it for "Try again" and tell the owner, instead of dropping it silently.
+            runCatching { pending.failed(id, MmsDownloadFailure.CARRIER_ERROR) }
+            runCatching { onFailure(MmsDownloadFailure.CARRIER_ERROR) }
         }
+    }
+
+    /** The owner tapped "Try again": a new download of the same carrier message, on the SIM that received it. */
+    fun retry(ctx: Context, downloadId: String, pending: MmsPendingDownloads = MmsPendingDownloads.of(ctx)): Boolean {
+        val entry = pending.get(downloadId) ?: return false
+        start(ctx, MmsNotification(entry.transactionId, entry.contentLocation), entry.subscriptionId, pending)
+        return true
     }
 }
 

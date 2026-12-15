@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added (try again for picture messages that did not download, 15 December 2026)
+
+- Provider audit gap 1, second part. A picture message (MMS) whose download failed with a carrier error, came back empty, could not start, or got no answer within 30 minutes is now listed at the top of **SMS activity** under *Picture messages that did not download*. Each entry shows when it arrived and how often it was tried, never the sender, number, link or content. **Try again** starts one new download on the SIM that received it; **Dismiss** forgets it. Nothing is retried automatically.
+- The carrier link is kept only on the phone, in app-private storage outside backup (`noBackupFilesDir`), for 7 days and at most 20 entries. Downloads too large to open or that could not be saved are not kept, because a retry would not help. A download that could not even start was dropped silently before; it now raises the same generic notice.
+- The notice text now says you can try again from SMS activity, and that the carrier may delete the message after a few days.
+- New MmsPendingDownloadsTest (8 tests, Robolectric). **Not tried on a phone or carrier**: no real MMS download, failure or retry has ever run, and how long real carriers keep an undelivered MMS is unknown.
+
 ### Added (archive search, 14 December 2026)
 
 - Roadmap item 6 (second part): **Search saved messages**. One search box over every saved conversation, imported (SMS backups, Telegram exports and so on) or saved live. Results are ranked best match first, show a short snippet with the matched words highlighted, and tapping a result opens that conversation at that message. Reach it from Settings, or from *Saved conversations* → **Search all**.
