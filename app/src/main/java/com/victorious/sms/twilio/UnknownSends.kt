@@ -40,6 +40,31 @@ class UnknownSends(
         return result
     }
 
+    /** How many alias messages currently have no known outcome (the last 7 days). */
+    fun count(): Int = synchronized(lock) { current().size }
+
+    /**
+     * Clears every unknown entry that matches a message Twilio lists as sent from the alias at or after the entry's
+     * time (less [CLOCK_SKEW_MS]): Twilio created it, so the send did reach Twilio. [sent] holds (from, to, body, timeMs).
+     * Messages with media cannot be matched here, because Twilio does not return the original media link.
+     * Returns how many entries were cleared. Nothing is sent or retried.
+     */
+    fun resolve(sent: List<SentMessage>): Int = synchronized(lock) {
+        val entries = current()
+        if (entries.isEmpty()) return@synchronized 0
+        var cleared = 0
+        for (m in sent) {
+            val k = key(m.from, m.to, m.body, null)
+            val at = entries[k] ?: continue
+            if (m.timeMs >= at - CLOCK_SKEW_MS) { entries.remove(k); cleared++ }
+        }
+        if (cleared > 0) write(entries)
+        cleared
+    }
+
+    /** The owner checked the alias messages and dismissed the list. */
+    fun clear() = synchronized(lock) { write(emptyMap()) }
+
     private fun put(key: String, time: Long?) = synchronized(lock) {
         val entries = current()
         if (time == null) entries.remove(key) else entries[key] = time
@@ -66,8 +91,13 @@ class UnknownSends(
     companion object {
         const val KEEP_MS = 7L * 24 * 60 * 60 * 1000
         const val MAX_ENTRIES = 100
+        /** Twilio's clock and the phone's may differ; a match a little before the entry still counts. */
+        const val CLOCK_SKEW_MS = 10L * 60 * 1000
         const val WARNING = "Warning: an earlier try to send this exact message has no known outcome. " +
             "Check the alias messages first, or it may arrive twice."
         private val lock = Any()
     }
 }
+
+/** One message Twilio lists as sent from an alias, as [UnknownSends.resolve] needs it. Kept in memory only. */
+data class SentMessage(val from: String, val to: String, val body: String, val timeMs: Long)

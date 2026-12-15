@@ -196,6 +196,19 @@ class TwilioClient(private val creds: TwilioCredentials) {
         p.optString("current_price") + " " + j.optString("price_unit") + "/min"
     }.getOrNull()
 
+    /**
+     * The newest messages Twilio lists as sent from [alias] without media (a GET; nothing is sent or charged), for
+     * [UnknownSends.resolve]. Bodies are used in memory to compare hashes and are not stored.
+     */
+    fun sentFromAlias(alias: String, pageSize: Int = 100): List<SentMessage> {
+        val owned = requireOwned(alias)
+        return sentMessages(owned, call("GET", "$base/Messages.json?PageSize=$pageSize&From=" + URLEncoder.encode(owned, "UTF-8")))
+    }
+
+    /** Checks every alias against Twilio's sent list and clears unknown sends that Twilio did create. Returns how many. */
+    fun resolveUnknownSends(): Int =
+        creds.aliases.sumOf { alias -> creds.unknownSends.resolve(sentFromAlias(alias)) }
+
     /** Recent messages to or from [alias] (both directions), newest first. Optionally only with [peer]. */
     fun aliasMessages(alias: String, peer: String? = null, pageSize: Int = 50): List<AliasMessage> {
         fun q(k1: String, v1: String, k2: String?, v2: String?) = "$base/Messages.json?PageSize=$pageSize&" +
@@ -218,4 +231,21 @@ data class AliasMessage(val sid: String, val alias: String, val peer: String, va
                 j.optString("body"), runCatching { fmt.parse(date)!!.time }.getOrDefault(0L), outgoing, j.optString("num_media").toIntOrNull() ?: 0)
         }
     }
+}
+
+/**
+ * Outbound, media-free messages from a Twilio Messages list page, timed by `date_created` (when Twilio accepted the
+ * request). A row without a readable time gets 0, so it never clears an unknown send.
+ */
+internal fun sentMessages(owned: String, page: JSONObject): List<SentMessage> {
+    val a = page.optJSONArray("messages") ?: return emptyList()
+    val fmt = java.text.SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss Z", java.util.Locale.US)
+    return (0 until a.length()).mapNotNull { a.optJSONObject(it) }
+        .filter { it.optString("direction").startsWith("outbound") && it.optString("from") == owned }
+        .filter { (it.optString("num_media").toIntOrNull() ?: 0) == 0 }
+        .map { j ->
+            val created = if (j.isNull("date_created")) "" else j.optString("date_created")
+            SentMessage(owned, j.optString("to"), if (j.isNull("body")) "" else j.optString("body"),
+                runCatching { fmt.parse(created)!!.time }.getOrDefault(0L))
+        }
 }

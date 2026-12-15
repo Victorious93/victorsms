@@ -21,7 +21,8 @@ not decide or run fleet actions itself.
 2. Allow "Install unknown apps" for your file manager or browser, then open the APK.
 3. Open VictorSMS and accept the prompt to make it the default SMS app (built, not yet tried on a phone).
 4. Grant the SMS, contacts and notification permissions when asked.
-5. Optional: sign in to your Matrix homeserver (sliding sync required) to see bridged networks.
+5. On first start a welcome screen offers each part: make VictorSMS your SMS app, spam blocking, a second number, email, and (optional) Matrix. Each button only opens that screen or Android's prompt; **Go to my inbox** finishes it, and it does not come back. Without a Matrix account you go straight to the inbox from then on.
+6. Optional: sign in to your Matrix homeserver (sliding sync required) to see bridged networks.
 
 ## Features step-by-step
 
@@ -109,6 +110,26 @@ not decide or run fleet actions itself.
 2. Each row has a badge: **SMS**, **Matrix**, or the bridged network (**WhatsApp**, **Telegram**,
    **Signal**, **Messenger**, **Instagram**, **Discord**, **Google Messages**).
 3. Bridged networks need mautrix bridges on your homeserver; see `docs/BRIDGES.md`.
+
+### Connect chat networks
+
+**Settings → Connect chat networks (bridges)** walks you through each network once its mautrix bridge
+runs on your homeserver (WhatsApp, Telegram and Signal have a Docker Compose starter in `pc/bridges/`).
+For each network: **Check bridge** (is the bot there?), **Open chat** (your private chat with the bot),
+then tap **login** (WhatsApp: **login phone** for an 8-character code you type in WhatsApp under
+Linked devices). The bot answers in that chat. Nothing is sent without a tap. Signal and Google
+Messages pair by QR code: the code shows as a picture in the bot chat; tap it to see it full screen and
+scan it with the app on another phone, because a phone cannot scan its own screen (built, not tested
+against a real homeserver or bridge).
+
+### Pictures in Matrix chats
+
+Images in Matrix and bridged chats (for example photos from WhatsApp) now show in the chat instead of
+a file name. They are downloaded through the Matrix SDK, which also decrypts them in encrypted rooms,
+only when the message is on screen; a server thumbnail is used when there is one. Tap a picture to see
+it full screen. Pictures over 20 MB, or with more than 50 million pixels, are not shown. Decoded
+pictures are kept in memory only, never saved by VictorSMS (built, not tested against a real
+homeserver).
    `[screenshot: unified inbox]`
 
 ### Bots: assistant, bridge, voice (planned)
@@ -186,6 +207,10 @@ instead of your SIM number. This is **not** caller-ID or SMS spoofing: the app r
    (Twilio fetches media from a URL; US/Canada only).
    If the app says **Outcome unknown**, Twilio may have accepted the text. Check the alias messages before sending it again.
    If you try the same message again within 7 days, the confirm dialog warns you.
+   The Twilio screen shows **Sends with no known outcome** when there are any. **Check with Twilio** reads your
+   sent list (nothing is sent or charged) and clears the ones Twilio has, which means they reached Twilio; their
+   delivery status is in the alias messages. Picture messages, and texts Twilio changed (for example curly quotes),
+   cannot be matched: check the alias messages yourself, then use **Clear list**.
 6. **Masked call:** enter your real phone under **Masked calls** and tap **Save phone**. In a thread
    using an alias, tap **Masked call** → confirm the per-minute price. Twilio rings **your**
    phone; answer and it connects the other person, who sees your alias number.
@@ -400,7 +425,7 @@ A paired DroidCommand can hand an SMS/email **draft** to VictorSMS (pair it unde
 
 ## MMS
 
-VictorSMS parses the MMS WAP push and starts the carrier download (`SmsManager.downloadMultimediaMessage`). When the download finishes, it decodes the message (sender, recipients, subject, date, text and attachment parts) and inserts it into the phone's MMS store, so it shows up like any other MMS. If decoding or the insert fails, the raw message is kept on the phone for a later retry and is never guessed at (at most 20 copies / 32 MiB, oldest dropped first). If the download itself fails (the carrier or phone reports an error, nothing arrives, or the message is larger than VictorSMS can open), you get one notice, "A picture message could not be downloaded", with a short reason. It never shows the sender or any content, and VictorSMS does not retry: the sender may need to send it again (built, not device-tested). MMS from a number or keyword set to *Block* go to the spam folder instead (text only); *Silence* stores them as read with no alert.
+VictorSMS parses the MMS WAP push and starts the carrier download (`SmsManager.downloadMultimediaMessage`). When the download finishes, it decodes the message (sender, recipients, subject, date, text and attachment parts) and inserts it into the phone's MMS store, so it shows up like any other MMS. If decoding or the insert fails, the raw message is kept on the phone for a later retry and is never guessed at (at most 20 copies / 32 MiB, oldest dropped first). If the download itself fails (the carrier or phone reports an error, nothing arrives, or the message is larger than VictorSMS can open), you get one notice, "A picture message could not be downloaded", with a short reason. It never shows the sender or any content. A download that failed with a carrier error or came back empty, could not start, or got no answer within 30 minutes is listed at the top of **SMS activity** under *Picture messages that did not download*, with the time it arrived and how often it was tried. Tap **Try again** to download it once more on the SIM that received it, or **Dismiss** to forget it. Nothing is retried unless you tap. The list keeps an entry for 7 days (at most 20); carriers often delete an undelivered picture message sooner, so a retry can still fail and the sender may need to send it again. Messages too large to open, or that could not be saved, are not listed because a retry would not help (built, not device-tested). MMS from a number or keyword set to *Block* go to the spam folder instead (text only); *Silence* stores them as read with no alert.
 
 **Sending carrier MMS** (pictures and voice notes, from the conversation's MMS composer or an approved assistant draft): just before handing the MMS to Android, VictorSMS saves it in the phone's MMS store as *outbox*, with its caption, attachments, recipient and the SIM it goes out on. Android does not do this for the default SMS app. When Android reports the result, the message moves to *sent* or *failed* once. If the phone already has a row for the same message, VictorSMS reuses it instead of adding a second copy. "Sent" means the carrier accepted it, not that it was delivered.
 

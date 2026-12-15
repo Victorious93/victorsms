@@ -159,6 +159,22 @@ class MatrixManager(private val context: Context) {
 
     fun client(accountId: String?): Client? = accounts[accountId ?: _current.value]?.client
 
+    /** Waits until sync has the room (a chat just created on the server), so it can be opened. False on timeout. */
+    suspend fun awaitRoom(accountId: String, roomId: String, timeoutMs: Long = 10_000): Boolean {
+        val end = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < end) {
+            if (runCatching { client(accountId)?.getRoom(roomId) }.getOrNull() != null) return true
+            delay(500)
+        }
+        return false
+    }
+
+    /** Bridge-setup calls for one account, against its own homeserver only. Null when the account is not signed in. */
+    fun bridgeSetupApi(accountId: String?): BridgeSetupApi? = runCatching {
+        val s = client(accountId)?.session() ?: return null
+        BridgeSetupApi(s.homeserverUrl, s.accessToken, s.userId)
+    }.getOrNull()
+
     /** Logs out and removes the CURRENT account only. */
     suspend fun logoutCurrent() { _current.value?.let { remove(it) } }
 

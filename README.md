@@ -4,7 +4,7 @@
 
 # VictorSMS
 
-**Matrix + native SMS/phone messaging for the Victorious fleet — dialer, spam blocking, Twilio alias, persona assist, and a DCA fleet bridge.**
+**One inbox for texts, calls, email and chat networks, with a second number you own and spam blocking built in.**
 
 Works on its own; fleet integration (droidcommand-AI) is optional
 
@@ -20,6 +20,18 @@ Works on its own; fleet integration (droidcommand-AI) is optional
 **Package id:** `com.victorious.sms` (standard edition). The voip edition uses `com.victorious.sms.voip` and can be installed beside it.
 
 > **Testing status:** CI builds the standard debug APK and runs the unit tests (`mail-core`, `comms-core`, and the app). Nothing has been tested on a real device, or against a live Twilio account, a Matrix homeserver, or the PC AI stack. The latest published APKs ([v0.4.0](https://github.com/Victorious93/victorsms/releases/tag/v0.4.0)) were built from commit `2e0672a`; anything merged after that is in `main` but **not** in them.
+
+## Why VictorSMS
+
+Most unified inboxes only gather chats. VictorSMS is also the phone app around them:
+
+- **A second number you own.** Text and call from a real number in your own Twilio account, chosen per chat, with an alias inbox. The price shows before every paid send, call or number purchase, and nothing happens until you confirm.
+- **Spam blocking for calls and texts.** Android call screening, a blocklist with number patterns and keywords, and a Spam folder; blocked texts never reach the inbox.
+- **A dialer and email in the same app**, beside SMS and MMS.
+- **Chat networks on your terms.** WhatsApp, Telegram, Signal and more come in through mautrix bridges on a Matrix homeserver you run, set up from **Settings → Connect chat networks**.
+- **Nothing sends behind your back.** Remote, scheduled and AI-drafted messages wait for your tap, and an uncertain send is never resent automatically.
+
+The first-run screen walks through these, and none of them is required. As the status note below says, none has been tried on a phone yet.
 
 ## Features
 
@@ -56,6 +68,8 @@ No screenshots have been captured yet. Real ones will be added after testing on 
   - [`app-standard-armeabi-v7a-debug.apk`](https://github.com/Victorious93/victorsms/releases/download/v0.4.0/app-standard-armeabi-v7a-debug.apk) — armeabi-v7a, about 68 MB
   - [`app-standard-x86_64-debug.apk`](https://github.com/Victorious93/victorsms/releases/download/v0.4.0/app-standard-x86_64-debug.apk) — x86_64, about 101 MB
 - Checksums: [`SHA256SUMS`](https://github.com/Victorious93/victorsms/releases/download/v0.4.0/SHA256SUMS) — verify with `sha256sum -c SHA256SUMS`
+
+> **APK size:** builds from `main` after 15 December 2026 store native libraries compressed, so the arm64 debug APK is about 48 MB instead of 95 MB (it takes more space once installed). Details in [docs/EDITIONS.md](docs/EDITIONS.md#apk-size).
 
 > **What `v0.4.0` contains:** everything merged through pull request #60 (commit `2e0672a`). Compared with `v0.3.0` that adds carrier MMS, per-message SIM selection and send-outcome tracking, the remote action log, Matrix rooms ordered by latest activity, and review fixes; the [changelog](CHANGELOG.md) lists each change. The `SHA256SUMS` file matches all three APKs. None of it has run on a real device.
 

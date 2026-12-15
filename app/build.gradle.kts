@@ -49,7 +49,11 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
         release {
-            isMinifyEnabled = false
+            // R8 code shrinking and resource shrinking (rules in proguard-rules.pro). Debug builds are not shrunk.
+            // Not yet run on a phone: a shrunk release must pass a device check before it is published.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }
@@ -63,6 +67,10 @@ android {
     buildFeatures { compose = true }
     testOptions { unitTests { isIncludeAndroidResources = true } }
 
+    // Native libraries are stored compressed in the APK (about 64 MB of the 95 MB arm64 APK was the Matrix and Twilio
+    // libraries stored uncompressed). This roughly halves the download; Android extracts them at install, so the space
+    // used on the phone after install is larger than with uncompressed libraries. See docs/EDITIONS.md "APK size".
+    packaging { jniLibs { useLegacyPackaging = true } }
     packaging { resources { excludes += listOf("META-INF/NOTICE*", "META-INF/LICENSE*", "META-INF/DEPENDENCIES", "META-INF/*.md", "META-INF/INDEX.LIST", "META-INF/io.netty.versions.properties") } }
 
     // Two editions (see docs/EDITIONS.md):
