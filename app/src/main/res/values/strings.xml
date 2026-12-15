@@ -13,8 +13,8 @@
     <string name="follow_up_text">No reply yet from %1$s.</string>
     <string name="follow_up_unnamed">a conversation</string>
     <string name="mms_download_failed_title">A picture message could not be downloaded</string>
-    <string name="mms_download_failed_carrier">The carrier or phone reported an error while downloading it. VictorSMS does not retry, so the sender may need to send it again.</string>
-    <string name="mms_download_failed_empty">The download finished but nothing arrived. VictorSMS does not retry, so the sender may need to send it again.</string>
+    <string name="mms_download_failed_carrier">The carrier or phone reported an error while downloading it. You can try again from SMS activity in VictorSMS; the carrier may delete it after a few days.</string>
+    <string name="mms_download_failed_empty">The download finished but nothing arrived. You can try again from SMS activity in VictorSMS; the carrier may delete it after a few days.</string>
     <string name="mms_download_failed_too_large">It is larger than VictorSMS can open, so it was dropped. The sender may need to send a smaller one.</string>
     <string name="mms_download_failed_not_saved">It downloaded but could not be saved to the phone. Check storage and that VictorSMS is still the default SMS app.</string>
 </resources>

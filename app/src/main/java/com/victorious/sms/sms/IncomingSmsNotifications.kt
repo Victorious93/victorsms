@@ -77,7 +77,8 @@ internal object IncomingSmsNotifications {
 
     /**
      * One generic notice when a picture message could not be downloaded. It names no sender, number, carrier link or content,
-     * and a newer failure replaces the older notice instead of stacking. VictorSMS does not retry: the sender may need to resend.
+     * and a newer failure replaces the older notice instead of stacking. Nothing is retried automatically: the owner can tap
+     * "Try again" in SMS activity, where the failed download is listed (see [MmsPendingDownloads]).
      */
     @Synchronized
     fun postMmsDownloadFailed(context: Context, failure: MmsDownloadFailure) {
