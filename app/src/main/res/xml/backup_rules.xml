@@ -17,4 +17,25 @@
     <exclude domain="file" path="personas/" />
     <exclude domain="file" path="persona.txt" />
     <exclude domain="file" path="voices.json" />
+    <exclude domain="database" path="carrier_sms.db" />
+    <exclude domain="database" path="carrier_sms.db-wal" />
+    <exclude domain="database" path="carrier_sms.db-shm" />
+    <exclude domain="database" path="carrier_sms.db-journal" />
+    <exclude domain="database" path="carrier_sms-encrypted.db" />
+    <exclude domain="database" path="carrier_sms-encrypted.db-wal" />
+    <exclude domain="database" path="carrier_sms-encrypted.db-shm" />
+    <exclude domain="database" path="carrier_sms-encrypted.db-journal" />
+    <exclude domain="database" path="carrier_sms-encrypted.db.tmp" />
+    <exclude domain="database" path="carrier_mms.db" />
+    <exclude domain="database" path="carrier_mms.db-wal" />
+    <exclude domain="database" path="carrier_mms.db-shm" />
+    <exclude domain="database" path="carrier_mms.db-journal" />
+    <exclude domain="database" path="carrier_mms-encrypted.db" />
+    <exclude domain="database" path="carrier_mms-encrypted.db-wal" />
+    <exclude domain="database" path="carrier_mms-encrypted.db-shm" />
+    <exclude domain="database" path="carrier_mms-encrypted.db-journal" />
+    <exclude domain="database" path="carrier_mms-encrypted.db.tmp" />
+    <exclude domain="file" path="spam_sms.json" />
+    <exclude domain="file" path="mms/" />
+    <exclude domain="file" path="voice_notes/" />
 </full-backup-content>

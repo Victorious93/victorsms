@@ -67,6 +67,27 @@ internal fun storageProtectionLines(status: ArchiveRuntime.Status?, filesKeyRepl
     return out
 }
 
+/** The Settings lines about the SMS and MMS send journals (sent-text status, recipients and text). */
+internal fun sendHistoryProtectionLines(sms: ArchiveRuntime.Status?, mms: ArchiveRuntime.Status?): List<String> {
+    if (sms == null || mms == null) return listOf("Send history: checking…")
+    val all = listOf(sms, mms)
+    val out = ArrayList<String>()
+    when {
+        all.all { it.protection == ArchiveRuntime.Protection.ENCRYPTED } -> out.add("Send history (texts and picture messages): encrypted on this phone")
+        all.any { it.protection == ArchiveRuntime.Protection.LOCKED } -> {
+            out.add("Send history: locked right now")
+            out.add("The phone's key store did not answer, so the status of texts you send is only kept in memory until VictorSMS restarts. Nothing was deleted.")
+        }
+        all.any { it.protection == ArchiveRuntime.Protection.NOT_YET_ENCRYPTED } -> {
+            out.add("Send history: not encrypted yet")
+            out.add("Encrypting did not finish (" + (all.firstOrNull { it.protection == ArchiveRuntime.Protection.NOT_YET_ENCRYPTED }?.reason ?: "unknown reason") + "). Nothing was lost; VictorSMS tries again the next time it starts.")
+        }
+        else -> out.add("Send history: not encrypted (test build)")
+    }
+    if (all.any { it.keptUnreadable }) out.add("An earlier copy of your send history could not be unlocked (the phone's key store was reset). It is kept on this phone, unread; new sends are recorded afresh.")
+    return out
+}
+
 @Composable
 fun SettingsScreen(onConnectedApps: () -> Unit, onPairedPhones: () -> Unit = {}, extra: List<Pair<String, () -> Unit>> = emptyList(), onBack: () -> Unit) {
     val ctx = LocalContext.current
@@ -79,8 +100,12 @@ fun SettingsScreen(onConnectedApps: () -> Unit, onPairedPhones: () -> Unit = {},
         }
         var storage by remember { mutableStateOf<ArchiveRuntime.Status?>(null) }
         var filesKeyReplaced by remember { mutableStateOf(false) }
+        var smsJournal by remember { mutableStateOf<ArchiveRuntime.Status?>(null) }
+        var mmsJournal by remember { mutableStateOf<ArchiveRuntime.Status?>(null) }
         LaunchedEffect(Unit) {
             withContext(Dispatchers.IO) {
+                smsJournal = runCatching { com.victorious.sms.atrest.ProtectedJournals.open(ctx, com.victorious.sms.atrest.ProtectedJournals.Kind.SMS).status }.getOrNull()
+                mmsJournal = runCatching { com.victorious.sms.atrest.ProtectedJournals.open(ctx, com.victorious.sms.atrest.ProtectedJournals.Kind.MMS).status }.getOrNull()
                 storage = runCatching { ArchiveRuntime.protection(ctx) }.getOrNull()
                 filesKeyReplaced = AtRest.filesKeyWasReplaced(ctx)
             }
@@ -89,6 +114,12 @@ fun SettingsScreen(onConnectedApps: () -> Unit, onPairedPhones: () -> Unit = {},
             Text(
                 line, color = if (i == 0) MaterialTheme.colorScheme.onBackground else Magenta, fontSize = if (i == 0) 14.sp else 12.sp,
                 modifier = Modifier.padding(top = if (i == 0) 4.dp else 2.dp),
+            )
+        }
+        sendHistoryProtectionLines(smsJournal, mmsJournal).forEachIndexed { i, line ->
+            Text(
+                line, color = if (i == 0) MaterialTheme.colorScheme.onBackground else Magenta, fontSize = if (i == 0) 14.sp else 12.sp,
+                modifier = Modifier.padding(top = 2.dp),
             )
         }
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
