@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed (WhatsApp / chat-log importer, 15 December 2026)
+
+- A system notice that runs over several lines (for example a changed group description) no longer produces "Line has no timestamp" errors for its later lines. They are skipped with the notice and counted in the existing "system lines skipped" warning. Message text is unchanged.
+- Known limit, not changed: a system line that itself contains ": " (for example a subject change with a colon inside the quoted name) can still be read as a message from a sender with that name, because the format has no marker to tell them apart.
+- Test: `ImportersTest.aSystemLineThatContinuesOnLaterLinesIsSkippedWholeWithoutErrors`. Not run locally (Gradle could not fetch plugins in this sandbox); CI runs it.
+
 ### Added (audio bridging for voice notes, 15 December 2026)
 
 - Roadmap item 3, voice-note part. A voice note you made can now be **sent as a carrier MMS** (the MMS composer opens with the note attached; you still tap Review and then Send MMS) or **sent to a Matrix room** (a "Send this voice note?" box names the room and warns that bridged rooms reach the other side; only its Send button uploads). Nothing sends by itself and no remote app can send a voice note.
