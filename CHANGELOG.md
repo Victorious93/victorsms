@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed (Google Voice importer, 15 December 2026)
+
+- A Google Voice Takeout message that is only a picture or other media (no text) is now left out with a warning that says how many, instead of being counted as a parse error. One new JVM test in GoogleVoiceHtmlImporterTest; not run locally (Gradle could not download dependencies: HTTP 429 from Maven Central). The markup for such messages is assumed, not checked against a real Takeout.
+
 ### Added (Google Voice importer, 15 December 2026)
 
 - Roadmap item 2: the import wizard reads Google Voice text threads from Google Takeout ("Name - Text - date.html", or the ZIP). Your "Me" messages are read as sent by you, times keep their own offset, and only the text is imported (pictures, voicemail and call records are not). Read with regular expressions, not an XML parser. Saved into the encrypted archive like every other import; imported history never causes replies.
