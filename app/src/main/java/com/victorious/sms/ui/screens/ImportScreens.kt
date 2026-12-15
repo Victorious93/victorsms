@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -60,6 +63,7 @@ import com.victorious.sms.archive.ImportSource
 import com.victorious.sms.archive.LiveArchive
 import com.victorious.sms.archive.PendingShare
 import com.victorious.sms.ui.theme.Charcoal
+import com.victorious.sms.ui.theme.CharcoalSurface
 import com.victorious.sms.ui.theme.Cyan
 import com.victorious.sms.ui.theme.Magenta
 import kotlinx.coroutines.Dispatchers
@@ -88,14 +92,17 @@ private fun ImportNote(text: String, color: androidx.compose.ui.graphics.Color =
 // ---------------------------------------------------------------------------------------------------------------------
 
 @Composable
-fun SavedConversationsScreen(onOpen: (Long) -> Unit, onImport: () -> Unit, onBack: () -> Unit) {
+fun SavedConversationsScreen(onOpen: (Long) -> Unit, onImport: () -> Unit, onBack: () -> Unit, onSearch: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     var items by remember { mutableStateOf<List<ConversationSummary>?>(null) }
     LaunchedEffect(Unit) { items = withContext(Dispatchers.IO) { ArchiveRuntime.get(ctx).archive.conversations() } }
     Column(Modifier.fillMaxSize().background(Charcoal).safeDrawingPadding().padding(16.dp)) {
         ImportHeader("Saved conversations", onBack)
         ImportNote("Conversations you import are saved on this phone. Imported history never causes automatic replies.")
-        Button(onClick = onImport, modifier = Modifier.padding(vertical = 8.dp)) { Text("Import a conversation") }
+        Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onImport) { Text("Import a conversation") }
+            if (onSearch != null) OutlinedButton(onClick = onSearch) { Text("Search all") }
+        }
         var recordLive by remember { mutableStateOf(LiveArchive.isEnabled(ctx)) }
         Row(
             Modifier.fillMaxWidth().clickable { recordLive = !recordLive; LiveArchive.setEnabled(ctx, recordLive) },
@@ -304,10 +311,12 @@ private class Detail(
     /** Newest requests from paired assistant apps about this conversation: who and when, never what was read. */
     val access: List<Row> = emptyList(),
     val canScheduleSms: Boolean = false,
+    /** The messages around the one a search result opened; empty when the screen was opened normally. */
+    val around: List<StoredMessage> = emptyList(),
 )
 
 @Composable
-fun SavedConversationScreen(id: Long, onUpdate: () -> Unit, onBack: () -> Unit, onSchedule: (() -> Unit)? = null) {
+fun SavedConversationScreen(id: Long, onUpdate: () -> Unit, onBack: () -> Unit, onSchedule: (() -> Unit)? = null, focusMessage: Long? = null) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val h = remember { ArchiveRuntime.get(ctx) }
@@ -321,6 +330,9 @@ fun SavedConversationScreen(id: Long, onUpdate: () -> Unit, onBack: () -> Unit, 
     var delSummaries by remember { mutableStateOf(true) }
     var delOriginals by remember { mutableStateOf(true) }
     var note by remember { mutableStateOf<String?>(null) }
+    val scroll = rememberScrollState()
+    var focusY by remember { mutableStateOf<Float?>(null) }
+    var scrolledToFocus by remember { mutableStateOf(false) }
     var exportOpen by remember { mutableStateOf(false) }
     var exportFormat by remember { mutableStateOf(ExportFormat.CSV) }
     var exportBots by remember { mutableStateOf(true) }
@@ -344,6 +356,7 @@ fun SavedConversationScreen(id: Long, onUpdate: () -> Unit, onBack: () -> Unit, 
                 h.archive.openConflicts(id).map { it to it["message"]?.toLongOrNull()?.let(h.archive::message) },
                 conv?.let { c -> h.archive.recentAccess(300).filter { it["conversation"] == c.uid }.take(5) }.orEmpty(),
                 canScheduleSms = h.archive.smsRecipient(id) != null,
+                around = focusMessage?.let { h.archive.messagesAround(id, it) }.orEmpty(),
             )
         }
     }
@@ -351,8 +364,13 @@ fun SavedConversationScreen(id: Long, onUpdate: () -> Unit, onBack: () -> Unit, 
         found = if (query.isBlank()) null else withContext(Dispatchers.IO) { h.archive.search(query, id, 30, matchAll = true) }
     }
 
+    LaunchedEffect(focusY) {
+        val y = focusY
+        if (y != null && !scrolledToFocus) { scrolledToFocus = true; scroll.scrollTo((y - 160f).toInt().coerceAtLeast(0)) }
+    }
+
     val d = detail
-    Column(Modifier.fillMaxSize().background(Charcoal).safeDrawingPadding().padding(16.dp).verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().background(Charcoal).safeDrawingPadding().padding(16.dp).verticalScroll(scroll)) {
         ImportHeader(d?.conv?.title?.ifBlank { "Conversation" } ?: "Conversation", onBack)
         if (d == null) { ImportNote("Loading…"); return@Column }
         val c = d.conv
@@ -402,10 +420,24 @@ fun SavedConversationScreen(id: Long, onUpdate: () -> Unit, onBack: () -> Unit, 
         }
 
         OutlinedTextField(query, { query = it }, label = { Text("Search this conversation") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-        val shown = found ?: d.recent
-        ImportNote(if (found != null) "${shown.size} matches (every word must appear)" else "Most recent messages", Cyan)
+        val opened = focusMessage != null && d.around.any { it.id == focusMessage }
+        val shown = found ?: if (opened) d.around else d.recent
+        ImportNote(
+            when {
+                found != null -> "${shown.size} matches (every word must appear)"
+                opened -> "Around the message you opened"
+                focusMessage != null -> "That message is no longer saved. Showing the most recent messages."
+                else -> "Most recent messages"
+            },
+            Cyan,
+        )
         shown.forEach { m ->
-            Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+            val isFocus = found == null && opened && m.id == focusMessage
+            val itemMod = if (isFocus) {
+                Modifier.fillMaxWidth().padding(vertical = 3.dp).background(CharcoalSurface).border(1.dp, Cyan).padding(6.dp)
+                    .onGloballyPositioned { focusY = it.positionInParent().y }
+            } else Modifier.fillMaxWidth().padding(vertical = 3.dp)
+            Column(itemMod) {
                 ImportNote("${if (m.direction == com.victorious.comms.Direction.OUT) "You" else m.sender.ifBlank { "Them" }} · ${stamp(m.ts)}${if (m.origin == "live") "" else " · imported"}", Magenta)
                 Text(m.body, color = MaterialTheme.colorScheme.onBackground)
             }
