@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (pictures in Matrix chats, 15 December 2026)
+
+- Images in Matrix and bridged chats (WhatsApp photos, a bridge's QR code) now show in the chat instead of a file name, with the caption under them. Tap one to see it full screen; scaling keeps hard pixel edges so a QR code stays scannable.
+- Downloaded through the Matrix SDK (which decrypts media from encrypted rooms) only when the message is on screen, using the server's 800-pixel thumbnail when there is one. Files over 20 MB or images over 50 million pixels are refused; image bounds are read before decoding. Decoded pictures are kept in memory only (24 MB), never written to storage by VictorSMS.
+- Bridge setup now says to tap a QR code and scan it from another phone, since a phone cannot scan its own screen. That replaces the earlier "use another Matrix client" note.
+- New ImageSamplingTest (plain JVM). **Not tested against a real homeserver**: no image has been downloaded, decrypted or shown on a phone.
 ### Changed (welcome screen and README headline, 15 December 2026)
 
 - Gap report item "lean into your edge". First start now shows a welcome screen instead of a Matrix sign-in: make VictorSMS your SMS app, spam blocking, a second number you own (price shown before any charge), email, and Matrix chat networks as an optional last step. Each button only opens that screen or Android's prompt.
