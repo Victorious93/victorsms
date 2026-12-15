@@ -74,6 +74,8 @@ fun TwilioScreen(onBack: () -> Unit) {
     var confirmRoute by remember { mutableStateOf<String?>(null) }
     var callTo by remember { mutableStateOf("") }
     var confirmCall by remember { mutableStateOf<Triple<String, String, String?>?>(null) }
+    var unknownCount by remember { mutableStateOf(runCatching { creds.unknownSends.count() }.getOrDefault(0)) }
+    var confirmClearUnknown by remember { mutableStateOf(false) }
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (!ok) info = "Microphone denied: alias calls need it." }
 
     fun run(label: String, block: suspend () -> String) = scope.launch {
@@ -133,6 +135,22 @@ fun TwilioScreen(onBack: () -> Unit) {
             scope.launch { confirmSend = Triple(a, t, withContext(Dispatchers.IO) { client.smsPrice("US") }) }
             pendingBody = b
         }) { Text("Send from alias") }
+        if (unknownCount > 0) {
+            Text("Sends with no known outcome: $unknownCount", color = Magenta, fontWeight = FontWeight.SemiBold)
+            Text("Twilio may or may not have accepted these. Check with Twilio looks them up in your sent list (a read; nothing is sent or charged) " +
+                "and clears the ones Twilio has. Picture messages and texts Twilio changed cannot be matched; check the alias messages and clear them yourself.",
+                color = onBg, fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(enabled = creds.isSet() && aliases.isNotEmpty(), onClick = {
+                    run("Checking") {
+                        val cleared = client.resolveUnknownSends()
+                        unknownCount = creds.unknownSends.count()
+                        "Found $cleared on Twilio (they reached Twilio; see the alias messages for delivery). Still unknown: $unknownCount."
+                    }
+                }) { Text("Check with Twilio") }
+                TextButton(onClick = { confirmClearUnknown = true }) { Text("Clear list…", color = Magenta) }
+            }
+        }
 
         Text("SIP (for calls from your alias)", color = Cyan, fontWeight = FontWeight.SemiBold)
         Button(enabled = creds.isSet(), onClick = { run("Loading") { domains = client.listSipDomains(); "${domains.size} SIP domain(s)." } }) { Text("Load SIP domains") }
@@ -217,10 +235,28 @@ fun TwilioScreen(onBack: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     confirmSend = null; val b = pendingBody
-                    run("Sending") { client.sendMessage(a, t, b); body = ""; "Sent via Twilio." }
+                    run("Sending") {
+                        try { client.sendMessage(a, t, b); body = ""; "Sent via Twilio." }
+                        finally { unknownCount = runCatching { creds.unknownSends.count() }.getOrDefault(unknownCount) }
+                    }
                 }) { Text("Send", color = Magenta) }
             },
             dismissButton = { TextButton(onClick = { confirmSend = null }) { Text("Cancel") } },
+        )
+    }
+
+    if (confirmClearUnknown) {
+        AlertDialog(
+            onDismissRequest = { confirmClearUnknown = false },
+            title = { Text("Clear $unknownCount unknown send(s)?") },
+            text = { Text("Only do this after checking the alias messages. Afterwards VictorSMS no longer warns before the same text is sent again. Nothing is sent or deleted at Twilio.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmClearUnknown = false
+                    creds.unknownSends.clear(); unknownCount = 0; info = "Unknown sends cleared."
+                }) { Text("Clear", color = Magenta) }
+            },
+            dismissButton = { TextButton(onClick = { confirmClearUnknown = false }) { Text("Cancel") } },
         )
     }
 
