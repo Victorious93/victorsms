@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added (audio bridging for voice notes, 15 December 2026)
+
+- Roadmap item 3, voice-note part. A voice note you made can now be **sent as a carrier MMS** (the MMS composer opens with the note attached; you still tap Review and then Send MMS) or **sent to a Matrix room** (a "Send this voice note?" box names the room and warns that bridged rooms reach the other side; only its Send button uploads). Nothing sends by itself and no remote app can send a voice note.
+- **Received Matrix audio and voice messages** now show a Play button with the length. They download only when you tap Play, play from memory and are never written to disk; anything over 20 MB is refused.
+- MMS only carries MP3, M4A and AMR: a WAV voice note is refused with a plain explanation. The PC voice request now also sends "format":"mp3" (additive; a wrapper that ignores it still works). The saved note's type now comes from its header.
+- Matrix upload uses one short-lived plain cache copy (deleted right after the upload and at app start) because the SDK uploads from a file path. Stored voice notes stay encrypted.
+- **Not built:** bridging phone-call audio (relay calls and Twilio alias calls); it needs device work (default dialer role, call-audio capture) that cannot be tested here.
+- Tests: AudioBridgeTest (JVM) and AudioBridgeInstrumentedTest (emulator). Not tested with a real Matrix server, a real MMS or real sound.
+
 ### Added (Google Voice importer, 15 December 2026)
 
 - Roadmap item 2: the import wizard reads Google Voice text threads from Google Takeout ("Name - Text - date.html", or the ZIP). Your "Me" messages are read as sent by you, times keep their own offset, and only the text is imported (pictures, voicemail and call records are not). Read with regular expressions, not an XML parser. Saved into the encrypted archive like every other import; imported history never causes replies.
