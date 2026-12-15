@@ -137,7 +137,7 @@ object MmsDownloader {
      * Starts one carrier download. It is recorded in [MmsPendingDownloads] first, so a download that cannot even start, or
      * whose answer never comes, is not lost: the owner can try it again from SMS activity.
      */
-    fun start(
+    internal fun start(
         ctx: Context, n: MmsNotification, subscriptionId: Int? = null,
         pending: MmsPendingDownloads = MmsPendingDownloads.of(ctx),
         onFailure: (MmsDownloadFailure) -> Unit = { IncomingSmsNotifications.postMmsDownloadFailed(ctx, it) },
@@ -168,7 +168,7 @@ object MmsDownloader {
     }
 
     /** The owner tapped "Try again": a new download of the same carrier message, on the SIM that received it. */
-    fun retry(ctx: Context, downloadId: String, pending: MmsPendingDownloads = MmsPendingDownloads.of(ctx)): Boolean {
+    internal fun retry(ctx: Context, downloadId: String, pending: MmsPendingDownloads = MmsPendingDownloads.of(ctx)): Boolean {
         val entry = pending.get(downloadId) ?: return false
         start(ctx, MmsNotification(entry.transactionId, entry.contentLocation), entry.subscriptionId, pending)
         return true
