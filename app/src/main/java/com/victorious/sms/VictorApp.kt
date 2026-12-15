@@ -21,6 +21,7 @@ class VictorApp : Application() {
             runCatching { com.victorious.sms.atrest.ProtectedJournals.open(this, com.victorious.sms.atrest.ProtectedJournals.Kind.SMS) }
             runCatching { com.victorious.sms.atrest.ProtectedJournals.open(this, com.victorious.sms.atrest.ProtectedJournals.Kind.MMS) }
             runCatching { com.victorious.sms.assist.VoiceNotes.clearTemporary(this) }
+            runCatching { com.victorious.sms.assist.AudioBridge.clearSendTemp(cacheDir) }
         }.start()
         runCatching { com.victorious.sms.phone.SipConnectionService.register(this); com.victorious.sms.voip.SipCalls.start(this) }
     }
