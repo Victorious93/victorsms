@@ -617,7 +617,7 @@ class ZipImporter : Importer {
                     val lower = name.lowercase(Locale.ROOT)
                     // Decide by name BEFORE reading: media (photos, voice notes, videos) is skipped without being buffered in memory,
                     // so a large "export with media" cannot exhaust the phone's heap.
-                    if (!(lower.endsWith(".txt") || lower.endsWith(".csv") || lower.endsWith(".json") || lower.endsWith(".xml"))) { skipped++; continue }
+                    if (!(lower.endsWith(".txt") || lower.endsWith(".md") || lower.endsWith(".csv") || lower.endsWith(".json") || lower.endsWith(".xml"))) { skipped++; continue }
                     val buf = java.io.ByteArrayOutputStream()
                     val chunk = ByteArray(8192)
                     while (true) {
@@ -650,7 +650,7 @@ class ZipImporter : Importer {
 
 object Importers {
     val all: List<Importer> = listOf(
-        ZipImporter(), SmsBackupXmlImporter(), TelegramJsonImporter(), WhatsAppTextImporter(), JsonImporter(), CsvImporter(), PlainTextImporter(),
+        ZipImporter(), SmsBackupXmlImporter(), TelegramJsonImporter(), MessengerJsonImporter(), SignalTextImporter(), WhatsAppTextImporter(), JsonImporter(), CsvImporter(), PlainTextImporter(),
     )
 
     /** Importers that recognise the input, best first. Empty means unsupported (for example HTML exports). */
