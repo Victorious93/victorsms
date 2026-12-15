@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed (welcome screen and README headline, 15 December 2026)
+
+- Gap report item "lean into your edge". First start now shows a welcome screen instead of a Matrix sign-in: make VictorSMS your SMS app, spam blocking, a second number you own (price shown before any charge), email, and Matrix chat networks as an optional last step. Each button only opens that screen or Android's prompt.
+- Fix: a phone without a Matrix account used to land on the Matrix sign-in at every start, even after "Skip: use SMS only". Once the welcome is finished, VictorSMS opens the inbox.
+- README: a new tagline and a "Why VictorSMS" section that lead with the second number, spam blocking, the dialer and email, and bridges on your own server; a note on the smaller APK size from `main`.
+- New WelcomeScreenTest (Robolectric). **Not looked at on a phone.**
+
 ### Changed (smaller APK, 15 December 2026)
 
 - Gap report item "shrink the APK". The v0.4.0 arm64 APK was 95.4 MB, and 76.5 MB of it was the Matrix and Twilio native libraries stored uncompressed (already stripped).

@@ -52,11 +52,26 @@ class MainActivity : ComponentActivity() {
                 NavHost(nav, startDestination = "splash") {
                     composable("splash") {
                         SplashScreen { ok ->
-                            nav.navigate(if (ok) "rooms" else "login") { popUpTo("splash") { inclusive = true } }
+                            // Matrix is optional: a phone without an account goes to the inbox once the welcome was finished.
+                            val start = when {
+                                ok || com.victorious.sms.ui.screens.Onboarding.done(this@MainActivity) -> "rooms"
+                                else -> "welcome"
+                            }
+                            nav.navigate(start) { popUpTo("splash") { inclusive = true } }
                             if (!sharedMedia && (composeTo.isNotEmpty() || composeBody.isNotEmpty())) nav.navigate("sms_new")
                             if (sharedFile) nav.navigate("import/-1")
                             if (sharedMedia) nav.navigate("mail_shared")
                         }
+                    }
+                    composable("welcome") {
+                        com.victorious.sms.ui.screens.WelcomeScreen(
+                            onSpamBlocking = { nav.navigate("blocking") },
+                            onSecondNumber = { nav.navigate("twilio") },
+                            onEmail = { nav.navigate("mail_accounts") },
+                            onMatrix = { nav.navigate("add_account") },
+                            onHelp = { nav.navigate("help") },
+                            onDone = { nav.navigate("rooms") { popUpTo(0) } },
+                        )
                     }
                     composable("login") {
                         LoginScreen(
