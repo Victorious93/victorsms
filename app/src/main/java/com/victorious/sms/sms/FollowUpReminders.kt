@@ -62,10 +62,13 @@ object FollowUpReminders {
         runCatching {
             val app = context.applicationContext
             // Nothing can exist before the archive does; do not create it just to find that out.
-            if (followUps == null && !app.getDatabasePath(ArchiveRuntime.DB_NAME).exists()) return
+            if (followUps == null && !ArchiveRuntime.exists(app)) return
             val alarms = app.getSystemService(AlarmManager::class.java) ?: return
             val pi = alarmIntent(app)
-            val next = (followUps ?: followUps(app)).nextDue()
+            val store = followUps ?: followUps(app)
+            // A locked archive is a temporary empty one: do not cancel the real alarm because of it.
+            if (followUps == null && ArchiveRuntime.isLocked()) return
+            val next = store.nextDue()
             if (next == null) alarms.cancel(pi)
             else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, maxOf(next, System.currentTimeMillis() + 1_000), pi)
         }

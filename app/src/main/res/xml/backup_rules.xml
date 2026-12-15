@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Victorious Framework. Android 11 and older. Backup is off (android:allowBackup="false"); these rules only matter if that is
+  ever changed, and keep the archive, its encrypted files and the wrapped keys (no_backup, never copied) out of any backup.
+-->
+<full-backup-content>
+    <exclude domain="database" path="archive.db" />
+    <exclude domain="database" path="archive.db-wal" />
+    <exclude domain="database" path="archive.db-shm" />
+    <exclude domain="database" path="archive.db-journal" />
+    <exclude domain="database" path="archive-encrypted.db" />
+    <exclude domain="database" path="archive-encrypted.db-wal" />
+    <exclude domain="database" path="archive-encrypted.db-shm" />
+    <exclude domain="database" path="archive-encrypted.db-journal" />
+    <exclude domain="database" path="archive-encrypted.db.tmp" />
+    <exclude domain="file" path="originals/" />
+    <exclude domain="file" path="personas/" />
+    <exclude domain="file" path="persona.txt" />
+    <exclude domain="file" path="voices.json" />
+</full-backup-content>

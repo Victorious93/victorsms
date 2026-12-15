@@ -154,6 +154,10 @@ dependencies {
     implementation(project(":comms-core"))  // conversation archive, import engine, automation gate (pure Kotlin)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.security.crypto)
+    // Archive database encryption at rest: SQLCipher for Android Community Edition (Zetetic, BSD-style licence, bundles
+    // OpenSSL under Apache-2.0); both are compatible with the standard edition (Apache-2.0) and the voip edition (GPLv3).
+    implementation(libs.sqlcipher.android)
+    implementation(libs.androidx.sqlite)
     implementation(libs.kotlinx.coroutines.android)
     // Alias calls: Twilio Voice SDK (Twilio TOS licence) + FCM for incoming-call pushes (Apache-2.0).
     "standardImplementation"(libs.twilio.voice.android)

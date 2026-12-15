@@ -8,6 +8,9 @@
 -keep class * implements com.sun.jna.** { *; }
 -keep class org.matrix.rustcomponents.sdk.** { *; }
 -keep class uniffi.** { *; }
+# SQLCipher for Android (archive encryption at rest): the native library calls back into these Java classes
+# by name through JNI, so R8 must not rename or remove them.
+-keep class net.zetetic.database.** { *; }
 -dontwarn java.awt.**
 -dontwarn com.sun.jna.**
 
