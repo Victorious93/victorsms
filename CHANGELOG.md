@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed (smaller APK, 15 December 2026)
+
+- Gap report item "shrink the APK". The v0.4.0 arm64 APK was 95.4 MB, and 76.5 MB of it was the Matrix and Twilio native libraries stored uncompressed (already stripped).
+- Native libraries are now stored compressed in the APK in every build. Measured in CI: the arm64 debug APK goes from 95.4 MB to 47.9 MB, and an R8 release build is 31.2 MB (table in `docs/EDITIONS.md`). Android extracts them at install, so the space used after install is larger than before. Details and the trade-off in `docs/EDITIONS.md` "APK size".
+- Release builds now use R8 code shrinking and resource shrinking with keep rules for JNA (Matrix SDK), Twilio, Linphone and Angus Mail. A new CI job builds an unsigned standard release and reports its size. Published pre-releases stay debug builds; a shrunk release has **not been run on a phone**.
 ### Added (connect chat networks from the app, 15 December 2026)
 
 - Gap report item "bridges breadth". **Settings → Connect chat networks (bridges)**: for WhatsApp, Telegram, Signal, Google Messages, Discord, Instagram and Messenger, check that the bridge bot exists on your homeserver, open your private chat with it (reusing the one in `m.direct`, or creating one with only the bot invited), and send `help`, `login` or (WhatsApp) `login phone` with one tap. The bot name defaults to the mautrix name on your server and can be changed.
