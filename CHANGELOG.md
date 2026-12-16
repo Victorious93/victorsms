@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed (WhatsApp system notices with a colon, 16 December 2026)
+
+- A notice such as `Sam changed the subject to "Plans: weekend"` or `Sam changed the group description to: be nice` was imported as a message from a made-up sender (`Sam changed the subject to "Plans`). Lines whose part before the first ": " contains a WhatsApp system phrase (changed the/this/their/your ..., created group, joined using ..., turned on/off) are now skipped and counted in the existing "system lines skipped" warning. Quotes alone are not treated as a signal, so a contact named `Dwayne "The Rock" J` keeps their messages.
+- Still possible: a system notice with a colon that uses wording outside that list is still read as a message, and a real contact whose name contains one of those phrases would lose messages (judged very unlikely). Replaces the "known limit" in the 15 December entry below for the listed phrases only.
+- Tests: `ImportersTest.aSystemNoticeWithAColonInsideQuotedTextIsNotReadAsAMessage` (failed before the fix: `[hello, weekend", be nice, after]`) and `aRealMessageFromAContactWhoseNameHasQuotesIsStillKept`. Run: `./gradlew :mail-core:test :comms-core:test` (comms-core 211 tests, 0 failures; mail-core passed). `:app` tests not run; nothing device-tested; not checked against a real WhatsApp export.
+
 ### Fixed (archive search synonyms, 16 December 2026)
 
 - The related-words list used by archive search stripped only one ending, so "meetings" and "addresses" never reached the "meeting" / "address" word groups and added no related words. The ending is now stripped until nothing more can go, on both the typed word and the table, so they meet. Full-text matching and exact words are unchanged; only the extra related words can differ.
