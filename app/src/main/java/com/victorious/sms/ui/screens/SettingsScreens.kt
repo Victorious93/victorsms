@@ -129,6 +129,15 @@ fun SettingsScreen(onConnectedApps: () -> Unit, onPairedPhones: () -> Unit = {},
             }
             Switch(checked = ext, onCheckedChange = { ext = it; settings.externalControlEnabled = it })
         }
+        var keepConnected by remember { mutableStateOf(com.victorious.sms.matrix.MatrixBackground.enabled(ctx)) }
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Keep chats connected in the background (Matrix)", color = MaterialTheme.colorScheme.onBackground)
+                Text("Off by default. On: new chat messages alert you even when VictorSMS is closed. Uses some battery and data, and shows a quiet permanent notification.",
+                    color = Cyan.copy(alpha = 0.6f), fontSize = 12.sp)
+            }
+            Switch(checked = keepConnected, onCheckedChange = { keepConnected = it; com.victorious.sms.matrix.MatrixBackground.setEnabled(ctx, it) })
+        }
         var sharesRead by remember { mutableStateOf(com.victorious.sms.matrix.ReadPrivacy.shares(ctx)) }
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
