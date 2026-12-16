@@ -31,6 +31,9 @@ data class RoomSummary(
     val source: MessageSource = MessageSource.MATRIX,
     /** Time of the room's latest event in milliseconds, 0 when unknown. Used to order the inbox. */
     val lastActivityMs: Long = 0L,
+    /** Unread messages the server counts for this room, and the "marked unread" flag. */
+    val unreadCount: Int = 0,
+    val markedUnread: Boolean = false,
 )
 
 private class Account(val id: String, val client: Client, val sync: SyncService, val poller: Job)
@@ -140,7 +143,10 @@ class MatrixManager(private val context: Context) {
                         val heroes = runCatching { r.heroes().map { h -> h.userId } }.getOrDefault(emptyList())
                         val activity = runCatching { RoomRecency.activityMs(r.latestEvent(), System.currentTimeMillis()) }
                             .getOrDefault(0L)
-                        RoomSummary(id, r.id(), r.displayName() ?: r.id(), r, bridgeSource(c, id, r, heroes), activity)
+                        val info = runCatching { r.roomInfo() }.getOrNull()
+                        RoomSummary(id, r.id(), r.displayName() ?: r.id(), r, bridgeSource(c, id, r, heroes), activity,
+                            unreadCount = info?.numUnreadMessages?.toLong()?.coerceIn(0, 9_999)?.toInt() ?: 0,
+                            markedUnread = info?.isMarkedUnread ?: false)
                     }
                     .sortedByRecency({ it.lastActivityMs }, { it.name })
                 _rooms.value = _rooms.value + (id to list)
