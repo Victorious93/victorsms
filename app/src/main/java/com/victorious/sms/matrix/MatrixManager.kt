@@ -55,6 +55,19 @@ class MatrixManager(private val context: Context) {
     private val _rooms = MutableStateFlow<Map<String, List<RoomSummary>>>(emptyMap())
     val rooms: StateFlow<Map<String, List<RoomSummary>>> = _rooms
 
+    /** The chat open on screen ("account|room"), which never alerts. */
+    @Volatile var openRoomKey: String? = null
+
+    /** Unread counts seen at the last look, per account; null until the first look (no alert for an old backlog). */
+    private val lastUnread = ConcurrentHashMap<String, Map<String, Int>>()
+
+    private fun alertNewMessages(accountId: String, rooms: List<RoomSummary>) {
+        val unread = rooms.map { it.toUnread() }
+        val alerts = MatrixAlertRules.newArrivals(lastUnread[accountId], unread, openRoomKey)
+        lastUnread[accountId] = MatrixAlertRules.counts(unread)
+        alerts.forEach { runCatching { MatrixAlerts.post(context, it) } }
+    }
+
     /** Bridge badge per account|room, refreshed at most every [BRIDGE_TTL_MS]. */
     private val bridgeCache = ConcurrentHashMap<String, Pair<MessageSource, Long>>()
 
@@ -150,6 +163,7 @@ class MatrixManager(private val context: Context) {
                     }
                     .sortedByRecency({ it.lastActivityMs }, { it.name })
                 _rooms.value = _rooms.value + (id to list)
+                alertNewMessages(id, list)
                 delay(3000)
             }
         }
@@ -194,6 +208,7 @@ class MatrixManager(private val context: Context) {
         SessionStore(context, key).clear()
         dirs(key).let { (d, c) -> d.deleteRecursively(); c.deleteRecursively() }
         registry.remove(id)
+        lastUnread.remove(id)
         _rooms.value = _rooms.value - id
         publish()
     }
