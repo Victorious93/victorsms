@@ -56,6 +56,25 @@ class ImportersTest {
         assertTrue(r.warnings.any { it.contains("1 system lines") })
     }
 
+    @Test fun aSystemNoticeWithAColonInsideQuotedTextIsNotReadAsAMessage() {
+        val text = "1/5/26, 12:00 PM - Don: hello\n" +
+            "1/5/26, 12:01 PM - Sam changed the subject to \"Plans: weekend\"\n" +
+            "1/5/26, 12:02 PM - Sam changed the group description to: be nice\n" +
+            "1/5/26, 12:03 PM - Sam: after\n"
+        val r = parse(WhatsAppTextImporter(), "WhatsApp Chat with Sam.txt", text)
+        assertEquals(listOf("hello", "after"), r.messages.map { it.body.trimEnd() })
+        assertEquals(listOf("Don", "Sam"), r.messages.map { it.sender })
+        assertTrue(r.warnings.any { it.contains("2 system lines") })
+    }
+
+    @Test fun aRealMessageFromAContactWhoseNameHasQuotesIsStillKept() {
+        val text = "1/5/26, 12:00 PM - Dwayne \"The Rock\" J: you changed the plan: see you at 5\n" +
+            "1/5/26, 12:01 PM - Sam: ok\n"
+        val r = parse(WhatsAppTextImporter(), "WhatsApp Chat with Sam.txt", text)
+        assertEquals(listOf("Dwayne \"The Rock\" J", "Sam"), r.messages.map { it.sender })
+        assertEquals("you changed the plan: see you at 5", r.messages[0].body)
+    }
+
     @Test fun whatsAppIosFormatWithInvisibleMarksAndDayFirstDates() {
         val text = "‎[25/12/2025, 21:41:05] Don: merry christmas\n[26/12/2025, 08:00:00] ~ Sam: thanks!\n"
         val r = parse(WhatsAppTextImporter(), "chat.txt", text)

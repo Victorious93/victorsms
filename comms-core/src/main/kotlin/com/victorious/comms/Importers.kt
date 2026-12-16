@@ -430,6 +430,10 @@ open class ChatLogImporter(override val id: String, override val label: String, 
     private val ios = Regex("""^[‎‏]*\[(\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s?[AaPp]\.?[Mm]\.?)?)]\s+(.*)$""")
     private val iso = Regex("""^[‎‏]*\[?(\d{4}-\d{2}-\d{2})[ T](\d{1,2}:\d{2}(?::\d{2})?)]?\s+-?\s*(.*)$""")
     private val attached = Regex("""<attached:\s*([^>]+)>""")
+    // A system notice that quotes text with ": " in it ("Sam changed the subject to "Plans: weekend"") would otherwise be read
+    // as a message from a sender named by the words before the colon. Only whole verb phrases WhatsApp uses count, never quotes alone
+    // (contact names can contain quotes).
+    private val systemPhrase = Regex("""(?i)\s(?:changed\s+(?:the|this|their|your)\s|created\s+(?:this\s+)?group\b|joined\s+using\b|turned\s+(?:on|off)\s)""")
 
     override fun sniff(input: ImportInput): Int {
         val lines = input.text.lineSequence().take(40).toList()
@@ -464,7 +468,7 @@ open class ChatLogImporter(override val id: String, override val label: String, 
                 if (ts == null) { errors.add(ParseError(idx + 1, "Unreadable timestamp '${date.take(12)} ${time.take(12)}'.")); return@forEachIndexed }
                 if (ts.zoneAssumed) zoneAssumed = true
                 val cut = rest.indexOf(": ")
-                if (cut <= 0) { system++; inSystem = true; return@forEachIndexed }
+                if (cut <= 0 || systemPhrase.containsMatchIn(rest.substring(0, cut))) { system++; inSystem = true; return@forEachIndexed }
                 val sender = rest.substring(0, cut).trim().removePrefix("~").trim()
                 val body = rest.substring(cut + 2)
                 val att = attached.find(body)?.let { listOf(AttachmentMeta(it.groupValues[1].trim(), null, null)) } ?: emptyList()
