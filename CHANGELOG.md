@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Tests (mail TLS policy, 16 December 2026)
+
+- `mail-core` gains `NetPolicyTest` (7 tests) for `Net`, which only had indirect coverage: implicit TLS sets the `smtps`/`imaps` keys and checks the server hostname; STARTTLS is `required`, never optional; a pinned server turns the hostname check off because the pin is the identity; timeouts apply to connect, read and write; OAuth selects XOAUTH2 and disables password mechanisms while a password account leaves them alone; the OAuth token is fetched fresh on each use; and real TLS handshakes against a self-signed server show that system trust refuses it, the exact pin accepts it (upper case and colon form too), and a wrong or truncated pin refuses it. No production code changed.
+- Run: `./gradlew :mail-core:test :comms-core:test` (pass). Two mutations (STARTTLS `required` set to false; pin comparison `&&` changed to `||`) are each caught by the new tests. Not run: `:app` tests (no Android SDK in this environment), any device, a real mail server.
+
 ### Tests (PC shim chat, status and TTS limits, 16 December 2026)
 
 - `pc/test_shim.py` gains 7 pytest tests for `pc/shim.py`: `/api/chat` refuses non-JSON, non-object and missing/invalid `messages` (400); an unreachable Ollama gives 502 without echoing the prompt; an upstream error status is passed through; a requested model is used only when `VSMS_ALLOW_MODEL_OVERRIDE` is on (otherwise the configured model is forced); `/status` reports Ollama down, up with the model, and up without it; `/tts` refuses non-JSON, blank, missing and over-long text and accepts text of exactly the limit; a failed synthesis returns only the exception type (never the text) and a later success clears the error. No shim code changed.
