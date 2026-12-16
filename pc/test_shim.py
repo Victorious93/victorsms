@@ -61,3 +61,86 @@ def test_chat_proxy_forces_model(monkeypatch):
     assert r.json()["message"]["content"] == "yo"
     assert seen["url"] == "http://ollama.test/api/chat"
     assert seen["body"]["model"] == shim.DEFAULT_MODEL and seen["body"]["stream"] is False
+
+
+def test_chat_rejects_bad_bodies():
+    assert c.post("/api/chat", headers=AUTH, content=b"not json").status_code == 400
+    assert c.post("/api/chat", headers=AUTH, json=["x"]).status_code == 400
+    assert c.post("/api/chat", headers=AUTH, json={"model": "m"}).status_code == 400
+    assert c.post("/api/chat", headers=AUTH, json={"messages": "hi"}).status_code == 400
+
+
+def test_chat_llm_unreachable_is_502_without_echoing_the_prompt(monkeypatch):
+    async def boom(self, url, json=None, **kw):
+        raise httpx.ConnectError("secret-prompt-text")
+    monkeypatch.setattr(httpx.AsyncClient, "post", boom)
+    r = c.post("/api/chat", headers=AUTH, json={"messages": [{"role": "user", "content": "secret-prompt-text"}]})
+    assert r.status_code == 502
+    assert "secret-prompt-text" not in r.text
+
+
+def test_chat_passes_upstream_status_through(monkeypatch):
+    async def fake_post(self, url, json=None, **kw):
+        return httpx.Response(404, json={"error": "model not found"})
+    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+    r = c.post("/api/chat", headers=AUTH, json={"messages": []})
+    assert r.status_code == 404 and r.json() == {"error": "model not found"}
+
+
+def test_chat_model_override_only_when_enabled(monkeypatch):
+    seen = []
+
+    async def fake_post(self, url, json=None, **kw):
+        seen.append(json["model"])
+        return httpx.Response(200, json={})
+    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+    body = {"model": "other:7b", "messages": []}
+    monkeypatch.setattr(shim, "ALLOW_MODEL_OVERRIDE", True)
+    c.post("/api/chat", headers=AUTH, json=body)
+    c.post("/api/chat", headers=AUTH, json={"messages": []})  # no model asked: default is used even when overrides are on
+    monkeypatch.setattr(shim, "ALLOW_MODEL_OVERRIDE", False)
+    c.post("/api/chat", headers=AUTH, json=body)
+    assert seen == ["other:7b", shim.DEFAULT_MODEL, shim.DEFAULT_MODEL]
+
+
+def test_status_reports_llm_state(monkeypatch):
+    async def down(self, url, **kw):
+        raise httpx.ConnectError("down")
+    monkeypatch.setattr(httpx.AsyncClient, "get", down)
+    s = c.get("/status", headers=AUTH).json()
+    assert s["ok"] is False and s["llm"]["reachable"] is False and s["llm"]["model_present"] is False
+
+    async def up(self, url, **kw):
+        return httpx.Response(200, json={"models": [{"name": shim.DEFAULT_MODEL + ":latest"}]})
+    monkeypatch.setattr(httpx.AsyncClient, "get", up)
+    s = c.get("/status", headers=AUTH).json()
+    assert s["ok"] is True and s["llm"]["model_present"] is True
+
+    async def other(self, url, **kw):
+        return httpx.Response(200, json={"models": [{"name": "something-else:1b"}]})
+    monkeypatch.setattr(httpx.AsyncClient, "get", other)
+    s = c.get("/status", headers=AUTH).json()
+    assert s["ok"] is True and s["llm"]["model_present"] is False
+
+
+def test_tts_input_limits(monkeypatch):
+    monkeypatch.setattr(shim.tts, "synth", lambda text, ref: b"RIFFwav")
+    voice("lim", {"consent": True, "ownership": "own", "recorded_at": "2026-10-31"})
+    assert c.post("/tts", headers=AUTH, content=b"nope").status_code == 400
+    assert c.post("/tts", headers=AUTH, json={"text": "   ", "voice": "lim"}).status_code == 400
+    assert c.post("/tts", headers=AUTH, json={"voice": "lim"}).status_code == 400
+    assert c.post("/tts", headers=AUTH, json={"text": "x" * (shim.MAX_TEXT + 1), "voice": "lim"}).status_code == 400
+    assert c.post("/tts", headers=AUTH, json={"text": "x" * shim.MAX_TEXT, "voice": "lim"}).status_code == 200
+
+
+def test_tts_failure_names_the_type_only(monkeypatch):
+    def boom(text, ref):
+        raise RuntimeError("private words " + text)
+    monkeypatch.setattr(shim.tts, "synth", boom)
+    voice("fail", {"consent": True, "ownership": "own", "recorded_at": "2026-10-31"})
+    r = c.post("/tts", headers=AUTH, json={"text": "private words", "voice": "fail"})
+    assert r.status_code == 500 and "RuntimeError" in r.text and "private words" not in r.text
+    assert shim.tts.error == "RuntimeError"
+    monkeypatch.setattr(shim.tts, "synth", lambda text, ref: b"RIFFwav")
+    assert c.post("/tts", headers=AUTH, json={"text": "ok", "voice": "fail"}).status_code == 200
+    assert shim.tts.error is None
