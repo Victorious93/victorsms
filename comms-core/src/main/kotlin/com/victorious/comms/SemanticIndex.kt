@@ -59,7 +59,17 @@ class SynonymIndex(groups: List<List<String>> = DEFAULT_GROUPS) : SemanticIndex 
     companion object {
         /** Drops a plural or tense ending from longer words so "cancelling" and "canceled" meet in the middle. */
         internal fun stem(w: String): String {
-            if (w.length < 5) return w
+            // Applied until nothing more can be dropped, so "meetings" (-s, then -ing) meets "meeting" and "meet" in the middle.
+            var cur = w
+            while (cur.length >= 5) {
+                val next = stemOnce(cur)
+                if (next == cur) break
+                cur = next
+            }
+            return cur
+        }
+
+        private fun stemOnce(w: String): String {
             for (suffix in listOf("ing", "ed", "es", "s")) if (w.endsWith(suffix) && w.length - suffix.length >= 4) return w.dropLast(suffix.length)
             return w
         }
