@@ -9,6 +9,11 @@
 - No push gateway is used, so with the switch off a closed app catches up when it is opened.
 - New MatrixAlertRulesTest (plain JVM). **Not tested against a real homeserver or on a phone**: no alert has been seen, and battery use is unmeasured.
 
+### Tests (search dates, 16 December 2026)
+
+- `comms-core` gains `SearchDatesTest` (7 tests) for `SearchDates`: `-` `/` `.` separators and spaces, blank and invalid dates give null, the exclusive end bound, a 23-hour US daylight-saving day, and `lastDays` using the local date (Tokyo). No behaviour change.
+- Run: the test and `SearchDates.kt` compiled with the Kotlin 2.0.21 compiler and run with JUnit 4.13.2 directly (7 tests pass). Not run: Gradle (`:comms-core:test` failed here, Maven Central returned HTTP 429 resolving the Android plugin), `:app` tests, any device. CI is the first Gradle run.
+
 ### Tests (synonym index, 16 December 2026)
 
 - `comms-core` gains `SynonymIndexTest` (8 tests) for `SynonymIndex` and its stemmer, which only had indirect coverage through archive search: endings are dropped only from words of five or more letters and never below four letters; lookup is case-insensitive and returns lower-case words; duplicate words in a group are listed once; a word in two groups belongs to the first; empty tables and one-word groups give nothing; an inflected query finds its group and only the exact typed word is left out; every default group has at least two distinct words; and `NoSemanticIndex` / `SynonymIndex` report their name and availability and return no `nearest` result. No production code changed.
