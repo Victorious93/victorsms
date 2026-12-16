@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Tests (PC shim chat, status and TTS limits, 16 December 2026)
+
+- `pc/test_shim.py` gains 7 pytest tests for `pc/shim.py`: `/api/chat` refuses non-JSON, non-object and missing/invalid `messages` (400); an unreachable Ollama gives 502 without echoing the prompt; an upstream error status is passed through; a requested model is used only when `VSMS_ALLOW_MODEL_OVERRIDE` is on (otherwise the configured model is forced); `/status` reports Ollama down, up with the model, and up without it; `/tts` refuses non-JSON, blank, missing and over-long text and accepts text of exactly the limit; a failed synthesis returns only the exception type (never the text) and a later success clears the error. No shim code changed.
+- Run: `cd pc && pip install -r requirements-shim.txt pytest && python3 -m pytest test_shim.py` (11 pass, including the 4 older ones). A mutation (502 changed to 500) is caught. `test_shim.py` is pytest-style and is not part of the CI "PC shim tests" step, which runs only `test_voice_shim` and `test_voicectl`. Not run: Gradle (offline cache empty; Maven Central returned HTTP 429), Android, any device, a real Ollama or Chatterbox.
+
 ### Tests (PC voice shim HTTP handler, 16 December 2026)
 
 - `pc/test_voice_shim.py` gains 7 tests: the owned-number cache (60 s TTL), refusing a call whose To equals the caller ID, and a real loopback HTTP server covering a signed outbound call, a signed incoming call, a missing or wrong `X-Twilio-Signature` (403, no TwiML), a signature made for a different path (403), an unknown path (404), and a failed Twilio number lookup (call refused, no `<Dial>`). No shim code changed.
