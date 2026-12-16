@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Tests (ZIP import limits, 16 December 2026)
+
+- `ZipImporter` now takes its entry cap and expansion limit as constructor parameters (defaults unchanged: 500 entries, 256 MB), so the two safety limits can be tested without building a 256 MB archive. New tests in `ImportersTest`: `aZipWithTooManyEntriesIsStoppedWithAnErrorButKeepsWhatWasReadBefore` and `textThatExpandsPastTheSafetyLimitIsRefusedWithAnError`. Before this, neither limit had a test.
+- NOT run: the Gradle test suite. Gradle could not download dependencies in this session (HTTP 429 from Maven Central), so neither the change nor the new tests have been compiled or executed locally; CI will be their first run. Nothing device-tested.
+
 ### Changed (ambiguous WhatsApp export rows, 16 December 2026)
 
 - Some WhatsApp system notices contain the same colon delimiter as ordinary messages. The importer keeps those rows and warns in the preview when the apparent sender includes a known notice phrase. It does not discard an archived message based on someone’s display name. Plain-text imports do not use the WhatsApp heuristic. Recognized lines without a sender delimiter still use the existing skipped-system-line behavior.
