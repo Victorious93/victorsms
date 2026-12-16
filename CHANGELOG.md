@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Tests (PC voice shim HTTP handler, 16 December 2026)
+
+- `pc/test_voice_shim.py` gains 7 tests: the owned-number cache (60 s TTL), refusing a call whose To equals the caller ID, and a real loopback HTTP server covering a signed outbound call, a signed incoming call, a missing or wrong `X-Twilio-Signature` (403, no TwiML), a signature made for a different path (403), an unknown path (404), and a failed Twilio number lookup (call refused, no `<Dial>`). No shim code changed.
+- Run: `cd pc && python3 -m unittest test_voice_shim test_voicectl` (23 tests, all pass). Not run: Gradle, Android, any device, real Twilio.
+
 ### Tests (ZIP import limits, 16 December 2026)
 
 - `ZipImporter` now takes its entry cap and expansion limit as constructor parameters (defaults unchanged: 500 entries, 256 MB), so the two safety limits can be tested without building a 256 MB archive. New tests in `ImportersTest`: `aZipWithTooManyEntriesIsStoppedWithAnErrorButKeepsWhatWasReadBefore` and `textThatExpandsPastTheSafetyLimitIsRefusedWithAnError`. Before this, neither limit had a test.
