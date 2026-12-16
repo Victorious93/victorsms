@@ -171,6 +171,25 @@ class ImportersTest {
         assertTrue(r.warnings.any { it.contains("non-text files") })
     }
 
+    @Test fun aZipWithTooManyEntriesIsStoppedWithAnErrorButKeepsWhatWasReadBefore() {
+        val chat = "1/5/26, 12:00 PM - Don: hello\n1/5/26, 12:01 PM - Sam: hi\n".toByteArray()
+        val zip = Fx.zipOf("_chat.txt" to chat, "a.jpg" to ByteArray(1), "b.jpg" to ByteArray(1), "c.jpg" to ByteArray(1))
+        val r = ZipImporter(maxEntries = 3).parse(zip, utc)
+        assertTrue(r.errors.any { it.message.contains("more than 3 entries") })
+        assertEquals("the entry read before the cap still counts", 2, r.messages.size)
+        val ok = ZipImporter(maxEntries = 4).parse(zip, utc)
+        assertTrue("exactly at the cap is fine", ok.errors.isEmpty())
+    }
+
+    @Test fun textThatExpandsPastTheSafetyLimitIsRefusedWithAnError() {
+        val line = "1/5/26, 12:00 PM - Don: hello\n".toByteArray()
+        val zip = Fx.zipOf("_chat.txt" to line, "big.txt" to ByteArray(2 * 1_048_576) { 'a'.code.toByte() })
+        val r = ZipImporter(maxBytes = 1L * 1_048_576).parse(zip, utc)
+        assertTrue(r.errors.any { it.message.contains("1 MB safety limit") })
+        val fine = ZipImporter(maxBytes = 4L * 1_048_576).parse(zip, utc)
+        assertTrue(fine.errors.none { it.message.contains("safety limit") })
+    }
+
     @Test fun detectionPicksTheRightImporterAndRefusesUnknownFormats() {
         assertEquals("sms-backup-xml", Importers.detect(Fx.smsXml(Fx.conversation(3))).first().first.id)
         assertEquals("csv", Importers.detect(Fx.csv(Fx.conversation(3))).first().first.id)
