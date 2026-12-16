@@ -7,6 +7,12 @@
 - The related-words list used by archive search stripped only one ending, so "meetings" and "addresses" never reached the "meeting" / "address" word groups and added no related words. The ending is now stripped until nothing more can go, on both the typed word and the table, so they meet. Full-text matching and exact words are unchanged; only the extra related words can differ.
 - Test: `ArchiveSearchTest.pluralsOfIngAndSsWordsReachTheirSynonymGroup`. Run: `SemanticIndex.kt` compiled on its own with Kotlin 2.0.21 and the old and new code compared on sample words (old: "meetings" and "addresses" gave no related words; new: they do). NOT run: the Gradle test suite (Gradle could not download plugins, HTTP 429 from Maven), so the new JUnit test has not been executed; CI will be its first run. Nothing device-tested.
 
+### Added (SMS part count while typing, 15 December 2026)
+
+- Provider audit gap 5. Under the text box, a line now shows how many characters are left in a one-part SMS, or how many parts a long text will be sent as. It explains that special characters or emoji make parts shorter, says that Twilio bills each part when sending from an alias, and warns above 10 parts that some carriers turn long texts into MMS or refuse them.
+- Long texts are still sent whole, as before; nothing is cut or blocked. The count follows the GSM 7-bit and UCS-2 rules and does not model carrier national language tables, so it is an estimate.
+- New SmsSegmentsTest (plain JVM). Not looked at on a phone.
+
 ### Fixed (WhatsApp / chat-log importer, 15 December 2026)
 
 - A system notice that runs over several lines (for example a changed group description) no longer produces "Line has no timestamp" errors for its later lines. They are skipped with the notice and counted in the existing "system lines skipped" warning. Message text is unchanged.
