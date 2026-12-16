@@ -2,11 +2,9 @@
 
 ## Unreleased
 
-### Fixed (WhatsApp system notices with a colon, 16 December 2026)
+### Changed (ambiguous WhatsApp export rows, 16 December 2026)
 
-- A notice such as `Sam changed the subject to "Plans: weekend"` or `Sam changed the group description to: be nice` was imported as a message from a made-up sender (`Sam changed the subject to "Plans`). Lines whose part before the first ": " contains a WhatsApp system phrase (changed the/this/their/your ..., created group, joined using ..., turned on/off) are now skipped and counted in the existing "system lines skipped" warning. Quotes alone are not treated as a signal, so a contact named `Dwayne "The Rock" J` keeps their messages.
-- Still possible: a system notice with a colon that uses wording outside that list is still read as a message, and a real contact whose name contains one of those phrases would lose messages (judged very unlikely). Replaces the "known limit" in the 15 December entry below for the listed phrases only.
-- Tests: `ImportersTest.aSystemNoticeWithAColonInsideQuotedTextIsNotReadAsAMessage` (failed before the fix: `[hello, weekend", be nice, after]`) and `aRealMessageFromAContactWhoseNameHasQuotesIsStillKept`. Run: `./gradlew :mail-core:test :comms-core:test` (comms-core 211 tests, 0 failures; mail-core passed). `:app` tests not run; nothing device-tested; not checked against a real WhatsApp export.
+- Some WhatsApp system notices contain the same colon delimiter as ordinary messages. The importer keeps those rows and warns in the preview when the apparent sender includes a known notice phrase. It does not discard an archived message based on someone’s display name. Plain-text imports do not use the WhatsApp heuristic. Recognized lines without a sender delimiter still use the existing skipped-system-line behavior.
 
 ### Fixed (archive search synonyms, 16 December 2026)
 

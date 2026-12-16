@@ -56,15 +56,26 @@ class ImportersTest {
         assertTrue(r.warnings.any { it.contains("1 system lines") })
     }
 
-    @Test fun aSystemNoticeWithAColonInsideQuotedTextIsNotReadAsAMessage() {
+    @Test fun keepsPossibleWhatsAppNoticesAndAmbiguousContactMessagesForReview() {
         val text = "1/5/26, 12:00 PM - Don: hello\n" +
             "1/5/26, 12:01 PM - Sam changed the subject to \"Plans: weekend\"\n" +
             "1/5/26, 12:02 PM - Sam changed the group description to: be nice\n" +
-            "1/5/26, 12:03 PM - Sam: after\n"
+            "1/5/26, 12:03 PM - Alex Changed The Plan: first line\n" +
+            "continued text\n" +
+            "1/5/26, 12:04 PM - Sam: after"
         val r = parse(WhatsAppTextImporter(), "WhatsApp Chat with Sam.txt", text)
-        assertEquals(listOf("hello", "after"), r.messages.map { it.body.trimEnd() })
-        assertEquals(listOf("Don", "Sam"), r.messages.map { it.sender })
-        assertTrue(r.warnings.any { it.contains("2 system lines") })
+        assertEquals(listOf("hello", "weekend\"", "be nice", "first line\ncontinued text", "after"), r.messages.map { it.body })
+        assertEquals("Alex Changed The Plan", r.messages[3].sender)
+        assertEquals(4, r.messages[3].sourceLine)
+        assertTrue(r.warnings.any { it.contains("3 WhatsApp rows") && it.contains("They were kept") })
+        assertTrue(r.warnings.none { it.contains("system lines") })
+        assertTrue(r.errors.isEmpty())
+    }
+
+    @Test fun plainTextDoesNotUseWhatsAppNoticeHeuristics() {
+        val r = parse(PlainTextImporter(), "notes.txt", "1/5/26, 12:03 PM - Alex Changed The Plan: first line")
+        assertEquals("first line", r.messages.single().body)
+        assertTrue(r.warnings.none { it.contains("WhatsApp rows") })
     }
 
     @Test fun aRealMessageFromAContactWhoseNameHasQuotesIsStillKept() {
