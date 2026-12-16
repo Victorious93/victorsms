@@ -215,6 +215,9 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
             OutlinedTextField(mediaUrl, { mediaUrl = it.trim() }, label = { Text("MMS image URL (public https, optional)") }, singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp))
         }
+        com.victorious.sms.sms.SmsSegments.label(draft, identity is com.victorious.sms.twilio.Identity.Alias)?.let {
+            Text(it, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp))
+        }
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(draft, ::editDraft, placeholder = { Text("Text message") },
                 modifier = Modifier.weight(1f), enabled = !sending)
