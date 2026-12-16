@@ -122,6 +122,15 @@ Messages pair by QR code: the code shows as a picture in the bot chat; tap it to
 scan it with the app on another phone, because a phone cannot scan its own screen (built, not tested
 against a real homeserver or bridge).
 
+### Unread, read and typing in Matrix chats
+
+Matrix and bridged chats in the inbox now show how many messages are new ("3 new") and count toward the
+**Unread** filter. Opening a chat marks it read. By default that is a **private** read receipt: your other
+Matrix devices see the chat as read, but nobody in the chat is told, and VictorSMS sends no typing notices.
+Turn on **Settings → Show when I read and type (Matrix)** to send normal read receipts and typing notices.
+Either way, the chat shows when others are typing. Bridges decide what reaches WhatsApp, Signal and the
+rest (built, not tested against a real homeserver).
+
 ### Pictures in Matrix chats
 
 Images in Matrix and bridged chats (for example photos from WhatsApp) now show in the chat instead of

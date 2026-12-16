@@ -129,6 +129,15 @@ fun SettingsScreen(onConnectedApps: () -> Unit, onPairedPhones: () -> Unit = {},
             }
             Switch(checked = ext, onCheckedChange = { ext = it; settings.externalControlEnabled = it })
         }
+        var sharesRead by remember { mutableStateOf(com.victorious.sms.matrix.ReadPrivacy.shares(ctx)) }
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Show when I read and type (Matrix)", color = MaterialTheme.colorScheme.onBackground)
+                Text("Off by default: chats are still marked read on your own devices, but nobody sees it or sees you typing.",
+                    color = Cyan.copy(alpha = 0.6f), fontSize = 12.sp)
+            }
+            Switch(checked = sharesRead, onCheckedChange = { sharesRead = it; com.victorious.sms.matrix.ReadPrivacy.setShares(ctx, it) })
+        }
         Text("Connected apps", color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.fillMaxWidth().clickable(onClick = onConnectedApps).padding(vertical = 12.dp))
         Text("Paired phones", color = MaterialTheme.colorScheme.onBackground,
