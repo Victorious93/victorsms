@@ -54,9 +54,11 @@ class ReviewedDraftAcceptanceTest {
         var replyAt = now
         DraftHandoff.attachStore(store, now)
         val reviewPrompts = mutableListOf<IncomingDraft>()
+        var requestSequence = 0
 
         fun ask(op: String, args: JSONObject, caller: CallerIdentity = identity, paired: PairedApp = approved): JSONObject {
-            val outer = JSONObject().put("protocol_major", 1).put("request_id", "fleet-qa-1")
+            val requestId = "fleet-qa-${++requestSequence}"
+            val outer = JSONObject().put("protocol_major", 1).put("request_id", requestId)
                 .put("target_node_id", "victorsms").put("operation", op).put("parameters", args)
             val req = DcaFrames.parseRequest(outer.toString())
             val actualOp = req.legacy.getString("op")
@@ -69,7 +71,7 @@ class ReviewedDraftAcceptanceTest {
                 )
             }
             val wire = DcaFrames.response(req, result)
-            assertEquals("fleet-qa-1", wire.getString("request_id"))
+            assertEquals(requestId, wire.getString("request_id"))
             assertEquals("victorsms", wire.getString("node_id"))
             return wire
         }
@@ -81,6 +83,7 @@ class ReviewedDraftAcceptanceTest {
         fun failure(reply: JSONObject, code: String) {
             assertFalse(reply.getBoolean("ok"))
             assertEquals(code, reply.getJSONObject("error").getString("code"))
+            assertFalse(reply.has("result"))
         }
         fun state(reply: JSONObject, expected: String) {
             assertTrue(reply.getBoolean("ok"))
@@ -107,6 +110,14 @@ class ReviewedDraftAcceptanceTest {
         val declined = ask(DraftCapability.OP_STATUS, status)
         state(declined, "declined")
         assertEquals("owner_declined", declined.getJSONObject("result").getString("review_outcome"))
+
+        // A new approved signing identity for the same package does not inherit old receipts.
+        val replacement = identity.copy(certSha256 = "BB")
+        val replacementGrant = approved.copy(certSha256 = replacement.certSha256)
+        failure(ask(DraftCapability.OP_STATUS, status, paired = replacementGrant), "not_paired")
+        failure(ask(DraftCapability.OP_STATUS, status, caller = replacement, paired = replacementGrant), "not_found")
+        assertEquals(1, reviewPrompts.size)
+        assertTrue(DraftHandoff.pending(now + 1).isEmpty())
         state(ask(DraftCapability.OP_FROM_ARCHIVE, draft), "declined")
         assertTrue(DraftHandoff.pending(now + 1).isEmpty())
         assertEquals(1, reviewPrompts.size)
