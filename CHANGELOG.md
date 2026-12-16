@@ -9,6 +9,10 @@
 - No push gateway is used, so with the switch off a closed app catches up when it is opened.
 - New MatrixAlertRulesTest (plain JVM). **Not tested against a real homeserver or on a phone**: no alert has been seen, and battery use is unmeasured.
 
+### Tests (context retrieval, 16 December 2026)
+
+- `RetrievalTest` gains 5 tests for `ContextRetriever`: relevant older matches never repeat a recent turn, `relevant` is capped and oldest-first, style examples are only the owner's own outgoing messages not already shown (incoming and bot text excluded), the budget drops examples before relevant turns, and an empty conversation gives empty context. No behaviour change. Written without a local Gradle run (Maven Central returned 429 here); CI is the first run.
+
 ### Tests (search dates, 16 December 2026)
 
 - `comms-core` gains `SearchDatesTest` (7 tests) for `SearchDates`: `-` `/` `.` separators and spaces, blank and invalid dates give null, the exclusive end bound, a 23-hour US daylight-saving day, and `lastDays` using the local date (Tokyo). No behaviour change.
