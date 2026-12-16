@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed (ambiguous WhatsApp export rows, 16 December 2026)
+
+- Some WhatsApp system notices contain the same colon delimiter as ordinary messages. The importer keeps those rows and warns in the preview when the apparent sender includes a known notice phrase. It does not discard an archived message based on someone’s display name. Plain-text imports do not use the WhatsApp heuristic. Recognized lines without a sender delimiter still use the existing skipped-system-line behavior.
+
 ### Fixed (archive search synonyms, 16 December 2026)
 
 - The related-words list used by archive search stripped only one ending, so "meetings" and "addresses" never reached the "meeting" / "address" word groups and added no related words. The ending is now stripped until nothing more can go, on both the typed word and the table, so they meet. Full-text matching and exact words are unchanged; only the extra related words can differ.
