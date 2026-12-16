@@ -94,7 +94,7 @@ class RetrievalTest {
         val (a, c) = conv()
         a.recordLive(c, Direction.OUT, "me", "Me", "owner old words", Fx.BASE)
         a.recordLive(c, Direction.IN, "p:1", "Sam", "incoming never an example", Fx.BASE + 1000)
-        a.recordLive(c, Direction.OUT, "me", "Me", "bot words", Fx.BASE + 2000, author = Author.BOT)
+        a.recordLive(c, Direction.OUT, "me", "Me", "bot words", Fx.BASE + 2000, author = Author.BOT_AUTO)
         a.recordLive(c, Direction.OUT, "me", "Me", "owner newest", Fx.BASE + 3000)
         val ctx = ContextRetriever(a).retrieve(c, "zzzz", ContextBudget(recent = 1, maxChars = 10_000))
         assertEquals(listOf("owner newest"), ctx.recent.map { it.body })
