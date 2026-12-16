@@ -451,18 +451,20 @@ open class ChatLogImporter(override val id: String, override val label: String, 
         val msgs = ArrayList<RawMessage>()
         var cur: RawMessage? = null
         var system = 0
+        var inSystem = false // later lines of a multi-line system notice belong to it, not to an error
         var zoneAssumed = false
         fun flush() { cur?.let { msgs.add(it) }; cur = null }
         lines.forEachIndexed { idx, line ->
             val m = matches[idx]
             if (m != null) {
                 flush()
+                inSystem = false
                 val (date, time, rest) = m
                 val ts = Timestamps.parse("$date $time", options.zone, order)
                 if (ts == null) { errors.add(ParseError(idx + 1, "Unreadable timestamp '${date.take(12)} ${time.take(12)}'.")); return@forEachIndexed }
                 if (ts.zoneAssumed) zoneAssumed = true
                 val cut = rest.indexOf(": ")
-                if (cut <= 0) { system++; return@forEachIndexed }
+                if (cut <= 0) { system++; inSystem = true; return@forEachIndexed }
                 val sender = rest.substring(0, cut).trim().removePrefix("~").trim()
                 val body = rest.substring(cut + 2)
                 val att = attached.find(body)?.let { listOf(AttachmentMeta(it.groupValues[1].trim(), null, null)) } ?: emptyList()
@@ -470,7 +472,7 @@ open class ChatLogImporter(override val id: String, override val label: String, 
             } else {
                 val c = cur
                 if (c != null) cur = c.copy(body = c.body + "\n" + line)
-                else if (line.isNotBlank()) errors.add(ParseError(idx + 1, "Line has no timestamp and no message above it; each message needs a date and time."))
+                else if (line.isNotBlank() && !inSystem) errors.add(ParseError(idx + 1, "Line has no timestamp and no message above it; each message needs a date and time."))
             }
         }
         flush()
