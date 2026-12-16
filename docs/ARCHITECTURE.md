@@ -220,6 +220,7 @@ Spec: `Victorious93/droidcommand-AI` `docs/specs/UNIFIED_BACKUP.md` (DCA #236).
   notification and starts the carrier download, see `MmsDownloader`; needs a SIM to verify), the SIM named on the SMS/MMS push selects the MMS download's `SmsManager` and is stored as the row's subscription id (`receivingSubscription`), a download that fails, comes back empty or oversized, or cannot be saved raises one generic notice via `MmsDownloader.finish` / `MmsDownloadFailure`; a carrier error, an empty download, a download that cannot start or one with no answer after 30 minutes stays in `MmsPendingDownloads` (app-private, no backup, 7 days, at most 20) and SMS activity offers **Try again** (owner tap only, no automatic retry) and **Dismiss** (tested on the JVM only), `HeadlessSmsSendService` (`RESPOND_VIA_MESSAGE`,
   `SEND_RESPOND_VIA_MESSAGE`), `ComposeSmsActivity` (`SEND`/`SENDTO` for sms/smsto/mms/mmsto).
 - **Read:** `SmsRepository` queries `Telephony.Sms` (latest row per `thread_id`, polled every 5 s).
+- **Part estimate:** `SmsSegments` (pure Kotlin, 3GPP TS 23.038/23.040 GSM 7-bit and UCS-2 rules) shows the part count under the compose box; it never limits a send.
 - **Send:** `SmsManager.sendMultipartTextMessage`, then written to `Sms.Sent`. Sends are always
   user-initiated (Send button, respond-via-message, or an approved remote `sms.send`).
 - **Unified inbox:** SMS threads plus Matrix rooms from every account, with a source badge.

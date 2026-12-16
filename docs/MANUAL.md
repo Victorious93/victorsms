@@ -511,6 +511,7 @@ Nothing you type here is stored, logged or sent anywhere, and no other app can u
 
 Tap **New text** in the inbox. Enter a number and tap **Choose SIM** to list active SIMs or eSIMs. Android asks for phone permission when you open the SIM picker.
 VictorSMS remembers the choice for that number. You can select a different SIM for a scheduled text or when approving a draft or a paired app's request.
+Under the text box, a line appears once a text gets long: how many characters are left in a one-part SMS, or how many parts it will be sent as. One special character or emoji makes every part shorter (70 characters instead of 160). From a Twilio alias each part is billed. Above 10 parts it warns that some carriers turn long texts into MMS or refuse them. Nothing is cut or blocked; the count is an estimate (built, not device-tested).
 
 Check the thread or **Settings → SMS activity** for the result. **Sent** confirms Android reported successful submission for every part. **Delivered** requires
 a positive carrier report for every part. **Partially sent** means some parts succeeded and some failed. If Android returns no conclusive result within two
