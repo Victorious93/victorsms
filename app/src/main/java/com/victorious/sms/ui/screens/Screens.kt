@@ -304,6 +304,14 @@ fun RoomScreen(accountId: String, roomId: String, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var draft by remember { mutableStateOf("") }
     val shares = remember { com.victorious.sms.matrix.ReadPrivacy.shares(ctx) }
+    // While this chat is on screen it never alerts, and its alert (if any) is cleared.
+    DisposableEffect(accountId, roomId) {
+        val key = com.victorious.sms.matrix.MatrixAlertRules.key(accountId, roomId)
+        val manager = MatrixManager.get(ctx)
+        manager.openRoomKey = key
+        com.victorious.sms.matrix.MatrixAlerts.cancel(ctx, key)
+        onDispose { if (manager.openRoomKey == key) manager.openRoomKey = null }
+    }
     var typingLine by remember(roomId) { mutableStateOf<String?>(null) }
     var lastTypingSent by remember(roomId) { mutableStateOf(0L) }
     LaunchedEffect(model) { model?.let { withContext(Dispatchers.IO) { it.open() } } }

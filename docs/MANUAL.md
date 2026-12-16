@@ -122,6 +122,18 @@ Messages pair by QR code: the code shows as a picture in the bot chat; tap it to
 scan it with the app on another phone, because a phone cannot scan its own screen (built, not tested
 against a real homeserver or bridge).
 
+### Alerts for Matrix and bridged chats
+
+New messages in Matrix and bridged chats (WhatsApp, Signal and the rest through your bridges) now raise an
+alert: the chat's name and how many messages are new, never the text or the sender. The lock screen shows
+only "New chat message", and tapping the alert opens the chat. The chat you are looking at never alerts,
+and messages that were already waiting when the app started do not alert either.
+
+Alerts arrive while VictorSMS is running. To get them when the app is closed, turn on **Settings → Keep
+chats connected in the background (Matrix)**. It is off by default: it keeps a quiet permanent
+notification, uses some battery and data, and starts again after a reboot until you turn it off. Without
+it, a closed app catches up the next time you open it (built, not tested against a real homeserver).
+
 ### Unread, read and typing in Matrix chats
 
 Matrix and bridged chats in the inbox now show how many messages are new ("3 new") and count toward the
