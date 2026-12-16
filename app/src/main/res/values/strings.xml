@@ -12,6 +12,11 @@
     <string name="follow_up_title">Follow-up reminder</string>
     <string name="follow_up_text">No reply yet from %1$s.</string>
     <string name="follow_up_unnamed">a conversation</string>
+    <string name="matrix_alert_channel">Chat messages (Matrix and bridges)</string>
+    <string name="matrix_alert_public">New chat message</string>
+    <string name="matrix_sync_channel">Chats connected in the background</string>
+    <string name="matrix_sync_title">Chats connected</string>
+    <string name="matrix_sync_text">VictorSMS keeps your Matrix chats connected so new messages alert you. Turn off in Settings.</string>
     <string name="mms_download_failed_title">A picture message could not be downloaded</string>
     <string name="mms_download_failed_carrier">The carrier or phone reported an error while downloading it. You can try again from SMS activity in VictorSMS; the carrier may delete it after a few days.</string>
     <string name="mms_download_failed_empty">The download finished but nothing arrived. You can try again from SMS activity in VictorSMS; the carrier may delete it after a few days.</string>

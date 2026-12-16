@@ -58,6 +58,11 @@ class MainActivity : ComponentActivity() {
                                 else -> "welcome"
                             }
                             nav.navigate(start) { popUpTo("splash") { inclusive = true } }
+                            val alertAcc = intent?.getStringExtra(EXTRA_OPEN_ROOM_ACCOUNT)
+                            val alertRoom = intent?.getStringExtra(EXTRA_OPEN_ROOM_ID)
+                            if (ok && !alertAcc.isNullOrBlank() && !alertRoom.isNullOrBlank()) {
+                                nav.navigate("room/" + Uri.encode(alertAcc) + "/" + Uri.encode(alertRoom))
+                            }
                             if (!sharedMedia && (composeTo.isNotEmpty() || composeBody.isNotEmpty())) nav.navigate("sms_new")
                             if (sharedFile) nav.navigate("import/-1")
                             if (sharedMedia) nav.navigate("mail_shared")
@@ -249,6 +254,9 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_COMPOSE_TO = "compose_to"
+        /** Set only by VictorSMS's own Matrix chat alerts: open that chat after start. */
+        const val EXTRA_OPEN_ROOM_ACCOUNT = "open_room_account"
+        const val EXTRA_OPEN_ROOM_ID = "open_room_id"
         const val EXTRA_COMPOSE_BODY = "compose_body"
     }
 }
