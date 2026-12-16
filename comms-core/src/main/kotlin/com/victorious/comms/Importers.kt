@@ -599,7 +599,7 @@ class TelegramJsonImporter : Importer {
 }
 
 /** A ZIP is opened in memory; each text entry is parsed by the matching importer. Media entries are only counted. */
-class ZipImporter : Importer {
+class ZipImporter(private val maxEntries: Int = MAX_ENTRIES, private val maxBytes: Long = MAX_BYTES) : Importer {
     override val id = "zip"
     override val label = "ZIP archive containing supported exports"
 
@@ -620,7 +620,7 @@ class ZipImporter : Importer {
                 while (true) {
                     val e = zin.nextEntry ?: break
                     if (e.isDirectory) continue
-                    if (++entries > MAX_ENTRIES) { errors.add(ParseError(0, "Archive has more than $MAX_ENTRIES entries.")); break }
+                    if (++entries > maxEntries) { errors.add(ParseError(0, "Archive has more than $maxEntries entries.")); break }
                     val name = e.name.substringAfterLast('/')
                     val lower = name.lowercase(Locale.ROOT)
                     // Decide by name BEFORE reading: media (photos, voice notes, videos) is skipped without being buffered in memory,
@@ -633,7 +633,7 @@ class ZipImporter : Importer {
                         val n = zin.read(chunk)
                         if (n < 0) break
                         total += n
-                        if (total > MAX_BYTES) { errors.add(ParseError(0, "Archive expands past the ${MAX_BYTES / 1_048_576} MB safety limit.")); return ParseResult(id, provider, null, msgs, errors, warnings) }
+                        if (total > maxBytes) { errors.add(ParseError(0, "Archive expands past the ${maxBytes / 1_048_576} MB safety limit.")); return ParseResult(id, provider, null, msgs, errors, warnings) }
                         buf.write(chunk, 0, n)
                     }
                     val inner = ImportInput(name, buf.toByteArray())
