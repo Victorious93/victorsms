@@ -430,6 +430,9 @@ open class ChatLogImporter(override val id: String, override val label: String, 
     private val ios = Regex("""^[‎‏]*\[(\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s?[AaPp]\.?[Mm]\.?)?)]\s+(.*)$""")
     private val iso = Regex("""^[‎‏]*\[?(\d{4}-\d{2}-\d{2})[ T](\d{1,2}:\d{2}(?::\d{2})?)]?\s+-?\s*(.*)$""")
     private val attached = Regex("""<attached:\s*([^>]+)>""")
+    // A phrase can belong to a system notice or to an actual display name.
+    // Flag that ambiguity for review; never discard a delimited row on that basis.
+    private val systemPhrase = Regex("""(?i)\s(?:changed\s+(?:the|this|their|your)\s|created\s+(?:this\s+)?group\b|joined\s+using\b|turned\s+(?:on|off)\s)""")
 
     override fun sniff(input: ImportInput): Int {
         val lines = input.text.lineSequence().take(40).toList()
@@ -451,6 +454,7 @@ open class ChatLogImporter(override val id: String, override val label: String, 
         val msgs = ArrayList<RawMessage>()
         var cur: RawMessage? = null
         var system = 0
+        var ambiguousWhatsAppRows = 0
         var inSystem = false // later lines of a multi-line system notice belong to it, not to an error
         var zoneAssumed = false
         fun flush() { cur?.let { msgs.add(it) }; cur = null }
@@ -465,6 +469,7 @@ open class ChatLogImporter(override val id: String, override val label: String, 
                 if (ts.zoneAssumed) zoneAssumed = true
                 val cut = rest.indexOf(": ")
                 if (cut <= 0) { system++; inSystem = true; return@forEachIndexed }
+                if (provider == "whatsapp" && systemPhrase.containsMatchIn(rest.substring(0, cut))) ambiguousWhatsAppRows++
                 val sender = rest.substring(0, cut).trim().removePrefix("~").trim()
                 val body = rest.substring(cut + 2)
                 val att = attached.find(body)?.let { listOf(AttachmentMeta(it.groupValues[1].trim(), null, null)) } ?: emptyList()
@@ -478,6 +483,7 @@ open class ChatLogImporter(override val id: String, override val label: String, 
         flush()
         if (zoneAssumed) warnings.add("Timestamps carry no time zone; ${options.zone} was assumed.")
         if (system > 0) warnings.add("$system system lines (joins, encryption notices, subject changes) were skipped.")
+        if (ambiguousWhatsAppRows > 0) warnings.add("$ambiguousWhatsAppRows WhatsApp rows may be system notices or messages from a contact. They were kept; check the preview before importing.")
         val title = Regex("""(?i)whatsapp chat (?:with|-)\s*(.+?)(?:\.txt)?$""").find(input.name)?.groupValues?.get(1)?.trim()
         return ParseResult(id, provider, null, msgs, errors, warnings, titleGuess = title)
     }
