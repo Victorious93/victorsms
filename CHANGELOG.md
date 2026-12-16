@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added (unread counts, read state and typing in Matrix chats, 16 December 2026)
+
+- Matrix and bridged chats in the inbox show how many messages are new ("3 new · account") and count toward the **Unread** filter and its number. Chats marked unread on another device count too.
+- Opening a chat marks it read and clears the unread mark. By default the receipt is **private** (`m.read.private`): your own devices see it as read, nobody in the chat does, and no typing notices are sent. **Settings → Show when I read and type (Matrix)** switches to normal read receipts and typing notices (at most one every 4 seconds while typing, and a "stopped" notice on send or leaving the chat).
+- The chat shows who is typing ("Alex is typing…", "3 people are typing…"), using display names from the chat when known.
+- New ReadPrivacyTest (plain JVM). **Not tested against a real homeserver or bridge**; whether a bridge passes read state or typing on to WhatsApp, Signal and others depends on the bridge.
+
 ### Tests (mail TLS policy, 16 December 2026)
 
 - `mail-core` gains `NetPolicyTest` (7 tests) for `Net`, which only had indirect coverage: implicit TLS sets the `smtps`/`imaps` keys and checks the server hostname; STARTTLS is `required`, never optional; a pinned server turns the hostname check off because the pin is the identity; timeouts apply to connect, read and write; OAuth selects XOAUTH2 and disables password mechanisms while a password account leaves them alone; the OAuth token is fetched fresh on each use; and real TLS handshakes against a self-signed server show that system trust refuses it, the exact pin accepts it (upper case and colon form too), and a wrong or truncated pin refuses it. No production code changed.
