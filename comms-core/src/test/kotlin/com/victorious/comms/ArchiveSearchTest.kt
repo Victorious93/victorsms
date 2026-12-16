@@ -301,6 +301,14 @@ class ArchiveSearchTest {
         assertTrue(idx.related("").isEmpty())
     }
 
+    @Test fun pluralsOfIngAndSsWordsReachTheirSynonymGroup() {
+        val idx = SynonymIndex()
+        assertTrue("appointment" in idx.related("meetings"))
+        assertTrue("location" in idx.related("addresses"))
+        assertTrue("postpone" in idx.related("cancellations") || "postpone" in idx.related("cancelling"))
+        assertFalse("meetings" in idx.related("meetings"))
+    }
+
     @Test fun thePcEmbeddingStubIsNeverAvailableAndNeverTouchesItsTransport() {
         var calls = 0
         val transport = object : EmbeddingTransport { override fun embed(texts: List<String>): List<FloatArray> { calls++; return emptyList() } }
