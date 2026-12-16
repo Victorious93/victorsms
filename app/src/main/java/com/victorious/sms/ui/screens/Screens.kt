@@ -303,13 +303,44 @@ fun RoomScreen(accountId: String, roomId: String, onBack: () -> Unit) {
     val model = remember(roomId) { room?.let { TimelineModel(it) } }
     val scope = rememberCoroutineScope()
     var draft by remember { mutableStateOf("") }
+    val shares = remember { com.victorious.sms.matrix.ReadPrivacy.shares(ctx) }
+    var typingLine by remember(roomId) { mutableStateOf<String?>(null) }
+    var lastTypingSent by remember(roomId) { mutableStateOf(0L) }
     LaunchedEffect(model) { model?.let { withContext(Dispatchers.IO) { it.open() } } }
     DisposableEffect(model) { onDispose { model?.close() } }
+    // Others typing: shown above the text box. Names come from the timeline's senders when known.
+    DisposableEffect(room) {
+        val me = runCatching { room?.ownUserId() }.getOrNull().orEmpty()
+        val handle = runCatching {
+            room?.subscribeToTypingNotifications(object : org.matrix.rustcomponents.sdk.TypingNotificationsListener {
+                override fun call(typingUserIds: List<String>) {
+                    typingLine = com.victorious.sms.matrix.ReadPrivacy.typingLine(typingUserIds, me, model?.senderNames().orEmpty())
+                }
+            })
+        }.getOrNull()
+        onDispose {
+            runCatching { handle?.cancel() }
+            // The screen's own scope ends with it, so the "stopped typing" notice goes out on its own short job.
+            if (shares) kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { runCatching { room?.typingNotice(false) } }
+        }
+    }
     Page(room?.displayName() ?: roomId, actions = { TextButton(onClick = onBack) { Text("Back", color = Cyan) } }) {
         if (model == null) {
             Text("Room not available.", color = Magenta, modifier = Modifier.padding(24.dp)); return@Page
         }
         val msgs by model.messages.collectAsState()
+        // Reading the chat marks it read: a private receipt unless the owner chose to share read state.
+        LaunchedEffect(msgs.lastOrNull()?.key) {
+            if (msgs.isEmpty()) return@LaunchedEffect
+            val receipt = when (com.victorious.sms.matrix.ReadPrivacy.receiptFor(shares)) {
+                com.victorious.sms.matrix.ReadPrivacy.Receipt.PUBLIC -> org.matrix.rustcomponents.sdk.ReceiptType.READ
+                com.victorious.sms.matrix.ReadPrivacy.Receipt.PRIVATE -> org.matrix.rustcomponents.sdk.ReceiptType.READ_PRIVATE
+            }
+            withContext(Dispatchers.IO) {
+                runCatching { room?.markAsRead(receipt) }
+                runCatching { room?.setUnreadFlag(false) }
+            }
+        }
         Column(Modifier.fillMaxSize().imePadding()) {
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), reverseLayout = true) {
                 items(msgs.asReversed(), key = { it.key }) { m ->
@@ -332,11 +363,20 @@ fun RoomScreen(accountId: String, roomId: String, onBack: () -> Unit) {
                 room?.displayName() ?: roomId, { msgs.map { it.mine to it.body } }, draft,
                 VoiceTarget.Matrix(room?.displayName() ?: roomId) { bytes -> model.sendAudio(ctx.cacheDir, bytes) },
             ) { draft = it }
+            typingLine?.let { Text(it, fontSize = 11.sp, color = Cyan, modifier = Modifier.padding(horizontal = 16.dp)) }
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(draft, { draft = it }, placeholder = { Text("Message") }, modifier = Modifier.weight(1f))
+                OutlinedTextField(draft, { text ->
+                    draft = text
+                    val now = System.currentTimeMillis()
+                    if (com.victorious.sms.matrix.ReadPrivacy.shouldSendTyping(shares, text, lastTypingSent, now)) {
+                        lastTypingSent = now
+                        scope.launch(Dispatchers.IO) { runCatching { room?.typingNotice(true) } }
+                    }
+                }, placeholder = { Text("Message") }, modifier = Modifier.weight(1f))
                 Spacer(Modifier.padding(4.dp))
                 Button(enabled = draft.isNotBlank(), onClick = {
                     val text = draft; draft = ""
+                    if (shares) { lastTypingSent = 0L; scope.launch(Dispatchers.IO) { runCatching { room?.typingNotice(false) } } }
                     scope.launch(Dispatchers.IO) { runCatching { model.send(text) } }
                 }) { Text("Send") }
             }
@@ -390,10 +430,11 @@ sealed class InboxEntry {
     data class Matrix(val r: RoomSummary) : InboxEntry() {
         override val key get() = "mx:${r.accountId}:${r.id}"
         override val title get() = r.name
-        override val subtitle get() = r.accountId
+        override val subtitle get() = if (r.unreadCount > 0) "${r.unreadCount} new · ${r.accountId}" else r.accountId
         override val source get() = r.source
         override val accountLabel get() = r.accountId
         override val dateMs get() = r.lastActivityMs
+        override val unread get() = r.unreadCount > 0 || r.markedUnread
     }
     /** An email conversation (thread) in one account. Replies always use this account. */
     data class Mail(val r: com.victorious.mail.InboxRow) : InboxEntry() {

@@ -36,6 +36,7 @@ class TimelineModel(private val room: Room) {
     private var timeline: Timeline? = null
     private var handle: TaskHandle? = null
     private val me = room.ownUserId()
+    private val names = mutableMapOf<String, String>()
 
     suspend fun open() {
         val t = room.timeline()
@@ -69,6 +70,7 @@ class TimelineModel(private val room: Room) {
         val msgLike = ev.content as? TimelineItemContent.MsgLike ?: return null
         val msg = msgLike.content.kind as? MsgLikeKind.Message ?: return null
         val name = (ev.senderProfile as? ProfileDetails.Ready)?.displayName ?: ev.sender
+        if (name != ev.sender) names[ev.sender] = name
         val key = "$i:${ev.sender}:${ev.timestamp}"
         return when (val t = msg.content.msgType) {
             is MessageType.Text -> UiMessage(key, name, t.content.body, ev.sender == me)
@@ -103,6 +105,9 @@ class TimelineModel(private val room: Room) {
     }
 
     suspend fun loadMore() { runCatching { timeline?.paginateBackwards(30u) } }
+
+    /** Display names of senders seen in this timeline, for the typing line. */
+    fun senderNames(): Map<String, String> = synchronized(this) { names.toMap() }
 
     fun close() { handle?.cancel(); handle = null }
 }
