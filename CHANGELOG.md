@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Tests (synonym index, 16 December 2026)
+
+- `comms-core` gains `SynonymIndexTest` (8 tests) for `SynonymIndex` and its stemmer, which only had indirect coverage through archive search: endings are dropped only from words of five or more letters and never below four letters; lookup is case-insensitive and returns lower-case words; duplicate words in a group are listed once; a word in two groups belongs to the first; empty tables and one-word groups give nothing; an inflected query finds its group and only the exact typed word is left out; every default group has at least two distinct words; and `NoSemanticIndex` / `SynonymIndex` report their name and availability and return no `nearest` result. No production code changed.
+- Run: `./gradlew :mail-core:test :comms-core:test` (pass). A mutation (first group wins changed to last group wins) is caught. Not run: `:app` tests (no Android SDK here), any device.
+
 ### Tests (mail TLS policy, 16 December 2026)
 
 - `mail-core` gains `NetPolicyTest` (7 tests) for `Net`, which only had indirect coverage: implicit TLS sets the `smtps`/`imaps` keys and checks the server hostname; STARTTLS is `required`, never optional; a pinned server turns the hostname check off because the pin is the identity; timeouts apply to connect, read and write; OAuth selects XOAUTH2 and disables password mechanisms while a password account leaves them alone; the OAuth token is fetched fresh on each use; and real TLS handshakes against a self-signed server show that system trust refuses it, the exact pin accepts it (upper case and colon form too), and a wrong or truncated pin refuses it. No production code changed.
