@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Tests (synonym index, 16 December 2026)
+
+- `comms-core` gains `SynonymIndexTest` (8 tests) for `SynonymIndex` and its stemmer, which only had indirect coverage through archive search: endings are dropped only from words of five or more letters and never below four letters; lookup is case-insensitive and returns lower-case words; duplicate words in a group are listed once; a word in two groups belongs to the first; empty tables and one-word groups give nothing; an inflected query finds its group and only the exact typed word is left out; every default group has at least two distinct words; and `NoSemanticIndex` / `SynonymIndex` report their name and availability and return no `nearest` result. No production code changed.
+- Run: `./gradlew :mail-core:test :comms-core:test` (pass). A mutation (first group wins changed to last group wins) is caught. Not run: `:app` tests (no Android SDK here), any device.
+
 ### Added (unread counts, read state and typing in Matrix chats, 16 December 2026)
 
 - Matrix and bridged chats in the inbox show how many messages are new ("3 new · account") and count toward the **Unread** filter and its number. Chats marked unread on another device count too.
