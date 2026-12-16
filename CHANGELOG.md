@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added (alerts for Matrix and bridged chats, 16 December 2026)
+
+- New messages in Matrix and bridged chats now raise an alert with the chat's name and how many are new, never the text or the sender; the lock screen shows only "New chat message". Tapping it opens the chat. One alert per chat, updated as more arrive; the chat open on screen never alerts, and a backlog that was waiting at start does not alert.
+- **Settings → Keep chats connected in the background (Matrix)**, off by default: a foreground service with a quiet permanent notification keeps Matrix sync running so alerts arrive while the app is closed. It restarts after a reboot or update only while it is on. It uses battery and data. It uses the special-use foreground service permission the app already declared; no new permission.
+- No push gateway is used, so with the switch off a closed app catches up when it is opened.
+- New MatrixAlertRulesTest (plain JVM). **Not tested against a real homeserver or on a phone**: no alert has been seen, and battery use is unmeasured.
+
 ### Tests (synonym index, 16 December 2026)
 
 - `comms-core` gains `SynonymIndexTest` (8 tests) for `SynonymIndex` and its stemmer, which only had indirect coverage through archive search: endings are dropped only from words of five or more letters and never below four letters; lookup is case-insensitive and returns lower-case words; duplicate words in a group are listed once; a word in two groups belongs to the first; empty tables and one-word groups give nothing; an inflected query finds its group and only the exact typed word is left out; every default group has at least two distinct words; and `NoSemanticIndex` / `SynonymIndex` report their name and availability and return no `nearest` result. No production code changed.

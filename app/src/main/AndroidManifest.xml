@@ -200,6 +200,21 @@
                 <action android:name="android.telecom.CallScreeningService" />
             </intent-filter>
         </service>
+        <!-- Opt-in (Settings): keeps Matrix sync running for chat alerts while the app is closed. Not exported. -->
+        <service
+            android:name=".matrix.MatrixSyncService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Owner-enabled background connection to the user's own Matrix homeserver for message alerts" />
+        </service>
+        <receiver android:name=".matrix.MatrixSyncBootReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <service
             android:name=".relay.RelayService"
             android:exported="false"
