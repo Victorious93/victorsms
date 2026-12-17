@@ -7,6 +7,11 @@
 - Resolve the finding from #142: `To` and `CallerId` accept only ASCII digits, an optional leading plus and ordinary display punctuation (spaces, dots, hyphens and balanced parentheses around digit groups). Both must normalize to E.164 for a call; extensions, URI syntax, markup, control characters and other unexpected input cause refusal instead of a rewritten number. Incoming calls also reject invalid numbers even if the owned list contains malformed records. Caller ID ownership checks and Twilio signatures remain required; no new call or send capability was added.
 - Five new tests plus strengthened existing assertions exercise signed loopback requests, malformed owned records, extension syntax, and valid formatted numbers. `cd pc && python3 -m unittest -v test_voice_shim test_voicectl` passed (42 tests). No live Twilio calls, physical-device tests or Android build were performed locally.
 
+### Tests (PC voice shim: query string and signature, 17 December 2026)
+
+- `pc/test_voice_shim.py` gains 1 test over the real loopback server: a signature made over the full URL including the query string is accepted, a signature made for the bare path is refused (403) when the request carries a query, and values in the query string are never read as call parameters (a signed request with `To`/`CallerId` only in the query produces no `<Dial>`). No shim code changed.
+- Run: `cd pc && python3 -m unittest test_voice_shim test_voicectl` (43 pass; 1 new). Not run: `test_shim` (needs `httpx`, not installed here), Gradle, Android, any device, Twilio.
+
 ### Tests (PC voice shim: signed requests with hostile numbers, 17 December 2026)
 
 - `pc/test_voice_shim.py` gains 4 tests over a real loopback server with valid signatures: markup or `tel:` in the dialled number never produces more than one well-formed `<Number>` with a plain E.164 value; an over-long number is refused; a caller ID that is not owned is refused; an incoming call to a number that is not owned is refused. No code change.

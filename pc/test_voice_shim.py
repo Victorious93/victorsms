@@ -164,6 +164,22 @@ class Http(unittest.TestCase):
         self.assertIn("<Hangup/>", x)
         self.assertNotIn("<Client>", x)
 
+    def test_signature_covers_the_query_string_and_query_values_are_not_call_parameters(self):
+        p = {"CallerId": "+15551230001", "To": "+15559990000"}
+        q = "/voice?edition=1"
+        # Twilio signs the full URL including the query string: that signature is accepted...
+        st, x = self.post(q, p)
+        self.assertEqual(st, 200)
+        self.assertIn("<Number>+15559990000</Number>", x)
+        # ...but a signature made for the bare path does not cover a request that carries a query.
+        st, x = self.post(q, p, sig=v.twilio_signature(self.TOKEN, self.URL + "/voice", p))
+        self.assertEqual((st, x), (403, ""))
+        # Values in the query string are never read as call parameters, even when the request is signed.
+        st, x = self.post("/voice?To=%2B15550000000&CallerId=%2B15551230001", {})
+        self.assertEqual(st, 200)
+        self.assertNotIn("<Dial", x)
+        self.assertIn("<Hangup/>", x)
+
     def test_unknown_path_is_404(self):
         self.assertEqual(self.post("/other", {"a": "b"})[0], 404)
 
