@@ -58,6 +58,8 @@ def consented_voice(voice_id: str) -> Path:
         c = json.loads((d / "consent.json").read_text())
     except (OSError, ValueError):
         raise HTTPException(status_code=403, detail="voice has no recorded consent")
+    if not isinstance(c, dict):  # valid JSON that is not an object (a list, null, a string) is no consent, not a 500
+        raise HTTPException(status_code=403, detail="voice has no recorded consent")
     own = c.get("ownership")
     valid = c.get("consent") is True and own in ("own", "consented") and c.get("recorded_at")
     if own == "consented":
