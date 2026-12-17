@@ -19,14 +19,23 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from xml.sax.saxutils import escape, quoteattr
 
 E164 = re.compile(r"^\+[1-9][0-9]{6,14}$")
+# ASCII digits, conventional separators and balanced, nonempty digit groups only.
+PHONE_FORMAT = re.compile(r"\+?(?:[0-9 .-]|\([0-9]+\))+")
 MAX_BODY = 64 * 1024  # a Twilio voice webhook is a few KB; refuse anything larger before reading it
 REQUEST_TIMEOUT = 10  # seconds a client may stay silent mid-request; the server is single-threaded, so a stall blocks every call
 CLIENT_IDENTITY = "don"
 
 
 def normalize(n):
-    t = (n or "").strip()
-    d = "".join(c for c in t if c.isdigit())
+    """Remove only known display punctuation; invalid/ambiguous input is not a number."""
+    if not isinstance(n, str):
+        return ""
+    t = n.strip(" ")
+    if not PHONE_FORMAT.fullmatch(t):
+        return ""
+    d = "".join(c for c in t if c in "0123456789")
+    if not d:
+        return ""
     return "+" + d if t.startswith("+") else d
 
 
@@ -58,17 +67,16 @@ def reject(msg="Call refused."):
 def outbound_twiml(params, owned):
     caller = normalize(params.get("CallerId", ""))
     to = normalize(params.get("To", ""))
-    match = next((o for o in owned if normalize(o) == caller), None)
-    if not E164.match(caller) or match is None:
+    if not E164.fullmatch(caller) or not any(normalize(o) == caller for o in owned):
         return reject("That caller I D is not one of your numbers.")
-    if not E164.match(to) or to == caller:
+    if not E164.fullmatch(to) or to == caller:
         return reject("Invalid number.")
-    return "<Response><Dial callerId=%s><Number>%s</Number></Dial></Response>" % (quoteattr(match), escape(to))
+    return "<Response><Dial callerId=%s><Number>%s</Number></Dial></Response>" % (quoteattr(caller), escape(to))
 
 
 def incoming_twiml(params, owned):
     to = normalize(params.get("To", ""))
-    if not any(normalize(o) == to for o in owned):
+    if not E164.fullmatch(to) or not any(normalize(o) == to for o in owned):
         return reject()
     return "<Response><Dial><Client>%s</Client></Dial></Response>" % CLIENT_IDENTITY
 
