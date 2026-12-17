@@ -66,6 +66,12 @@ Python 3 standard library only. Twilio calls these endpoints; the phone does not
 
 Requests without a valid `X-Twilio-Signature` get 403. Request bodies are never logged.
 
+Both endpoints require an international E.164 number after removing only ASCII spaces, dots,
+hyphens and balanced parentheses around digit groups. Extensions, post-dial digits written with
+pause/wait delimiters, `tel:` URIs, markup, control characters and other unexpected input are
+refused with a spoken refusal and hangup, not rewritten into a different destination. The caller
+ID is still checked against the owned-number list and emitted in canonical E.164 form.
+
 ```sh
 export TWILIO_ACCOUNT_SID=AC... TWILIO_API_KEY_SID=SK... TWILIO_API_KEY_SECRET=...   # from your password manager
 export TWILIO_AUTH_TOKEN=...                       # signature check
