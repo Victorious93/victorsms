@@ -20,6 +20,7 @@ from xml.sax.saxutils import escape, quoteattr
 
 E164 = re.compile(r"^\+[1-9][0-9]{6,14}$")
 MAX_BODY = 64 * 1024  # a Twilio voice webhook is a few KB; refuse anything larger before reading it
+REQUEST_TIMEOUT = 10  # seconds a client may stay silent mid-request; the server is single-threaded, so a stall blocks every call
 CLIENT_IDENTITY = "don"
 
 
@@ -93,6 +94,8 @@ class Owned:
 
 def make_handler(owned, auth_token, public_url):
     class H(BaseHTTPRequestHandler):
+        timeout = REQUEST_TIMEOUT  # socket timeout: a stalled client is dropped (stdlib closes the connection)
+
         def log_message(self, *a):  # never log request bodies (phone numbers)
             pass
 

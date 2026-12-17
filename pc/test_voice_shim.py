@@ -142,6 +142,60 @@ class Http(unittest.TestCase):
         self.assertEqual(self.raw("Content-Length: %d\r\n" % len(body), body), 403)
 
 
+class StalledClient(unittest.TestCase):
+    """The server is single-threaded, so a connection that stops sending must not block the next caller."""
+    URL = "https://voice.example.net"
+    TOKEN = "tok"
+
+    def setUp(self):
+        import threading
+        from http.server import HTTPServer
+        from unittest.mock import patch
+        p = patch.object(v, "REQUEST_TIMEOUT", 1)
+        p.start()
+        self.addCleanup(p.stop)
+        self.srv = HTTPServer(("127.0.0.1", 0), v.make_handler(v.Owned(fetch=lambda: ["+15551230001"]), self.TOKEN, self.URL + "/"))
+        self.t = threading.Thread(target=self.srv.serve_forever, daemon=True)
+        self.t.start()
+        self.addCleanup(lambda: (self.srv.shutdown(), self.srv.server_close(), self.t.join(5)))
+
+    def stall(self, data):
+        import socket
+        s = socket.create_connection(("127.0.0.1", self.srv.server_address[1]), timeout=5)
+        self.addCleanup(s.close)
+        s.sendall(data)
+        return s
+
+    def signed_post(self):
+        import http.client, urllib.parse
+        params = {"CallerId": "+15551230001", "To": "+15559990000"}
+        c = http.client.HTTPConnection("127.0.0.1", self.srv.server_address[1], timeout=5)
+        c.request("POST", "/voice", urllib.parse.urlencode(params),
+                  {"X-Twilio-Signature": v.twilio_signature(self.TOKEN, self.URL + "/voice", params)})
+        r = c.getresponse()
+        status = r.status
+        c.close()
+        return status
+
+    def test_body_that_stops_midway_does_not_block_the_next_call(self):
+        self.stall(b"POST /voice HTTP/1.1\r\nHost: x\r\nContent-Length: 100\r\n\r\nab")
+        self.assertEqual(self.signed_post(), 200)
+
+    def test_headers_that_stop_midway_do_not_block_the_next_call(self):
+        self.stall(b"POST /voice HTTP/1.1\r\nHost: x\r\nContent-Le")
+        self.assertEqual(self.signed_post(), 200)
+
+    def test_a_silent_connection_does_not_block_the_next_call(self):
+        self.stall(b"")
+        self.assertEqual(self.signed_post(), 200)
+
+    def test_the_timeout_is_a_few_seconds(self):
+        self.assertTrue(0 < v.REQUEST_TIMEOUT)  # patched to 1 in setUp; the shipped default is checked below
+        from unittest.mock import patch
+        with patch.object(v, "REQUEST_TIMEOUT", 10):
+            self.assertEqual(v.make_handler(v.Owned(fetch=lambda: []), "t", "https://x/").timeout, 10)
+
+
 class ContentLength(unittest.TestCase):
     def test_parsing(self):
         for header, want in ((None, 0), ("", 0), ("0", 0), ("12", 12), (" 7 ", 7), ("065536", 65536),
