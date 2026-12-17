@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed (PC voice shim stalled clients, 17 December 2026)
+
+- `pc/voice_shim.py` now sets a 10-second socket timeout (`REQUEST_TIMEOUT`) on each connection. The server is single-threaded, so a client that connected and went quiet, sent half the headers, or promised a body (valid `Content-Length`) and stopped sending blocked every later call, signed or not, until it closed. The stdlib drops a timed-out connection. TwiML, signature and size checks are unchanged.
+- `pc/test_voice_shim.py` gains 4 tests (silent connection, headers cut off, body cut off, the handler's timeout is the module constant); with the timeout line removed three of them fail by timing out.
+- Run: `cd pc && python3 -m unittest -v test_voice_shim test_voicectl` (33 tests, all pass, Python 3.13). Not run: Gradle, Android, any device, real Twilio, a reverse proxy in front of the shim (a proxy that buffers requests would also hide this).
+
 ### Fixed (PC voice shim request size, 17 December 2026)
 
 - `pc/voice_shim.py` now checks `Content-Length` before reading a request body: a missing header counts as 0; a negative, non-numeric or otherwise malformed value gets HTTP 400, and anything over 64 KiB gets HTTP 413, with the connection closed and nothing read. Before, a negative value made `rfile.read(-1)` wait for the peer to close (stalling this single-threaded server), and a huge value was read into memory before the signature check. A body of exactly 64 KiB is still read and then refused by the signature check as before. TwiML and signature behaviour are unchanged.
