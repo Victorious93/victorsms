@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed (PC shim: a malformed consent file no longer breaks /status, 17 December 2026)
+
+- `pc/shim.py`: a `voices/<id>/consent.json` that is valid JSON but not an object (`[]`, `null`, a string, a number, `true`) raised `AttributeError` in `consented_voice`. `/tts` for that voice answered 500 instead of 403, and, because `list_consented` only caught `HTTPException`, one such file made `GET /status` return 500 for every voice. It now counts as "no recorded consent" (403) and the other voices still list. No consent rule was loosened.
+- `pc/test_shim.py` gains 2 tests: five non-object consent files (403 on `/tts`, `/status` still 200 with the good voice listed) and wrongly typed consent values (string/number `consent`, missing `recorded_at`, unknown or list `ownership`, empty `consent_from`), all refused. Before the fix the first test failed with `AttributeError: 'list' object has no attribute 'get'`.
+- Run: `cd pc && python3 -m pytest -q test_shim.py` (13 tests pass, with fastapi, httpx, pytest installed) and `python3 -m unittest test_voice_shim test_voicectl` (33 pass). Not run: Gradle, Android, any device, real Ollama or Chatterbox.
+
 ### Added (reactions and replies in Matrix chats, 17 December 2026)
 
 - Matrix and bridged chats show reactions under each message with a count, the owner's own highlighted; tapping one adds or takes back the owner's reaction.

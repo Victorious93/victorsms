@@ -144,3 +144,39 @@ def test_tts_failure_names_the_type_only(monkeypatch):
     monkeypatch.setattr(shim.tts, "synth", lambda text, ref: b"RIFFwav")
     assert c.post("/tts", headers=AUTH, json={"text": "ok", "voice": "fail"}).status_code == 200
     assert shim.tts.error is None
+
+
+def test_malformed_consent_files_refuse_the_voice_and_do_not_break_status(monkeypatch):
+    """A consent.json that is valid JSON but not an object must read as "no consent" (403), never a 500, and one such
+    file must not take /status down for the other voices."""
+    monkeypatch.setattr(shim.tts, "synth", lambda text, ref: b"RIFFwav")
+    voice("ok-voice", {"consent": True, "ownership": "own", "recorded_at": "2026-10-31"})
+    for vid, raw in (("m-list", "[]"), ("m-null", "null"), ("m-str", '"yes"'), ("m-num", "1"), ("m-true", "true")):
+        d = TMP / "voices" / vid
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "reference.wav").write_bytes(b"RIFF")
+        (d / "consent.json").write_text(raw)
+        r = c.post("/tts", headers=AUTH, json={"text": "hi", "voice": vid})
+        assert r.status_code == 403, (vid, r.status_code)
+    r = c.get("/status", headers=AUTH)
+    assert r.status_code == 200
+    assert "ok-voice" in r.json()["voices"]
+    assert not any(v.startswith("m-") for v in r.json()["voices"])
+
+
+def test_consent_values_must_have_the_right_types(monkeypatch):
+    """consent must be the JSON boolean true, not a truthy string or number; recorded_at must be present."""
+    monkeypatch.setattr(shim.tts, "synth", lambda text, ref: b"RIFFwav")
+    cases = {
+        "t-str": {"consent": "true", "ownership": "own", "recorded_at": "x"},
+        "t-one": {"consent": 1, "ownership": "own", "recorded_at": "x"},
+        "t-norec": {"consent": True, "ownership": "own"},
+        "t-badown": {"consent": True, "ownership": "someone-else", "recorded_at": "x"},
+        "t-listown": {"consent": True, "ownership": ["own"], "recorded_at": "x"},
+        "t-emptyfrom": {"consent": True, "ownership": "consented", "recorded_at": "x", "consent_from": "", "consent_note": "n"},
+    }
+    for vid, consent in cases.items():
+        voice(vid, consent)
+        r = c.post("/tts", headers=AUTH, json={"text": "hi", "voice": vid})
+        assert r.status_code == 403, (vid, r.status_code)
+    assert not any(v.startswith("t-") for v in c.get("/status", headers=AUTH).json()["voices"])
