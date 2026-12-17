@@ -94,6 +94,38 @@ class Http(unittest.TestCase):
         st, _ = self.post("/incoming", p, sig=v.twilio_signature(self.TOKEN, self.URL + "/voice", p))
         self.assertEqual(st, 403)
 
+    def test_markup_in_the_dialled_number_never_reaches_the_twiml_even_when_signed(self):
+        # The signature proves Twilio sent it, not that the number is safe. Whatever is dialled is a plain E.164 number.
+        # (normalize() drops non-digits, so "+1555...;ext=1" is dialled with the extension digit folded in; that
+        # existing behaviour is not asserted here and is listed for the owner in the PR.)
+        import re
+        for to in ('+15559990000</Number><Number>+15550000001', "tel:+15559990000", "+15559990000<Hangup/>", "<Dial/>"):
+            st, x = self.post("/voice", {"CallerId": "+15551230001", "To": to})
+            self.assertEqual(st, 200)
+            self.assertEqual(x.count("<Dial"), x.count("</Dial>"), to)
+            self.assertEqual(len(re.findall("<Number>", x)), len(re.findall("</Number>", x)), to)
+            self.assertLessEqual(len(re.findall("<Number>", x)), 1, to)
+            for n in re.findall(r"<Number>(.*?)</Number>", x):
+                self.assertRegex(n, r"^\+[1-9][0-9]{6,14}$")
+
+    def test_too_long_dialled_number_is_refused_even_when_signed(self):
+        st, x = self.post("/voice", {"CallerId": "+15551230001", "To": "+155599900001234567"})
+        self.assertEqual(st, 200)
+        self.assertIn("<Hangup/>", x)
+        self.assertNotIn("<Dial", x)
+
+    def test_caller_id_that_is_not_owned_is_refused_even_when_signed(self):
+        st, x = self.post("/voice", {"CallerId": "+15550009999", "To": "+15559990000"})
+        self.assertEqual(st, 200)
+        self.assertIn("<Hangup/>", x)
+        self.assertNotIn("<Dial", x)
+
+    def test_incoming_call_to_a_number_that_is_not_owned_is_refused(self):
+        st, x = self.post("/incoming", {"To": "+15550009999"})
+        self.assertEqual(st, 200)
+        self.assertIn("<Hangup/>", x)
+        self.assertNotIn("<Client>", x)
+
     def test_unknown_path_is_404(self):
         self.assertEqual(self.post("/other", {"a": "b"})[0], 404)
 
