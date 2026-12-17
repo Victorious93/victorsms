@@ -19,6 +19,18 @@ class T(unittest.TestCase):
         self.assertIn("<Client>don</Client>", v.incoming_twiml({"To": "+15551230001"}, OWNED))
         self.assertIn("<Hangup/>", v.incoming_twiml({"To": "+15550000000"}, OWNED))
 
+    def test_formatted_owned_number_is_emitted_canonically(self):
+        x = v.outbound_twiml({"CallerId": "+1 (555) 123-0001", "To": "+1 555.999.0000"},
+                             ["+1 (555) 123-0001"])
+        self.assertEqual(x, '<Response><Dial callerId="+15551230001"><Number>+15559990000</Number></Dial></Response>')
+
+    def test_invalid_owned_records_cannot_authorize_empty_or_malformed_incoming(self):
+        for to in ("", "+", "not a number", "+15551230001;ext=2", "5551230001"):
+            with self.subTest(to=to):
+                x = v.incoming_twiml({"To": to}, [to])
+                self.assertIn("<Hangup/>", x)
+                self.assertNotIn("<Client>", x)
+
     def test_signature(self):
         # Twilio scheme: base64(HMAC-SHA1(auth_token, url + concat(sorted key+value))).
         import base64, hashlib, hmac
@@ -95,18 +107,44 @@ class Http(unittest.TestCase):
         self.assertEqual(st, 403)
 
     def test_markup_in_the_dialled_number_never_reaches_the_twiml_even_when_signed(self):
-        # The signature proves Twilio sent it, not that the number is safe. Whatever is dialled is a plain E.164 number.
-        # (normalize() drops non-digits, so "+1555...;ext=1" is dialled with the extension digit folded in; that
-        # existing behaviour is not asserted here and is listed for the owner in the PR.)
-        import re
+        # The signature proves Twilio sent it, not that the destination is unambiguous.
         for to in ('+15559990000</Number><Number>+15550000001', "tel:+15559990000", "+15559990000<Hangup/>", "<Dial/>"):
             st, x = self.post("/voice", {"CallerId": "+15551230001", "To": to})
             self.assertEqual(st, 200)
-            self.assertEqual(x.count("<Dial"), x.count("</Dial>"), to)
-            self.assertEqual(len(re.findall("<Number>", x)), len(re.findall("</Number>", x)), to)
-            self.assertLessEqual(len(re.findall("<Number>", x)), 1, to)
-            for n in re.findall(r"<Number>(.*?)</Number>", x):
-                self.assertRegex(n, r"^\+[1-9][0-9]{6,14}$")
+            self.assertIn("<Hangup/>", x, to)
+            self.assertNotIn("<Dial", x, to)
+
+    def test_signed_ambiguous_destinations_are_refused(self):
+        for to in ("+15559990000;ext=1", "+15559990000x1", "+15559990000,1",
+                   "+15559990000#1", "+1+5559990000", "+1555\t9990000",
+                   "+15559990000\n", "+15559990000\u200b", "+1555(9990000",
+                   "+15559990000\u0661", "+15559990000/1"):
+            with self.subTest(to=to):
+                st, x = self.post("/voice", {"CallerId": "+15551230001", "To": to})
+                self.assertEqual(st, 200)
+                self.assertIn("<Hangup/>", x)
+                self.assertNotIn("<Dial", x)
+
+    def test_signed_malformed_caller_and_incoming_alias_are_refused(self):
+        # Previously the unwanted characters were erased, matching an owned alias.
+        for alias in ("+1555123000;ext=1", "+15551230001<Hangup/>", "+1+5551230001",
+                      "+1555\t1230001", "+15551230001\n"):
+            with self.subTest(alias=alias):
+                st, x = self.post("/voice", {"CallerId": alias, "To": "+15559990000"})
+                self.assertEqual(st, 200)
+                self.assertIn("<Hangup/>", x)
+                self.assertNotIn("<Dial", x)
+                st, x = self.post("/incoming", {"To": alias})
+                self.assertEqual(st, 200)
+                self.assertIn("<Hangup/>", x)
+                self.assertNotIn("<Client>", x)
+
+    def test_signed_conventional_formatting_is_preserved(self):
+        st, x = self.post("/voice", {"CallerId": " +1 (555) 123-0001 ", "To": "+1 555.999.0000"})
+        self.assertEqual(st, 200)
+        self.assertEqual(x, '<Response><Dial callerId="+15551230001"><Number>+15559990000</Number></Dial></Response>')
+        st, x = self.post("/incoming", {"To": "+1 (555) 123-0001"})
+        self.assertEqual((st, "<Client>don</Client>" in x), (200, True))
 
     def test_too_long_dialled_number_is_refused_even_when_signed(self):
         st, x = self.post("/voice", {"CallerId": "+15551230001", "To": "+155599900001234567"})
@@ -238,9 +276,10 @@ class ContentLength(unittest.TestCase):
         self.assertEqual(v.normalize(" +1 (555) 123-0001 "), "+15551230001")
         self.assertEqual(v.normalize("555.123.0001"), "5551230001")
         self.assertEqual(v.normalize(None), "")
-        # normalize keeps only digits, so markup in To can never reach the TwiML: the call is the plain number or refused.
+        # Refuse malformed input, rather than silently selecting a changed destination.
         x = v.outbound_twiml({"CallerId": "+15551230001", "To": "+15559990000</Number><Hangup/><Number>"}, OWNED)
-        self.assertEqual(x, '<Response><Dial callerId="+15551230001"><Number>+15559990000</Number></Dial></Response>')
+        self.assertIn("<Hangup/>", x)
+        self.assertNotIn("<Dial", x)
         x = v.outbound_twiml({"CallerId": "+15551230001", "To": "<Hangup/>"}, OWNED)
         self.assertEqual(x.count("<Hangup/>"), 1)
         self.assertNotIn("<Dial", x)
