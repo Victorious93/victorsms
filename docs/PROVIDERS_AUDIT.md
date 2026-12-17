@@ -53,7 +53,9 @@ Each comes from reading the code; none has been reproduced on a device.
 
 6. **Fixed in code (14 December 2026), not device-tested: a refused quick reply was dropped silently.** The "reply with text" service ignored the send result. It now raises a generic notice; the typed text is still not kept, and a failure the carrier reports later appears only in SMS activity.
 
+7. **Fixed in code (17 December 2026), not tested against a real provider: incoming email attachments had no size limit.** `ImapClient` buffered each attachment whole. It now omits any attachment over 25 MiB (`MAX_ATTACHMENT_BYTES`, a chosen ceiling) and records its name in `MailMessage.omittedAttachments`; the UI does not show that list yet. JVM-tested against GreenMail only.
+
 ## Not covered
 
-Matrix send and retry behaviour, group MMS, attachment limits for email and Matrix, the relay's
+Matrix send and retry behaviour, group MMS, attachment limits for Matrix and for outgoing email at the provider, the relay's
 remote sends, and real carrier, device and provider behaviour.

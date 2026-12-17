@@ -36,6 +36,21 @@ data class MailAccount(val id: String, val address: String, val displayName: Str
 
 data class Addr(val address: String, val name: String? = null) { override fun toString() = if (name.isNullOrBlank()) address else "$name <$address>" }
 
+/** Largest single incoming attachment read into memory (25 MiB, a common mail server ceiling). Larger ones are omitted. */
+const val MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
+
+/** Reads [input] fully, or returns null as soon as it holds more than [max] bytes (nothing past [max] is buffered). */
+fun readCapped(input: java.io.InputStream, max: Int): ByteArray? {
+    require(max >= 0)
+    val out = java.io.ByteArrayOutputStream(minOf(max, 64 * 1024))
+    val buf = ByteArray(8192)
+    while (true) {
+        val n = input.read(buf); if (n < 0) return out.toByteArray()
+        if (n > max - out.size()) return null
+        out.write(buf, 0, n)
+    }
+}
+
 data class AttachmentData(val filename: String, val mime: String, val bytes: ByteArray) {
     override fun equals(other: Any?) = other is AttachmentData && filename == other.filename && mime == other.mime && bytes.contentEquals(other.bytes)
     override fun hashCode() = filename.hashCode() * 31 + bytes.contentHashCode()
@@ -45,6 +60,8 @@ data class MailMessage(
     val accountId: String, val folder: String, val uid: Long, val messageId: String?, val inReplyTo: String?, val references: List<String>,
     val from: List<Addr>, val replyTo: List<Addr>, val to: List<Addr>, val cc: List<Addr>, val subject: String, val dateMs: Long,
     val text: String?, val html: String?, val attachments: List<AttachmentData>, val seen: Boolean,
+    /** Names of incoming attachments left out because they were over [MAX_ATTACHMENT_BYTES]; not stored. */
+    val omittedAttachments: List<String> = emptyList(),
 ) { val threadKey: String get() = Threading.key(this) }
 
 /** What the owner composed. [from] is the selected sending account's identity; Bcc is only ever put in the envelope. */
