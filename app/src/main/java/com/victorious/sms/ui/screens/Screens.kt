@@ -303,6 +303,8 @@ fun RoomScreen(accountId: String, roomId: String, onBack: () -> Unit) {
     val model = remember(roomId) { room?.let { TimelineModel(it) } }
     val scope = rememberCoroutineScope()
     var draft by remember { mutableStateOf("") }
+    var actionsFor by remember(roomId) { mutableStateOf<String?>(null) }
+    var replyingTo by remember(roomId) { mutableStateOf<com.victorious.sms.matrix.UiMessage?>(null) }
     val shares = remember { com.victorious.sms.matrix.ReadPrivacy.shares(ctx) }
     // While this chat is on screen it never alerts, and its alert (if any) is cleared.
     DisposableEffect(accountId, roomId) {
@@ -357,12 +359,54 @@ fun RoomScreen(accountId: String, roomId: String, onBack: () -> Unit) {
                         horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start,
                     ) {
                         Text(m.sender, color = if (m.mine) Cyan else Magenta, fontSize = 11.sp)
+                        m.replyTo?.let { q ->
+                            Text(
+                                if (q.sender.isBlank()) "↩ Reply to ${q.text}" else "↩ ${q.sender}: ${q.text}",
+                                fontSize = 11.sp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f), maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                            )
+                        }
                         m.image?.let { MatrixImageView(accountId, it, m.imageBytes) }
                         m.audio?.let { MatrixAudioView(accountId, it, m.audioBytes, m.voice, m.audioMillis) }
+                        // Tapping the text opens the reaction and reply row for this message; tapping again closes it.
                         if ((m.image == null && m.audio == null) || m.body.isNotBlank()) Text(
                             m.body, color = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.background(CharcoalSurface, RoundedCornerShape(12.dp)).padding(10.dp),
+                            modifier = Modifier.background(CharcoalSurface, RoundedCornerShape(12.dp))
+                                .clickable { actionsFor = if (actionsFor == m.key) null else m.key }.padding(10.dp),
                         )
+                        else TextButton(onClick = { actionsFor = if (actionsFor == m.key) null else m.key }) {
+                            Text("React or reply", fontSize = 11.sp, color = Cyan)
+                        }
+                        if (m.reactions.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 2.dp)) {
+                            m.reactions.forEach { r ->
+                                Text(
+                                    "${r.key} ${r.count}", fontSize = 12.sp,
+                                    color = if (r.mine) Charcoal else MaterialTheme.colorScheme.onBackground,
+                                    modifier = Modifier.padding(end = 4.dp)
+                                        .background(if (r.mine) Cyan else CharcoalSurface, RoundedCornerShape(10.dp))
+                                        .clickable(enabled = m.itemId != null) {
+                                            m.itemId?.let { id -> scope.launch(Dispatchers.IO) { runCatching { model.react(id, r.key) } } }
+                                        }
+                                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+                        if (actionsFor == m.key) Row(
+                            Modifier.horizontalScroll(rememberScrollState()).padding(top = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            com.victorious.sms.matrix.Reactions.QUICK.forEach { emoji ->
+                                Text(
+                                    emoji, fontSize = 20.sp,
+                                    modifier = Modifier.clickable(enabled = m.itemId != null) {
+                                        actionsFor = null
+                                        m.itemId?.let { id -> scope.launch(Dispatchers.IO) { runCatching { model.react(id, emoji) } } }
+                                    }.padding(6.dp),
+                                )
+                            }
+                            // Only a message the server has can be replied to; one still sending gets reactions only.
+                            if (m.eventId != null) TextButton(onClick = { replyingTo = m; actionsFor = null }) { Text("Reply", color = Cyan) }
+                        }
                     }
                 }
                 item { TextButton(onClick = { scope.launch(Dispatchers.IO) { model.loadMore() } }) { Text("Load older", color = Cyan) } }
@@ -372,6 +416,16 @@ fun RoomScreen(accountId: String, roomId: String, onBack: () -> Unit) {
                 VoiceTarget.Matrix(room?.displayName() ?: roomId) { bytes -> model.sendAudio(ctx.cacheDir, bytes) },
             ) { draft = it }
             typingLine?.let { Text(it, fontSize = 11.sp, color = Cyan, modifier = Modifier.padding(horizontal = 16.dp)) }
+            replyingTo?.let { r ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Replying to ${r.sender}: " + com.victorious.sms.matrix.Reactions.quote(
+                            r.body.ifBlank { if (r.image != null) "Photo" else if (r.audio != null) "Audio" else "" }),
+                        fontSize = 11.sp, color = Cyan, maxLines = 1, modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { replyingTo = null }) { Text("Cancel", color = Magenta) }
+                }
+            }
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(draft, { text ->
                     draft = text
@@ -385,7 +439,8 @@ fun RoomScreen(accountId: String, roomId: String, onBack: () -> Unit) {
                 Button(enabled = draft.isNotBlank(), onClick = {
                     val text = draft; draft = ""
                     if (shares) { lastTypingSent = 0L; scope.launch(Dispatchers.IO) { runCatching { room?.typingNotice(false) } } }
-                    scope.launch(Dispatchers.IO) { runCatching { model.send(text) } }
+                    val answers = replyingTo?.eventId; replyingTo = null
+                    scope.launch(Dispatchers.IO) { runCatching { if (answers != null) model.reply(text, answers) else model.send(text) } }
                 }) { Text("Send") }
             }
         }
