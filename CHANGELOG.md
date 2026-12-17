@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Tests (PC voice shim: signed requests with hostile numbers, 17 December 2026)
+
+- `pc/test_voice_shim.py` gains 4 tests over a real loopback server with valid signatures: markup or `tel:` in the dialled number never produces more than one well-formed `<Number>` with a plain E.164 value; an over-long number is refused; a caller ID that is not owned is refused; an incoming call to a number that is not owned is refused. No code change.
+- Finding, not changed (an existing test documents it as intended): `normalize()` drops every non-digit, so a signed `To` of `+15559990000;ext=1` is dialled as `+155599900001`, with the extra digit folded into the number. Only the owner's own app can send a signed outbound request, and no markup reaches the TwiML, but the dialled number can differ from the one typed. Owner decision: refuse any `To` that holds characters other than digits and ordinary phone punctuation.
+- Run: `cd pc && python3 -m unittest test_voice_shim test_voicectl` (37 pass; 4 are new). Not run: Gradle, Android, any device, Twilio.
+
 ### Fixed (PC shim: a malformed consent file no longer breaks /status, 17 December 2026)
 
 - `pc/shim.py`: a `voices/<id>/consent.json` that is valid JSON but not an object (`[]`, `null`, a string, a number, `true`) raised `AttributeError` in `consented_voice`. `/tts` for that voice answered 500 instead of 403, and, because `list_consented` only caught `HTTPException`, one such file made `GET /status` return 500 for every voice. It now counts as "no recorded consent" (403) and the other voices still list. No consent rule was loosened.
