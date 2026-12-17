@@ -394,7 +394,9 @@ notifications, `SmsManager`) is not covered and is still not device-tested.
   `TwilioConnectionService` re-checks against that snapshot, and `pc/voice_shim.py /voice`
   re-checks against its own live list before returning `<Dial callerId=alias>`. `/incoming` only
   rings `<Client>don</Client>` when `To` is an owned number. Both endpoints require a valid
-  `X-Twilio-Signature`.
+  `X-Twilio-Signature` and canonical E.164 numbers after ignoring only ASCII display punctuation
+  (spaces, dots, hyphens and balanced parentheses around digits). Ambiguous extension/dial-string
+  syntax, markup and unexpected characters are refused, not stripped into a different number.
 - **Telecom:** `TwilioConnectionService` registers PhoneAccount `twilio-alias`
   (`CAPABILITY_CALL_PROVIDER`). Outgoing: `TelecomManager.placeCall` → `Voice.connect`. Incoming:
   FCM → `VoicePushService` → `Voice.handleMessage` → `addNewIncomingCall` → `CallInvite.accept` on
