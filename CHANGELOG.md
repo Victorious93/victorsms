@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (reactions and replies in Matrix chats, 17 December 2026)
+
+- Matrix and bridged chats show reactions under each message with a count, the owner's own highlighted; tapping one adds or takes back the owner's reaction.
+- Tapping a message opens six quick reactions and **Reply**. A reply shows "Replying to ..." above the text box with **Cancel**, and Send posts it as a Matrix reply. Replies show the answered message as a one-line quote (fetched once if not loaded), and the old "> <@user>" quote text that bridges put in reply bodies is hidden.
+- Everything is sent only on the owner's tap. New `Reactions` helpers and ReactionsTest (plain JVM). **Not tested against a real homeserver, bridge or phone.**
+
 ### Fixed (PC voice shim stalled clients, 17 December 2026)
 
 - `pc/voice_shim.py` now sets a 10-second socket timeout (`REQUEST_TIMEOUT`) on each connection. The server is single-threaded, so a client that connected and went quiet, sent half the headers, or promised a body (valid `Content-Length`) and stopped sending blocked every later call, signed or not, until it closed. The stdlib drops a timed-out connection. TwiML, signature and size checks are unchanged.

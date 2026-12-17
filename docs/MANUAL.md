@@ -134,6 +134,16 @@ chats connected in the background (Matrix)**. It is off by default: it keeps a q
 notification, uses some battery and data, and starts again after a reboot until you turn it off. Without
 it, a closed app catches up the next time you open it (built, not tested against a real homeserver).
 
+### Reactions and replies in Matrix chats
+
+Reactions on a message in a Matrix or bridged chat show under it with a count ("👍 2"); yours are
+highlighted. Tap a reaction to add yours or take it back. Tap a message's text (or **React or reply**
+under a picture or audio clip) to open a row of quick reactions and **Reply**. **Reply** shows
+"Replying to ..." above the text box; **Cancel** drops it, and **Send** sends your text as a reply to
+that message. A reply shows the message it answers as a one-line quote. A message that is still sending
+can get reactions but not replies. Nothing is sent until you tap. Bridges decide how reactions and
+replies appear on WhatsApp, Signal and the rest (built, not tested against a real homeserver).
+
 ### Unread, read and typing in Matrix chats
 
 Matrix and bridged chats in the inbox now show how many messages are new ("3 new") and count toward the
