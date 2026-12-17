@@ -1,8 +1,15 @@
 package com.victorious.sms.matrix
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
 import org.matrix.rustcomponents.sdk.AudioInfo
+import org.matrix.rustcomponents.sdk.EmbeddedEventDetails
+import org.matrix.rustcomponents.sdk.EventOrTransactionId
 import org.matrix.rustcomponents.sdk.MediaSource
 import org.matrix.rustcomponents.sdk.UploadParameters
 import org.matrix.rustcomponents.sdk.UploadSource
@@ -21,11 +28,15 @@ import org.matrix.rustcomponents.sdk.messageEventContentFromMarkdown
 /**
  * One timeline message for the screen. [image] is set for an image message (shown by `MatrixImageView`, which
  * downloads and decrypts it through the SDK only when it is on screen); [body] is then its caption, if any.
+ * [itemId] lets the owner react to it; [eventId] is set once the server has it, and only then can it be replied to.
+ * [replyTo] is the message this one answers, when it is a reply.
  */
 data class UiMessage(
     val key: String, val sender: String, val body: String, val mine: Boolean,
     val image: MediaSource? = null, val imageBytes: Long? = null,
     val audio: MediaSource? = null, val audioBytes: Long? = null, val audioMillis: Long? = null, val voice: Boolean = false,
+    val itemId: EventOrTransactionId? = null, val eventId: String? = null,
+    val reactions: List<ReactionChip> = emptyList(), val replyTo: ReplyQuote? = null,
 )
 
 /** Applies timeline diffs to a local list and exposes text and image messages. */
@@ -37,6 +48,9 @@ class TimelineModel(private val room: Room) {
     private var handle: TaskHandle? = null
     private val me = room.ownUserId()
     private val names = mutableMapOf<String, String>()
+    private val work = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    /** Replied-to events already asked for, so a quote that is not loaded yet is fetched once, not on every update. */
+    private val askedForReplies = mutableSetOf<String>()
 
     suspend fun open() {
         val t = room.timeline()
@@ -72,14 +86,47 @@ class TimelineModel(private val room: Room) {
         val name = (ev.senderProfile as? ProfileDetails.Ready)?.displayName ?: ev.sender
         if (name != ev.sender) names[ev.sender] = name
         val key = "$i:${ev.sender}:${ev.timestamp}"
-        return when (val t = msg.content.msgType) {
-            is MessageType.Text -> UiMessage(key, name, t.content.body, ev.sender == me)
-            is MessageType.Image -> UiMessage(key, name, t.content.caption.orEmpty(), ev.sender == me,
+        val base = UiMessage(
+            key, name, "", ev.sender == me,
+            itemId = ev.eventOrTransactionId,
+            eventId = (ev.eventOrTransactionId as? EventOrTransactionId.EventId)?.eventId,
+            reactions = Reactions.chips(ev.reactions.map { r -> r.key to r.senders.map { it.senderId } }, me),
+            replyTo = msgLike.content.inReplyTo?.let { quoteFor(it) },
+        )
+        val shown = when (val t = msg.content.msgType) {
+            is MessageType.Text -> base.copy(body = t.content.body)
+            is MessageType.Image -> base.copy(body = t.content.caption.orEmpty(),
                 image = t.content.source, imageBytes = t.content.info?.size?.toLong())
-            is MessageType.Audio -> UiMessage(key, name, t.content.caption.orEmpty(), ev.sender == me,
+            is MessageType.Audio -> base.copy(body = t.content.caption.orEmpty(),
                 audio = t.content.source, audioBytes = t.content.info?.size?.toLong(),
                 audioMillis = t.content.info?.duration?.toMillis(), voice = t.content.voice != null)
-            else -> UiMessage(key, name, msg.content.body, ev.sender == me)
+            else -> base.copy(body = msg.content.body)
+        }
+        return if (shown.replyTo != null) shown.copy(body = Reactions.stripReplyFallback(shown.body)) else shown
+    }
+
+    /** The quote for a reply. When the answered message is not loaded yet, it is fetched once and a later update fills it in. */
+    private fun quoteFor(details: org.matrix.rustcomponents.sdk.InReplyToDetails): ReplyQuote {
+        when (val e = details.event()) {
+            is EmbeddedEventDetails.Ready -> {
+                val who = (e.senderProfile as? ProfileDetails.Ready)?.displayName ?: names[e.sender] ?: e.sender
+                return ReplyQuote(who, Reactions.quote(previewOf(e.content)))
+            }
+            is EmbeddedEventDetails.Unavailable -> {
+                val id = runCatching { details.eventId() }.getOrNull()
+                if (id != null && askedForReplies.add(id)) work.launch { runCatching { timeline?.fetchDetailsForEvent(id) } }
+            }
+            else -> Unit
+        }
+        return ReplyQuote("", "an earlier message")
+    }
+
+    private fun previewOf(content: TimelineItemContent): String {
+        val kind = (content as? TimelineItemContent.MsgLike)?.content?.kind as? MsgLikeKind.Message ?: return "a message"
+        return when (val t = kind.content.msgType) {
+            is MessageType.Image -> t.content.caption?.takeIf { it.isNotBlank() } ?: "Photo"
+            is MessageType.Audio -> if (t.content.voice != null) "Voice message" else "Audio"
+            else -> Reactions.stripReplyFallback(kind.content.body)
         }
     }
 
@@ -104,10 +151,20 @@ class TimelineModel(private val room: Room) {
         } finally { f.delete() }
     }
 
+    /** Adds the owner's reaction, or removes it if it is already there. Only called from the owner's tap. */
+    suspend fun react(itemId: EventOrTransactionId, key: String) {
+        timeline?.toggleReaction(itemId, key)
+    }
+
+    /** Sends [text] as a reply to [eventId] in this room. Only called from the owner's Send. */
+    suspend fun reply(text: String, eventId: String) {
+        timeline?.sendReply(messageEventContentFromMarkdown(text), eventId)
+    }
+
     suspend fun loadMore() { runCatching { timeline?.paginateBackwards(30u) } }
 
     /** Display names of senders seen in this timeline, for the typing line. */
     fun senderNames(): Map<String, String> = synchronized(this) { names.toMap() }
 
-    fun close() { handle?.cancel(); handle = null }
+    fun close() { handle?.cancel(); handle = null; work.cancel() }
 }
