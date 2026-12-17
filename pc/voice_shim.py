@@ -19,6 +19,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from xml.sax.saxutils import escape, quoteattr
 
 E164 = re.compile(r"^\+[1-9][0-9]{6,14}$")
+MAX_BODY = 64 * 1024  # a Twilio voice webhook is a few KB; refuse anything larger before reading it
 CLIENT_IDENTITY = "don"
 
 
@@ -35,6 +36,18 @@ def twilio_signature(auth_token, url, params):
 
 def valid_signature(auth_token, url, params, header):
     return bool(auth_token and header) and hmac.compare_digest(twilio_signature(auth_token, url, params), header)
+
+
+def content_length(header):
+    """Body size from a Content-Length header: a plain non-negative integer, a missing header meaning 0, else None.
+
+    A negative or non-numeric value must never reach rfile.read (read(-1) waits for the peer to close, which would
+    stall this single-threaded server); the size is checked before any byte is read, so no signature is needed to
+    be refused cheaply."""
+    if header is None or header == "":
+        return 0
+    h = header.strip()
+    return int(h) if h.isascii() and h.isdigit() else None
 
 
 def reject(msg="Call refused."):
@@ -87,7 +100,12 @@ def make_handler(owned, auth_token, public_url):
             path = self.path.split("?")[0]
             if path not in ("/voice", "/incoming"):
                 self.send_response(404); self.end_headers(); return
-            body = self.rfile.read(int(self.headers.get("Content-Length", 0) or 0)).decode()
+            size = content_length(self.headers.get("Content-Length"))
+            if size is None:
+                self.send_response(400); self.send_header("Connection", "close"); self.end_headers(); return
+            if size > MAX_BODY:
+                self.send_response(413); self.send_header("Connection", "close"); self.end_headers(); return
+            body = self.rfile.read(size).decode("utf-8", "replace")
             params = {k: v[0] for k, v in urllib.parse.parse_qs(body, keep_blank_values=True).items()}
             if not valid_signature(auth_token, public_url.rstrip("/") + self.path, params, self.headers.get("X-Twilio-Signature")):
                 self.send_response(403); self.end_headers(); return

@@ -106,6 +106,59 @@ class Http(unittest.TestCase):
         self.assertIn("<Hangup/>", x)
         self.assertNotIn("<Dial", x)
 
+    def raw(self, headers, body=b""):
+        """Send a hand-written POST so an invalid Content-Length can be tested; returns the status line code."""
+        import socket
+        sock = socket.create_connection(("127.0.0.1", self.srv.server_address[1]), timeout=5)
+        try:
+            sock.sendall(("POST /voice HTTP/1.1\r\nHost: x\r\n" + headers + "\r\n").encode() + body)
+            data = b""
+            while b"\r\n" not in data:
+                chunk = sock.recv(1024)
+                if not chunk:
+                    break
+                data += chunk
+            return int(data.split(b" ")[1]) if data.startswith(b"HTTP/") else None
+        finally:
+            sock.close()
+
+    def test_invalid_content_length_is_400_and_does_not_hang(self):
+        for bad in ("-1", "abc", "1e3", "+5", "5.0", "\u0663"):
+            self.assertEqual(self.raw("Content-Length: %s\r\n" % bad), 400, bad)
+
+    def test_oversized_body_is_413_before_it_is_read(self):
+        # Only the headers are sent: a server that tried to read 10 MB first would wait and time out here.
+        self.assertEqual(self.raw("Content-Length: %d\r\n" % (v.MAX_BODY + 1)), 413)
+        self.assertEqual(self.raw("Content-Length: 99999999999\r\n"), 413)
+
+    def test_server_still_answers_after_refusals(self):
+        self.raw("Content-Length: -1\r\n")
+        st, x = self.post("/voice", {"CallerId": "+15551230001", "To": "+15559990000"})
+        self.assertEqual(st, 200)
+        self.assertIn("<Number>+15559990000</Number>", x)
+
+    def test_body_at_the_limit_is_read_then_refused_by_the_signature_check(self):
+        body = b"a=" + b"b" * (v.MAX_BODY - 2)
+        self.assertEqual(self.raw("Content-Length: %d\r\n" % len(body), body), 403)
+
+
+class ContentLength(unittest.TestCase):
+    def test_parsing(self):
+        for header, want in ((None, 0), ("", 0), ("0", 0), ("12", 12), (" 7 ", 7), ("065536", 65536),
+                             ("-1", None), ("abc", None), ("1 2", None), ("0x10", None), ("\u0663", None)):
+            self.assertEqual(v.content_length(header), want, repr(header))
+
+    def test_normalize_and_xml_escaping(self):
+        self.assertEqual(v.normalize(" +1 (555) 123-0001 "), "+15551230001")
+        self.assertEqual(v.normalize("555.123.0001"), "5551230001")
+        self.assertEqual(v.normalize(None), "")
+        # normalize keeps only digits, so markup in To can never reach the TwiML: the call is the plain number or refused.
+        x = v.outbound_twiml({"CallerId": "+15551230001", "To": "+15559990000</Number><Hangup/><Number>"}, OWNED)
+        self.assertEqual(x, '<Response><Dial callerId="+15551230001"><Number>+15559990000</Number></Dial></Response>')
+        x = v.outbound_twiml({"CallerId": "+15551230001", "To": "<Hangup/>"}, OWNED)
+        self.assertEqual(x.count("<Hangup/>"), 1)
+        self.assertNotIn("<Dial", x)
+
 
 if __name__ == "__main__":
     unittest.main()
