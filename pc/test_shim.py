@@ -180,3 +180,24 @@ def test_consent_values_must_have_the_right_types(monkeypatch):
         r = c.post("/tts", headers=AUTH, json={"text": "hi", "voice": vid})
         assert r.status_code == 403, (vid, r.status_code)
     assert not any(v.startswith("t-") for v in c.get("/status", headers=AUTH).json()["voices"])
+
+def test_consent_metadata_rejects_truthy_nontext_and_blanks(monkeypatch):
+    synth_calls = []
+    monkeypatch.setattr(shim.tts, "synth", lambda *args: synth_calls.append(args) or b"RIFF")
+    own = {"consent": True, "ownership": "own", "recorded_at": "2026-10-31"}
+    given = {
+        "consent": True, "ownership": "consented", "recorded_at": "2026-10-31T12:30:00+0000",
+        "consent_from": "Test owner", "consent_note": "Synthetic test consent.",
+    }
+    voice("meta-own", own)
+    voice("meta-given", given)
+    for field in ("recorded_at", "consent_from", "consent_note"):
+        for case, value in enumerate((True, 9, ["text"], {"label": "text"}, " \t ")):
+            vid = f"meta-{field.replace('_', '-')}-{case}"
+            voice(vid, {**(own if field == "recorded_at" else given), field: value})
+            response = c.post("/tts", headers=AUTH, json={"text": "fixture", "voice": vid})
+            assert response.status_code == 403, (field, case, response.status_code)
+    response = c.get("/status", headers=AUTH)
+    assert response.status_code == 200
+    assert {v for v in response.json()["voices"] if v.startswith("meta-")} == {"meta-own", "meta-given"}
+    assert not synth_calls

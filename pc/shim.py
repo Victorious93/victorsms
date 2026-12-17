@@ -60,10 +60,14 @@ def consented_voice(voice_id: str) -> Path:
         raise HTTPException(status_code=403, detail="voice has no recorded consent")
     if not isinstance(c, dict):  # valid JSON that is not an object (a list, null, a string) is no consent, not a 500
         raise HTTPException(status_code=403, detail="voice has no recorded consent")
+    def has_text(field: str) -> bool:
+        value = c.get(field)
+        return isinstance(value, str) and bool(value.strip())
+
     own = c.get("ownership")
-    valid = c.get("consent") is True and own in ("own", "consented") and c.get("recorded_at")
+    valid = c.get("consent") is True and own in ("own", "consented") and has_text("recorded_at")
     if own == "consented":
-        valid = valid and bool(c.get("consent_from")) and bool(c.get("consent_note"))
+        valid = valid and has_text("consent_from") and has_text("consent_note")
     if not valid:
         raise HTTPException(status_code=403, detail="voice has no recorded consent")
     ref = d / "reference.wav"
