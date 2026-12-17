@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed (PC voice shim request size, 17 December 2026)
+
+- `pc/voice_shim.py` now checks `Content-Length` before reading a request body: a missing header counts as 0; a negative, non-numeric or otherwise malformed value gets HTTP 400, and anything over 64 KiB gets HTTP 413, with the connection closed and nothing read. Before, a negative value made `rfile.read(-1)` wait for the peer to close (stalling this single-threaded server), and a huge value was read into memory before the signature check. A body of exactly 64 KiB is still read and then refused by the signature check as before. TwiML and signature behaviour are unchanged.
+- `pc/test_voice_shim.py` gains 6 tests: malformed lengths (400), oversized lengths without sending a body (413), the server still answering after refusals, a body at the limit reaching the 403 signature gate, `content_length` parsing, and `normalize` plus proof that markup in `To` cannot reach the TwiML (digits only).
+- Run: `cd pc && python3 -m unittest test_voice_shim test_voicectl` (29 tests, all pass). Mutations (the 400 and 413 gates removed) are caught. Not run: Gradle (Maven Central returned HTTP 429 here), Android, any device, real Twilio, a reverse proxy in front of the shim.
+
 ### Added (alerts for Matrix and bridged chats, 16 December 2026)
 
 - New messages in Matrix and bridged chats now raise an alert with the chat's name and how many are new, never the text or the sender; the lock screen shows only "New chat message". Tapping it opens the chat. One alert per chat, updated as more arrive; the chat open on screen never alerts, and a backlog that was waiting at start does not alert.

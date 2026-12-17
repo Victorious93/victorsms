@@ -404,7 +404,7 @@ notifications, `SmsManager`) is not covered and is still not device-tested.
   to look); every call shows the Pricing API per-minute rate first. Push credentials and Firebase are
   created by Don in the consoles, not by the app.
 - **Tests:** `VoiceTokenTest` (JWT structure, HMAC signature, input checks, owned-number-only plan),
-  `pc/test_voice_shim.py` (TwiML, spoof refusal, incoming gating, signature check).
+  `pc/test_voice_shim.py` (TwiML, spoof refusal, incoming gating, signature check, request-size limits: malformed `Content-Length` 400, over 64 KiB 413, checked before the body is read).
 - **Unverified:** no live Twilio call, no device test, no FCM push received, Telecom behaviour of a
   managed call-provider account on specific OEMs, and audio routing between Telecom and the SDK.
 
