@@ -16,7 +16,7 @@ import java.io.IOException
 /** Per-account, per-folder incremental sync cursor. A changed UIDVALIDITY invalidates the cursor (full resync of that folder). */
 data class SyncState(val accountId: String, val folder: String, val uidValidity: Long, val lastUid: Long)
 
-class ImapClient(private val account: MailAccount) {
+class ImapClient(private val account: MailAccount, private val maxAttachmentBytes: Int = MAX_ATTACHMENT_BYTES) {
     private fun <T> withStore(block: (jakarta.mail.Store) -> T): T {
         val s = Net.session("imap", account.imap)
         val store = s.getStore(if (account.imap.security == Security.SSL_TLS) "imaps" else "imap")
@@ -76,29 +76,35 @@ class ImapClient(private val account: MailAccount) {
     private fun <T> decodedOr(read: () -> T, fallback: () -> T): T =
         try { read() } catch (_: IOException) { fallback() }
 
-    /** The part's bytes as the server holds them, with no transfer decoding. */
-    private fun raw(p: Part): ByteArray = when (p) {
-        is MimeMessage -> p.rawInputStream.readBytes()
-        is MimeBodyPart -> p.rawInputStream.readBytes()
+    /** The part's bytes as the server holds them, with no transfer decoding. Null when longer than [max]. */
+    private fun raw(p: Part, max: Int): ByteArray? = when (p) {
+        is MimeMessage -> p.rawInputStream.use { readCapped(it, max) }
+        is MimeBodyPart -> p.rawInputStream.use { readCapped(it, max) }
         else -> throw IOException("unreadable message part")
     }
 
     private fun toMail(f: IMAPFolder, m: MimeMessage): MailMessage {
         val text = StringBuilder(); var html: String? = null; val atts = mutableListOf<AttachmentData>()
-        fun bytes(p: Part): ByteArray = decodedOr({ p.inputStream.readBytes() }) { raw(p) }
+        val omitted = mutableListOf<String>()
+        fun bytes(p: Part): ByteArray = decodedOr({ p.inputStream.readBytes() }) { raw(p, Int.MAX_VALUE)!! }
         // An unknown charset is read as UTF-8 (ASCII survives, anything else may be replaced) instead of failing the whole sync.
         fun textOf(p: Part): String = decodedOr({ p.content as String }) { String(bytes(p), Charsets.UTF_8) }
-        fun attachment(p: Part, name: String) =
-            AttachmentData(MimeUtility.decodeText(name), p.contentType.substringBefore(';').trim().lowercase(), bytes(p))
+        // An attachment over [maxAttachmentBytes] is never held in memory: it is left out and only its name is kept.
+        fun attachment(p: Part, name: String) {
+            val decoded = MimeUtility.decodeText(name)
+            val data = decodedOr({ p.inputStream.use { readCapped(it, maxAttachmentBytes) } }) { raw(p, maxAttachmentBytes) }
+            if (data == null) omitted += decoded
+            else atts += AttachmentData(decoded, p.contentType.substringBefore(';').trim().lowercase(), data)
+        }
         fun walk(p: Part) {
             when {
                 p.isMimeType("multipart/*") -> { val mp = p.content as Multipart; for (i in 0 until mp.count) walk(mp.getBodyPart(i)) }
                 p.isMimeType("message/rfc822") && p.content is Part -> walk(p.content as Part)
                 Part.ATTACHMENT.equals(p.disposition, true) || (p.fileName != null && !p.isMimeType("text/*")) ->
-                    atts += attachment(p, p.fileName ?: "attachment")
+                    attachment(p, p.fileName ?: "attachment")
                 p.isMimeType("text/plain") -> text.append(textOf(p))
                 p.isMimeType("text/html") -> html = (html ?: "") + textOf(p)
-                else -> p.fileName?.let { atts += attachment(p, it) }
+                else -> p.fileName?.let { attachment(p, it) }
             }
         }
         walk(m)
@@ -106,6 +112,6 @@ class ImapClient(private val account: MailAccount) {
         return MailMessage(account.id, f.fullName, f.getUID(m), m.messageID, m.getHeader("In-Reply-To", null)?.trim(), refs,
             addrs(m.from), if (m.getHeader("Reply-To") != null) addrs(m.replyTo) else emptyList(),
             addrs(m.getRecipients(jakarta.mail.Message.RecipientType.TO)), addrs(m.getRecipients(jakarta.mail.Message.RecipientType.CC)),
-            m.subject.orEmpty(), (m.sentDate ?: m.receivedDate)?.time ?: 0L, text.toString().ifEmpty { null }, html, atts, m.flags.contains(Flags.Flag.SEEN))
+            m.subject.orEmpty(), (m.sentDate ?: m.receivedDate)?.time ?: 0L, text.toString().ifEmpty { null }, html, atts, m.flags.contains(Flags.Flag.SEEN), omitted)
     }
 }
