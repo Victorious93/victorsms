@@ -5,6 +5,10 @@
 VictorSMS is an Android messenger that uses Matrix as its single internal transport. Every
 other network (SMS/RCS, WhatsApp, Signal, Telegram, and so on) shows up as Matrix rooms through bridges.
 
+## PC model advisor
+
+Implemented in pc/persona. Models are imported by local reference. Each benchmark candidate runs in its own process. Ratings, resource constraints and per-base held-out improvement govern recommendations. The owner approves full checkpoints and GGUF imports separately from adapter promotion. Both paths share the authenticated picker, lock and single model cache. CPU fixtures tested. No physical device or deployment benchmark.
+
 ## 1. Matrix shell
 
 - Client core: the Matrix Rust SDK (Apache-2.0) via its Kotlin bindings, following Element X Android's approach.
@@ -451,6 +455,9 @@ notifications, `SmsManager`) is not covered and is still not device-tested.
 - **PC endpoints** (`PcSettings`, all empty = off; reached over the mesh):
   - LLM: Ollama-compatible `POST {llmUrl}/api/chat {model, messages, stream:false}` →
     `message.content` (for example Ollama on Don's ROCm PC). The model name is configurable.
+    PersonaStore.addExample appends one reviewed outgoing sample to the encrypted active
+    persona. No background collection. Drafter.prompt labels speakers by role and includes
+    recent persona text across contacts. Robolectric coverage added, device test pending.
     The optional PC picker pins a tag and URL separately from PersonaStore. It uses authenticated
     GET /v1/draft-models and POST /v1/draft-chat with exact tag verification and no legacy fallback.
     PC shim tested with simulated Ollama. Android and live inference unverified.
@@ -736,3 +743,29 @@ where it was written; the pull request's CI is the first compile). Never run on 
   Not covered: the read-only status polls (`sms.send.status`, `message.draft.status`, `config.import.status`) from
   paired apps, and the second authorization check inside the draft worker. Repeated archive reads by one app merge into one counted line.
 - Screen: Settings → Remote action log (`AuditLogScreen`).
+
+## Historical SMS persona review
+
+ReplyReview uses the existing thread snapshot. ReplyHistory checks the provider sent
+folder or a matching owner receipt in SENT state. No new permissions or background jobs.
+Shadow replay requires a pinned PC destination and explicit confirmation of the prompt.
+PcLlm checks the approved URL and model before opening the connection. The comparison
+has no composer, send, training or automatic storage path. Android device testing pending.
+
+## Live SMS teaching
+
+Implemented for existing SIM threads. Device verification pending. SmsThreadScreen
+captures a session UUID and manual draft origin at the owner tap. TeachMode holds
+at most 100 matching receipt IDs in memory and uses the same thread snapshot as
+the conversation. Turning learning off invalidates in-flight submissions. A
+successful owner receipt is required, so an unmatched provider row is skipped.
+This is a send receipt, not proof of delivery or authorship. Takeover removes the
+assistant and historical preview, cancels their UI scopes and rejects stale draft
+results. It cannot retract a request already received by a PC.
+
+LessonBook stores only approved pairs using the existing encrypted file mechanism
+under noBackupFilesDir. Writes are serialized, atomic and bounded. Thread IDs and
+profile names remain local. A random group ID keeps each thread in one split per
+profile. An explicit document picker exports the selected snapshot in the
+pc/persona/school.py JSONL schema (PC work in #149). No background service,
+inbox upload, automatic send, or model update. Use separate model roots per profile.
