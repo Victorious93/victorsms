@@ -4,6 +4,8 @@
 
 ### Added
 
+- Manage six VictorChat GGUF files in Assistant & persona with verified import and download, document export, removal and matching approved PC model selection.
+
 - Take over a SIM thread independently of Teach Mode. Review new owner replies, use a style example immediately or save edited training and exam pairs in separate encrypted profiles for manual PC export.
 
 - Review individual sent SMS replies and edit them into persona examples. Optional Shadow Mode previews a historical prediction request before sending it to a pinned PC model.
