@@ -511,3 +511,7 @@ Everything below shipped in this pre-release. None of it has run on a real devic
 ### Not done (see `docs/ARCHITECTURE.md` §24)
 - Sending/drafting through the connector, encrypted-backup screen,
   voice messages, interactive AI calls. HTML and TextNow-specific import are unsupported.
+
+## PC persona training preview (18 December 2026)
+
+- Added a standalone offline LoRA trainer, local teacher practice, held-out scoring, owner promotion, rollback and optional authenticated model picker service. See [Night School](pc/persona/README.md).

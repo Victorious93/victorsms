@@ -1,5 +1,7 @@
 # VictorSMS Architecture and Roadmap
 
+**PC persona training preview** — [Night School](../pc/persona/README.md) stores private local datasets and versioned adapters outside the repository. The optional loopback service uses the PC bearer token and the picker contract from #146. CPU fixture and in-process API tested. Physical phone, production checkpoints and ROCm pending.
+
 VictorSMS is an Android messenger that uses Matrix as its single internal transport. Every
 other network (SMS/RCS, WhatsApp, Signal, Telegram, and so on) shows up as Matrix rooms through bridges.
 
