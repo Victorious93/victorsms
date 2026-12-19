@@ -745,3 +745,21 @@ folder or a matching owner receipt in SENT state. No new permissions or backgrou
 Shadow replay requires a pinned PC destination and explicit confirmation of the prompt.
 PcLlm checks the approved URL and model before opening the connection. The comparison
 has no composer, send, training or automatic storage path. Android device testing pending.
+
+## Live SMS teaching
+
+Implemented for existing SIM threads. Device verification pending. SmsThreadScreen
+captures a session UUID and manual draft origin at the owner tap. TeachMode holds
+at most 100 matching receipt IDs in memory and uses the same thread snapshot as
+the conversation. Turning learning off invalidates in-flight submissions. A
+successful owner receipt is required, so an unmatched provider row is skipped.
+This is a send receipt, not proof of delivery or authorship. Takeover removes the
+assistant and historical preview, cancels their UI scopes and rejects stale draft
+results. It cannot retract a request already received by a PC.
+
+LessonBook stores only approved pairs using the existing encrypted file mechanism
+under noBackupFilesDir. Writes are serialized, atomic and bounded. Thread IDs and
+profile names remain local. A random group ID keeps each thread in one split per
+profile. An explicit document picker exports the selected snapshot in the
+pc/persona/school.py JSONL schema (PC work in #149). No background service,
+inbox upload, automatic send, or model update. Use separate model roots per profile.

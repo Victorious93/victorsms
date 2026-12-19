@@ -4,6 +4,8 @@
 
 ### Added
 
+- Take over a SIM thread independently of Teach Mode. Review new owner replies, use a style example immediately or save edited training and exam pairs in separate encrypted profiles for manual PC export.
+
 - Review individual sent SMS replies and edit them into persona examples. Optional Shadow Mode previews a historical prediction request before sending it to a pinned PC model.
 
 - Teach the active persona with individual owner-selected replies. Drafts now use the owner role instead of a fixed name.

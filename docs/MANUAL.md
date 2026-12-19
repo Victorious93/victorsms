@@ -633,3 +633,16 @@ Cancel the preview to keep it local. The comparison stays on screen only.
 The original answer and later rows are excluded from the transcript. A repeated answer
 in earlier texts or persona examples may block the test. This is a qualitative comparison,
 not a guarantee that a model has never seen the answer. No SMS is sent.
+
+### Teach Mode in a SIM conversation
+
+1. Open an existing SMS thread. **Take over** hides the drafting, voice and replay controls. **Resume AI** restores them. You still tap Send yourself.
+2. Tap **Teach off**, turn on **Review my new replies**, choose a training profile name and close the panel. This works independently of takeover. The profile keeps examples separate from your active draft persona.
+3. Type and send a reply. Tap **Teach on** to see eligible replies after carrier submission succeeds. Tap a reply to edit, or **Skip**. Prefilled, copied-from-receipt and assistant drafts remain excluded until you clear the composer. Some phones may not match a send receipt to a thread. Pasted text can appear as typed, so approve only your own words.
+4. For immediate style guidance choose **Use reply in drafts only**. This adds the edited text to the active persona across contacts. Future drafts can share it with the PC.
+5. For model training, describe the situation in your own words, remove identifying details and approve the pair. Common codes, links and long numbers are filtered, but you must check both fields. Reserve different threads for the exam. A thread keeps its original split while examples remain in that profile. Keep exam replies out of all model prompts and training.
+6. Review the saved examples. **Export** writes readable JSONL for one profile. Choose a private local folder, transfer it privately to your PC and use the local persona trainer. Include both training and exam threads. Use one complete export at a time. No training starts on the phone.
+
+Turning learning off, leaving the screen or recreating it clears pending reviews.
+The last 100 tracked sends are eligible per session. Deleting saved examples has
+no effect on the original SMS, independent style examples, exports or existing adapters.
