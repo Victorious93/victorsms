@@ -107,17 +107,20 @@ fun AssistantSettingsScreen(onBack: () -> Unit) {
             }
         }) { Text(if (loading) "Checking PC…" else "Find PC models") }
         if (notice.isNotEmpty()) Text(notice, color = onBg, fontSize = 12.sp)
-        choices.forEach { name ->
-            TextButton(onClick = {
-                val base = llm.trim().trimEnd('/')
-                if (base == s.llmUrl) {
-                    s.pinModel(base, name)
-                    pin = name
-                    model = name
-                    notice = "Selected for future drafts."
-                } else notice = "PC URL changed. Reopen settings."
-            }) { Text(if (pin == name && s.pinnedUrl == s.llmUrl) "✓ $name" else name) }
+        val selectPc: (String) -> Unit = { name ->
+            val base = llm.trim().trimEnd('/')
+            if (base == s.llmUrl && name in choices) {
+                s.pinModel(base, name)
+                pin = name
+                model = name
+                notice = "Selected for future drafts."
+            } else notice = "PC settings changed. Find PC models again."
         }
+        val currentPin = pin?.takeIf { s.pinnedUrl == s.llmUrl && it == model }
+        choices.forEach { name ->
+            TextButton(onClick = { selectPc(name) }) { Text(if (currentPin == name) "✓ $name" else name) }
+        }
+        VictorModelCenter(choices, currentPin, selectPc)
 
         Text("Persona", color = Cyan, fontWeight = FontWeight.SemiBold)
         Text("$personaLen characters imported (persona.md, .txt, .json/.csv chat exports, or a .zip of them).", color = onBg, fontSize = 12.sp)
