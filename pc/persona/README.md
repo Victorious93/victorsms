@@ -4,6 +4,8 @@ Train a LoRA adapter on a local Ubuntu PC. Use the CLI alone or the optional
 VictorSMS model picker from PR #146. Nothing reads your phone, uploads training
 data, imports saved personas automatically, or sends messages.
 
+[Import models and compare them on your own texting tasks](ADVISOR.md) before choosing a model to train or serve.
+
 ## Install in an isolated environment
 
 From the repository root, with Python 3.12 and venv installed, run

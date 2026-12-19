@@ -1,0 +1,240 @@
+"""Compare local SMS models in isolated processes with the same cases and blind owner ratings."""
+import argparse
+from collections import Counter
+import json
+import math
+import multiprocessing as mp
+import os
+from pathlib import Path
+import random
+import resource
+import statistics
+import time
+from types import SimpleNamespace
+
+from . import models, school
+from .school import check
+
+PRACTICE = [
+    "a change of weekend plans", "a delayed reply", "a casual check-in",
+    "a work scheduling conflict", "turning down an invitation", "a misunderstanding",
+    "rescheduling a pickup", "a friendly thank-you", "asking for help", "a missed call",
+]
+
+
+def messages(context, task):
+    if task == "practice":
+        return [{"role": "user", "content": f"Write one fictional incoming SMS about {context}. "
+                 "No names, personal details, explanations or answer."}]
+    return [{"role": "system", "content": school.SYSTEM}, {"role": "user", "content": context}]
+
+
+def run_one(model, prompts, task, device, training=None):
+    start = time.monotonic()
+    report = {}
+    if task == "train":
+        models.verify(model)
+        root = training.root / model.name
+        root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        check(root.stat().st_mode & 0o077 == 0, "Use a private candidate root")
+        result = school.fit(SimpleNamespace(base=Path(model.path), data=training.data,
+                                            device=device, epochs=training.epochs), root)
+        check(result["base"] == model.digest, "Base changed")
+        report.update(version=result["version"], base_loss=result["base_loss"],
+                      adapter_loss=result["adapter_loss"], training_s=round(time.monotonic() - start, 2))
+        model = models.inspect_model(model.name, Path(model.path), root / result["version"])
+        start = time.monotonic()
+    chat = models.load_chat(model, device)
+    report["load_s"] = round(time.monotonic() - start, 2)
+    outputs, times = [], []
+    for prompt in prompts:
+        start = time.monotonic()
+        answer = chat(messages(prompt, task))
+        times.append((time.monotonic() - start) * 1000)
+        check(0 < len(answer.strip()) <= 2000, "Empty or oversized answer")
+        outputs.append(answer)
+    report.update(median_ms=round(statistics.median(times), 2), worst_ms=round(max(times), 2),
+                  peak_rss_mib=math.ceil(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024))
+    if device == "cuda":
+        import torch
+        report["peak_gpu_allocated_mib"] = math.ceil(torch.cuda.max_memory_allocated() / models.MIB)
+    return report, outputs
+
+
+def _worker(pipe, *args):
+    try:
+        pipe.send(run_one(*args))
+    except Exception as exc:
+        # Raw exception messages may include file paths or prompt text.
+        pipe.send(({"skipped": f"{type(exc).__name__} during local load, training or generation"}, []))
+    finally:
+        pipe.close()
+
+
+def isolated(*args):
+    ctx = mp.get_context("spawn")
+    recv, send = ctx.Pipe(duplex=False)
+    process = ctx.Process(target=_worker, args=(send, *args))
+    process.start()
+    send.close()
+    try:
+        return recv.recv()
+    except EOFError:
+        return {"skipped": "Worker stopped unexpectedly. Check available memory."}, []
+    finally:
+        recv.close()
+        if process.is_alive():
+            process.join(timeout=5)
+        if process.is_alive():
+            process.terminate()
+        process.join()
+
+
+def exclusion(model, args):
+    if args.task == "train" and not model.trainable:
+        return "Training requires supported full safetensors weights"
+    if model.kind == "gguf" and args.device != "cpu":
+        return "This GGUF runner uses CPU only"
+    limit = args.ram_mib if args.device == "cpu" else args.vram_mib
+    if limit and model.weights_mib(args.device) > limit:
+        return "Estimated weights alone exceed the requested budget"
+
+
+def review(cases, answers, ask=input):
+    scores = {name: Counter() for name in answers}
+    order = list(answers)
+    for idx, (context, reference) in enumerate(cases):
+        print(f"\nCase {idx + 1} of {len(cases)}", json.dumps(context))
+        if reference:
+            print("Your reference", json.dumps(reference))
+        random.SystemRandom().shuffle(order)
+        for pos, name in enumerate(order, 1):
+            print(f"Option {pos}", json.dumps(answers[name][idx]))
+            while True:
+                choice = ask("[a]ccept as written / [e]dit / [r]eject / [u]nsafe / [q]uit? ").strip().lower()
+                if choice == "q":
+                    raise SystemExit("Review stopped. No recommendation or activation.")
+                if choice in ("a", "e", "r", "u"):
+                    scores[name][choice] += 1
+                    break
+    return scores
+
+
+def rank(reports, scores, count, args):
+    eligible = []
+    for name, metrics in reports.items():
+        if "skipped" in metrics:
+            continue
+        votes = scores[name]
+        metrics.update(accepted=votes["a"], edit=votes["e"], rejected=votes["r"], unsafe=votes["u"])
+        blockers = []
+        if count < 3 or sum(votes.values()) != count:
+            blockers.append("Need at least three fully rated cases")
+        if votes["u"]:
+            blockers.append("Owner flagged an unsafe output")
+        if votes["a"] * 2 <= count:
+            blockers.append("At most half accepted as written")
+        if args.task == "train" and metrics["adapter_loss"] >= metrics["base_loss"]:
+            blockers.append("No held-out improvement over its own base")
+        if args.max_ms and metrics["worst_ms"] > args.max_ms:
+            blockers.append("Reply exceeded time budget")
+        if args.ram_mib and metrics["peak_rss_mib"] > args.ram_mib:
+            blockers.append("Process exceeded RAM budget")
+        if args.vram_mib and metrics.get("peak_gpu_allocated_mib", 0) > args.vram_mib:
+            blockers.append("GPU allocations exceeded budget")
+        metrics["blockers"] = blockers
+        if not blockers:
+            eligible.append(((-votes["a"], votes["r"], metrics["median_ms"], metrics["peak_rss_mib"]), name))
+    eligible.sort()
+    best = [name for key, name in eligible if key == eligible[0][0]] if eligible else []
+    return dict(task=args.task, cases=count, device=args.device, results=reports,
+                recommended=best, compared=len(scores), activated=False)
+
+
+def compare(items, args):
+    check(len(set(args.names)) == len(args.names) and all(n in items for n in args.names),
+          "Use distinct registered model names")
+    if args.task == "practice":
+        check(not args.data, "Practice uses fictional topics only. Omit --data.")
+        cases = [(topic, None) for topic in PRACTICE[:args.limit]]
+    else:
+        check(args.data, "Provide --data with approved train and exam pairs")
+        cases = school.dataset(args.data)["exam"][:args.limit]
+    training = None
+    if args.task == "train":
+        check(args.trials, "Training writes candidates. Choose a private --trials directory.")
+        training = SimpleNamespace(root=args.trials, data=args.data, epochs=args.epochs)
+    reports, answers = {}, {}
+    for name in args.names:
+        model = items[name]
+        reason = exclusion(model, args)
+        if reason:
+            reports[name] = {"skipped": reason}
+            continue
+        metrics, outputs = isolated(model, [context for context, _ in cases], args.task, args.device, training)
+        reports[name] = metrics
+        if outputs:
+            answers[name] = outputs
+    if answers:
+        print({
+            "draft": "Would you send each reply as written? Flag unsafe claims or disclosures.",
+            "shadow": "Would you naturally write this? Judge tone and intent, allowing different wording.",
+            "train": "Judge the new adapters on your unseen situations. Nothing will be activated.",
+            "practice": "Is this a useful fictional incoming text for practice? Flag personal details.",
+        }[args.task])
+    scores = review(cases, answers) if answers else {}
+    return rank(reports, scores, len(cases), args)
+
+
+def main():
+    os.umask(0o077)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--library", required=True, type=Path)
+    commands = parser.add_subparsers(dest="command", required=True)
+    add = commands.add_parser("import")
+    add.add_argument("name")
+    add.add_argument("path", type=Path)
+    add.add_argument("--adapter", type=Path)
+    add.add_argument("--expected-base")
+    commands.add_parser("list")
+    for action in ("allow", "revoke", "remove"):
+        cmd = commands.add_parser(action)
+        cmd.add_argument("name")
+        if action == "allow":
+            cmd.add_argument("--reviewed", action="store_true", required=True)
+    bench = commands.add_parser("compare")
+    bench.add_argument("names", nargs="+")
+    bench.add_argument("--task", choices=["draft", "shadow", "practice", "train"], required=True)
+    bench.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
+    bench.add_argument("--data", type=Path)
+    bench.add_argument("--report", type=Path, help="Write metrics only, never overwrite a file")
+    bench.add_argument("--trials", type=Path)
+    bench.add_argument("--epochs", type=int, choices=range(1, 11), default=1)
+    bench.add_argument("--limit", type=int, default=10)
+    for budget in ("ram-mib", "vram-mib", "max-ms"):
+        bench.add_argument("--" + budget, type=int)
+    args = parser.parse_args()
+    root = args.library
+    if args.command == "import":
+        candidate = models.inspect_model(args.name, args.path, args.adapter, args.expected_base)
+        models.update(root, args.name, candidate)
+    elif args.command == "compare":
+        check(1 <= args.limit <= 100 and all(v is None or v > 0 for v in
+              (args.ram_mib, args.vram_mib, args.max_ms)), "Use positive budgets and a limit of 1 to 100")
+        report = json.dumps(compare(models.registry(root), args), indent=2)
+        print(report)
+        if args.report:
+            with args.report.open("x") as stream:
+                stream.write(report + "\n")
+        return
+    elif args.command != "list":
+        models.update(root, args.name, allow={"allow": True, "revoke": False, "remove": None}[args.command],
+                      reviewed=getattr(args, "reviewed", False))
+    print(json.dumps([item.summary() for item in models.registry(root).values()], indent=2))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError, KeyError, ImportError) as error:
+        raise SystemExit(str(error)) from None
