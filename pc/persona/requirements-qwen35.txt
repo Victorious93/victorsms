@@ -1,0 +1,4 @@
+# Separate Python 3.12 training environment. Install the matching torch build first.
+transformers==5.5.0
+peft==0.19.0
+pytest==9.2.0
