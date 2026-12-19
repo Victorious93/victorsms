@@ -5,6 +5,10 @@
 VictorSMS is an Android messenger that uses Matrix as its single internal transport. Every
 other network (SMS/RCS, WhatsApp, Signal, Telegram, and so on) shows up as Matrix rooms through bridges.
 
+## PC model advisor
+
+Implemented in pc/persona. Models are imported by local reference. Each benchmark candidate runs in its own process. Ratings, resource constraints and per-base held-out improvement govern recommendations. The owner approves full checkpoints and GGUF imports separately from adapter promotion. Both paths share the authenticated picker, lock and single model cache. CPU fixtures tested. No physical device or deployment benchmark.
+
 ## 1. Matrix shell
 
 - Client core: the Matrix Rust SDK (Apache-2.0) via its Kotlin bindings, following Element X Android's approach.

@@ -8,7 +8,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from shim import require_auth
 
-from . import school
+from . import models, school
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, dependencies=[Depends(require_auth)])
 lock = threading.Lock()
@@ -16,21 +16,53 @@ cache = {}
 
 
 def active():
+    if not os.environ.get("VPE_ROOT"):
+        return None
     root = Path(os.environ["VPE_ROOT"])
     pointer = root / "selection.json"
     return json.loads(pointer.read_text())["active"] if pointer.exists() else None
 
 
+def approved_imports():
+    library = os.environ.get("VPE_LIBRARY")
+    if not library:
+        return {}
+    try:
+        return {item.tag: item for item in models.registry(Path(library)).values()
+                if item.allowed and not item.adapter}
+    except Exception:
+        raise HTTPException(503, "Model library unavailable") from None
+
+
 @app.get("/v1/draft-models")
 def catalog():
     version = active()
-    return {"models": ["persona:" + version] if version else []}
+    tags = ["persona:" + version] if version else []
+    return {"models": tags + sorted(approved_imports())}
+
+
+def imported_draft(tag, messages):
+    item = approved_imports().get(tag)
+    if not item:
+        raise HTTPException(409, "Select an approved model")
+    key = (tag, item)
+    if key not in cache:
+        cache.clear()
+        device = "cpu" if item.kind == "gguf" else os.environ.get("VPE_DEVICE", "cpu")
+        cache[key] = models.load_chat(item, device)
+    text = cache[key](messages)
+    if not text or approved_imports().get(tag) != item:
+        cache.clear()
+        raise HTTPException(409, "Model no longer available")
+    return {"model": tag, "message": {"content": text}}
 
 
 def predict(tag, messages):
-    import torch
-    from peft import PeftModel
     with lock:
+        if tag.startswith("local:"):
+            return imported_draft(tag, messages)
+        import torch
+        from peft import PeftModel
         version = active()
         if not version or tag != "persona:" + version:
             raise HTTPException(409, "Select the current adapter")
@@ -76,4 +108,4 @@ async def chat(request: Request):
     except HTTPException:
         raise
     except Exception:
-        raise HTTPException(503, "Adapter unavailable") from None
+        raise HTTPException(503, "Draft model unavailable") from None
