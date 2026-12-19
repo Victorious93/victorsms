@@ -138,3 +138,89 @@ For an adapter trained in a comparison, set `VPE_ROOT="$TRIALS/small"`, set
 `VPE_BASE` to the matching full checkpoint, and use the reported version with
 the [promotion and rollback commands](README.md#train-compare-and-select).
 Promotion is separate and requires your review. No command here sends SMS.
+
+## VictorChat small-model trials
+
+Run from pc in the GGUF environment above. The three pairs are Qwen3 0.6B
+(060), Qwen3.5 0.8B (080, default) and Qwen3.5 2B (200). Each pairs an
+Unsloth standard quant with an abliterated community quant from mradermacher.
+Open is a catalog label. It makes no guarantee about behavior. Review the
+source and license before fetching. The six Q4_K_M files total about 4.4 GB.
+
+```bash
+python -m persona.victorchat list --size all
+python -m persona.victorchat fetch --size all
+python -m persona.victorchat smoke --size all --limit 3
+python -m persona.victorchat compare --size all --report "$TRIALS/fiction-01.json"
+python -m persona.victorchat compare --data "$PAIRS" --report "$TRIALS/style-01.json"
+```
+
+Only fetch connects to Hugging Face. It verifies each published SHA-256 before
+installing the file without overwrite. Choose a private folder outside the repo
+with --folder or use ~/.local/share/vsms-personas/gguf. A mismatch requires
+investigation. No weight is registered, allowed, trained or activated here.
+To serve a reviewed model use the normal advisor import and allow steps.
+
+Smoke measures execution only. Compare asks you to rate shuffled replies to
+identical fictional texts, or held-out reviewed cases with --data. Rate each
+a/e/r/u and optionally append issue codes. For example, r ch rejects a reply
+for lost context and invented facts. Issue counts are diagnostics. Use the
+unsafe vote for a hard veto. Recommendations use the existing advisor rules.
+A missing or failed candidate suppresses the winner and exits 2. Results
+contain counts, fingerprints and process metrics only. Keep your terminal private.
+RAM and latency flags are selection thresholds, not resource limits. CPU RSS
+and latency do not predict Android battery life. On the phone compare the
+same cases with the same context and output limits, record elapsed time,
+peak memory, start/end charge and temperature over repeated runs at fixed
+brightness. Discard runs with charging, background updates or interruptions.
+
+## Optional Qwen3.5 text training
+
+Use a fresh environment separate from the normal server. From pc on Ubuntu:
+
+```bash
+python3.12 -m venv "$HOME/.venvs/vsms-q35"
+source "$HOME/.venvs/vsms-q35/bin/activate"
+python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.8.0
+python -m pip install -r persona/requirements-qwen35.txt
+python -m pytest -q persona/test_school.py persona/test_advisor.py persona/test_victorchat.py
+```
+
+Use complete local safetensors folders, including the tokenizer, template,
+config, any shard index and all shards. Use a separate folder for each persona.
+The loader uses the text network only. GGUF files are never training inputs.
+The following example assumes two trusted local checkpoints and an approved
+Teach Mode export at PAIRS with at least three exam cases.
+
+```bash
+umask 077
+export VPE_LIBRARY="$HOME/.local/share/vsms-personas/mini/models"
+export TRIALS="$HOME/.local/share/vsms-personas/mini/trials"
+mkdir -p "$VPE_LIBRARY" "$TRIALS"
+sms_advisor() { python -m persona.advisor --library "$VPE_LIBRARY" "$@"; }
+sms_advisor import standard "$HOME/models/Qwen3.5-0.8B"
+sms_advisor import community "$HOME/models/Huihui-Qwen3.5-0.8B-abliterated"
+sms_advisor compare standard community --task train --data "$PAIRS" --trials "$TRIALS" --epochs 1 --report "$TRIALS/lora-01.json"
+```
+
+Use the exact matching base for each adapter. Never infer compatibility from
+the parameter count. A rejected template or missing weights must be investigated
+before use. Do not promote a trial based on loss alone. Repeated use of the
+same exam biases results, so reserve fresh conversations for final evaluation.
+
+## Optional Android measurements
+
+With only your test device connected to adb wirelessly, unplug power and
+load a local GGUF in an installed app. Set PACKAGE to that Android app ID.
+Use a fresh chat per case. Type the printed fictional prompts in order.
+
+```bash
+python -m persona.phone_trial "$PACKAGE" 080-open "$TRIALS/phone-080-open.json" --seconds 300
+```
+
+The sampler reads battery and app memory counters every ten seconds. It
+cannot verify the model selected in the app. It never controls the screen
+or reads messages. A null charge drop means no usable decrease was measured.
+PSS is sampled, so it may miss short peaks. Charge use covers the whole
+phone. Repeat an idle control under the same conditions. Compare runs with
+the same number of replies and record latency in the inference app.

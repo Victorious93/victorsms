@@ -59,18 +59,26 @@ def fingerprint(directory, adapter=False):
     return digest.hexdigest()
 
 
+TRAINABLE = {"qwen2", "llama", "qwen3", "qwen3_5", "qwen3_5_text"}
+
+
+def chat_ids(tokenizer, messages, generate=True):
+    return tokenizer.apply_chat_template(messages, tokenize=True, return_dict=False,
+                                         enable_thinking=False, add_generation_prompt=generate)
+
+
 def prompt(tokenizer, context):
     messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": context}]
-    return tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True)
+    return chat_ids(tokenizer, messages)
 
 
 def encode(tokenizer, pair):
     context, reply = pair
     prefix = prompt(tokenizer, context)
-    ids = tokenizer.apply_chat_template([
+    ids = chat_ids(tokenizer, [
         {"role": "system", "content": SYSTEM}, {"role": "user", "content": context},
         {"role": "assistant", "content": reply}
-    ], tokenize=True)
+    ], generate=False)
     check(prefix and ids[:len(prefix)] == prefix and len(prefix) < len(ids) <= 512,
           "Unsupported chat template or example over 512 tokens")
     return ids, [-100] * len(prefix) + ids[len(prefix):]
@@ -78,11 +86,22 @@ def encode(tokenizer, pair):
 
 def load(base, device):
     from transformers import AutoModelForCausalLM, AutoTokenizer
+    config = json.loads((base / "config.json").read_text())
+    kind = config.get("model_type")
+    check(kind in TRAINABLE and not config.get("quantization_config"),
+          "Expected supported unquantized chat weights")
+    loader = AutoModelForCausalLM
+    extra = {}
+    if kind in ("qwen3_5", "qwen3_5_text"):
+        from transformers import Qwen3_5ForCausalLM, Qwen3_5TextConfig
+        loader = Qwen3_5ForCausalLM
+        extra["config"] = Qwen3_5TextConfig.from_pretrained(base, local_files_only=True)
     tokenizer = AutoTokenizer.from_pretrained(base, local_files_only=True, trust_remote_code=False)
-    model = AutoModelForCausalLM.from_pretrained(
+    model, info = loader.from_pretrained(
         base, local_files_only=True, trust_remote_code=False, use_safetensors=True,
-        dtype="float32" if device == "cpu" else "float16")
-    check(model.config.model_type in {"qwen2", "llama"}, "Use a Qwen2 or Llama chat checkpoint")
+        dtype="float32" if device == "cpu" else "float16", output_loading_info=True, **extra)
+    check(not info["missing_keys"] and not info["mismatched_keys"],
+          "Checkpoint has missing or mismatched weights")
     return tokenizer, model.to(device)
 
 
@@ -207,10 +226,9 @@ def practice(args):
     import fcntl
     import torch
     tokenizer, teacher = load(args.base, args.device)
-    ids = tokenizer.apply_chat_template([{"role": "user", "content":
+    ids = chat_ids(tokenizer, [{"role": "user", "content":
         "Write one short fictional incoming SMS about everyday plans. "
-        "Vary the scenario. No names, contact information, explanations or reply."}],
-        tokenize=True, add_generation_prompt=True)
+        "Vary the scenario. No names, contact information, explanations or reply."}])
     teacher.eval()
     with torch.no_grad():
         sample = teacher.generate(input_ids=torch.tensor([ids], device=teacher.device),
