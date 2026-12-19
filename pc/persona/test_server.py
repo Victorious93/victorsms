@@ -52,3 +52,32 @@ def test_real_adapter_endpoint(client, tmp_path, monkeypatch):
     args.command = "rollback"
     school.select(tmp_path, args)
     assert client.post("/v1/draft-chat", json=data).status_code == 409
+
+
+def test_imported_picker_requires_approval_and_honors_revocation(client, tmp_path, monkeypatch):
+    from . import models, server
+    from .test_school import tiny
+    monkeypatch.setattr(server, "cache", {})
+    monkeypatch.delenv("VPE_ROOT")
+    monkeypatch.setenv("VPE_LIBRARY", str(tmp_path))
+    monkeypatch.setenv("VPE_DEVICE", "cpu")
+    path = tmp_path / "weights"
+    tiny(path)
+    item = models.inspect_model("small", path)
+    models.update(tmp_path, item.name, item)
+    client.headers["Authorization"] = "Bearer " + "t" * 40
+    data = {"model": item.tag, "messages": [{"role": "system", "content": "system"},
+                                           {"role": "user", "content": "free on day 2"}]}
+    assert client.get("/v1/draft-models").json()["models"] == []
+    assert client.post("/v1/draft-chat", json=data).status_code == 409
+    models.update(tmp_path, item.name, allow=True, reviewed=True)
+    assert client.get("/v1/draft-models").json()["models"] == [item.tag]
+    result = client.post("/v1/draft-chat", json=data)
+    assert result.status_code == 200 and result.json()["model"] == item.tag
+
+    def revoke(_):
+        models.update(tmp_path, item.name, allow=False)
+        return "must be discarded"
+    server.cache[(item.tag, models.registry(tmp_path)[item.name])] = revoke
+    assert client.post("/v1/draft-chat", json=data).status_code == 409
+    assert client.get("/v1/draft-models").json()["models"] == []

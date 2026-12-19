@@ -3,3 +3,5 @@
 selection.json
 __pycache__/
 .venv/
+*.gguf
+models.json
