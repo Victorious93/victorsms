@@ -125,6 +125,25 @@ fun AssistantSettingsScreen(onBack: () -> Unit) {
             Button(onClick = { picker.launch(arrayOf("text/*", "application/zip", "application/json", "application/octet-stream")) }) { Text("Import") }
             TextButton(onClick = { persona.clear(); personaLen = 0 }) { Text("Clear", color = Magenta) }
         }
+        var example by remember { mutableStateOf("") }
+        var feedback by remember { mutableStateOf("") }
+        Text("Teach my texting style", color = Cyan, fontWeight = FontWeight.SemiBold)
+        Text("Paste only your own reply. Remove sensitive details. Examples become part of the active persona and may go to your PC on any draft, across contacts.",
+            color = onBg, fontSize = 12.sp)
+        OutlinedTextField(example, { example = it; feedback = "" }, label = { Text("My outgoing reply") },
+            modifier = Modifier.fillMaxWidth(), maxLines = 5)
+        Button(enabled = example.trim().length in 1..2000, onClick = {
+            feedback = runCatching { persona.addExample(example) }.fold(
+                onSuccess = {
+                    personaLen = it
+                    example = ""
+                    "Added to active persona. Save a named copy to update your library."
+                },
+                onFailure = { "Could not add example. Check persona capacity and storage." }
+            )
+        }) { Text("Add to active persona") }
+        if (example.trim().length > 2000) Text("Limit 2,000 characters.", color = Magenta)
+        if (feedback.isNotEmpty()) Text(feedback, color = onBg, fontSize = 12.sp)
         Text("Saved personas", color = Cyan, fontWeight = FontWeight.SemiBold)
         Text(
             "Save the active persona under a name, then switch later. Switching replaces the active persona; if the current text was never saved, it is kept in a new autosave first.",
