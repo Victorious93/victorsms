@@ -1,0 +1,103 @@
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from . import school
+
+
+def examples():
+    return [dict(approved=True, conversation=str(i), split="train" if i < 6 else "exam",
+                 context=f"free on day {i}", reply=f"sure see you day {i}") for i in range(8)]
+
+
+def write(path, rows):
+    path.write_text("\n".join(map(json.dumps, rows)))
+    return path
+
+
+@pytest.mark.parametrize("change", [
+    {"approved": "false"}, {"approved": False}, {"conversation": "0"},
+    {"reply": " Sure see you DAY 0 "}, {"context": "free on day 0"}, {"reply": " "},
+    {"phone": "not allowed"}
+])
+def test_reject_bad_data(tmp_path, change):
+    rows = examples()
+    rows[-1].update(change)
+    with pytest.raises(ValueError):
+        school.dataset(write(tmp_path / "pairs", rows))
+
+
+def tiny(base):
+    import torch
+    from tokenizers import Tokenizer, models, pre_tokenizers
+    from transformers import PreTrainedTokenizerFast, Qwen2Config, Qwen2ForCausalLM
+    torch.manual_seed(42)
+    torch.set_num_threads(1)
+    vocab = "UNK END system user assistant free on day sure see you 0 1 2 3 4 5 6 7".split()
+    raw = Tokenizer(models.WordLevel({word: i for i, word in enumerate(vocab)}, unk_token="UNK"))
+    raw.pre_tokenizer = pre_tokenizers.Whitespace()
+    tok = PreTrainedTokenizerFast(tokenizer_object=raw, unk_token="UNK", eos_token="END")
+    tok.chat_template = ("{% for m in messages %}{{ m.role + ' ' + m.content + ' END ' }}{% endfor %}"
+                         "{% if add_generation_prompt %}assistant {% endif %}")
+    tok.save_pretrained(base)
+    model = Qwen2ForCausalLM(Qwen2Config(vocab_size=len(vocab), hidden_size=32, intermediate_size=64,
+                             num_attention_heads=4, num_key_value_heads=2, num_hidden_layers=2,
+                             max_position_embeddings=1024, eos_token_id=1, bos_token_id=0))
+    model.save_pretrained(base)
+    return tok
+
+
+def test_fit_reload_and_selection(tmp_path, monkeypatch):
+    base = tmp_path / "base"
+    tok = tiny(base)
+    prefix = school.prompt(tok, "free on day 1")
+    ids, labels = school.encode(tok, ("free on day 1", "sure"))
+    assert labels == [-100] * len(prefix) + ids[len(prefix):]
+    args = SimpleNamespace(base=base, data=write(tmp_path / "pairs", examples()),
+                           device="cpu", epochs=3, command="promote", reviewed=False)
+    report = school.fit(args, tmp_path)
+    print(report)
+    assert report["train"] == 6 and report["exam"] == 2
+    assert report["base_loss"] > report["adapter_loss"]
+    assert not (tmp_path / "selection.json").exists()
+    args.version = report["version"]
+    with pytest.raises(ValueError, match="Manual review"):
+        school.select(tmp_path, args)
+    args.reviewed = True
+    assert school.select(tmp_path, args)["active"] == report["version"]
+    args.version = "active"
+    monkeypatch.setattr("builtins.input", lambda _: "free on day 2")
+    assert school.draft(tmp_path, args)["version"] == report["version"]
+    args.command = "rollback"
+    assert school.select(tmp_path, args)["active"] is None
+    with pytest.raises(ValueError, match="previous"):
+        school.select(tmp_path, args)
+    (base / "config.json").write_text("{}")
+    with pytest.raises(ValueError, match="Wrong base"):
+        school.resolve(tmp_path, report["version"], base)
+
+
+def test_practice_requires_confirmation(tmp_path, monkeypatch):
+    import torch
+    tok = tiny(tmp_path / "teacher")
+
+    class Teacher:
+        device = "cpu"
+
+        def eval(self):
+            pass
+
+        def generate(self, input_ids, **kwargs):
+            return torch.cat((input_ids, torch.tensor([[5, 6, 7, 11]])), dim=1)
+
+    monkeypatch.setattr(school, "load", lambda *_: (tok, Teacher()))
+    args = SimpleNamespace(base="teacher", device="cpu", split="train", data=tmp_path / "practice")
+    answers = iter(["my answer", "no", "my answer", "YES"])
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    assert not school.practice(args)["saved"]
+    assert not args.data.exists()
+    args.data.touch(mode=0o600)
+    assert school.practice(args)["saved"]
+    row = json.loads(args.data.read_text())
+    assert row["reply"] == "my answer" and row["context"] == "free on day 0"

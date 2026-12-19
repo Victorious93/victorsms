@@ -1,5 +1,7 @@
 # VictorSMS User Manual
 
+For optional local model training, see [PC persona training](../pc/persona/README.md). The phone's persona examples stay separate from the reviewed PC dataset.
+
 > Current state: **v0.1.0 dev**. Matrix login, multiple accounts, room list, timeline + send,
 > logout, Help, Settings and Connected apps are **built but not yet tested on a device**.
 > Everything marked **(planned)** describes intended behavior.

@@ -1,0 +1,7 @@
+# Install the appropriate torch 2.8.0 build first.
+transformers==4.56.2
+peft==0.17.1
+fastapi==0.115.12
+httpx==0.28.1
+uvicorn==0.34.2
+pytest==9.2.0
