@@ -652,3 +652,26 @@ not a guarantee that a model has never seen the answer. No SMS is sent.
 Turning learning off, leaving the screen or recreating it clears pending reviews.
 The last 100 tracked sends are eligible per session. Deleting saved examples has
 no effect on the original SMS, independent style examples, exports or existing adapters.
+
+## VictorChat Model Center
+
+Open **Assistant & persona → VictorChat Model Center**. Pick a size and edition.
+Start with Qwen3.5 0.8B for smaller transfers. Standard uses Unsloth's GGUF.
+Open uses a community modification distributed by mradermacher. Either edition
+may invent details or misunderstand plans. Review each draft.
+
+- **Download** shows the size before connecting to Hugging Face. Leave the
+  screen open. A cancelled or interrupted download must restart from the beginning.
+- **Import** accepts the exact Q4_K_M file shown. A different quantization or
+  revision fails verification. Space for a temporary copy and 64 MiB of headroom
+  is required. File size does not predict runtime memory use.
+- **Export** writes to the destination you choose. Pick local storage for offline
+  use. A cloud-backed provider may upload the copy. Discard incomplete exports.
+- **Remove** deletes only the app's private copy. Other apps can import an
+  exported file if their GGUF runtime supports its architecture and template.
+
+Phone storage and PC drafting are independent. Use **Find PC models** with the
+configured VictorSMS service to list approved models. If a local tag has the
+matching fingerprint prefix, you can select that PC entry from the catalog.
+Selecting a PC model changes future drafts. A phone download alone never
+changes drafting, enables on-device inference, trains an adapter or sends SMS.
