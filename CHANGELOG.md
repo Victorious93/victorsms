@@ -4,6 +4,8 @@
 
 ### Added
 
+- Teach the active persona with individual owner-selected replies. Drafts now use the owner role instead of a fixed name.
+
 - Assistant & persona can switch between approved PC models without changing the active persona.
   Explicit choices require a matching reply from the updated shim. Existing unpinned clients retain legacy behavior.
 

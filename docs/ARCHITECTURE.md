@@ -449,6 +449,9 @@ notifications, `SmsManager`) is not covered and is still not device-tested.
 - **PC endpoints** (`PcSettings`, all empty = off; reached over the mesh):
   - LLM: Ollama-compatible `POST {llmUrl}/api/chat {model, messages, stream:false}` →
     `message.content` (for example Ollama on Don's ROCm PC). The model name is configurable.
+    PersonaStore.addExample appends one reviewed outgoing sample to the encrypted active
+    persona. No background collection. Drafter.prompt labels speakers by role and includes
+    recent persona text across contacts. Robolectric coverage added, device test pending.
     The optional PC picker pins a tag and URL separately from PersonaStore. It uses authenticated
     GET /v1/draft-models and POST /v1/draft-chat with exact tag verification and no legacy fallback.
     PC shim tested with simulated Ollama. Android and live inference unverified.
