@@ -4,8 +4,16 @@
 
 ### Added
 
+- Take over a SIM thread independently of Teach Mode. Review new owner replies, use a style example immediately or save edited training and exam pairs in separate encrypted profiles for manual PC export.
+
+- Review individual sent SMS replies and edit them into persona examples. Optional Shadow Mode previews a historical prediction request before sending it to a pinned PC model.
+
+- Teach the active persona with individual owner-selected replies. Drafts now use the owner role instead of a fixed name.
+
 - Assistant & persona can switch between approved PC models without changing the active persona.
   Explicit choices require a matching reply from the updated shim. Existing unpinned clients retain legacy behavior.
+
+- PC model advisor for local checkpoint imports, blind comparisons, LoRA trials and explicit approval for the VictorSMS draft picker.
 
 ### Fixed (email: incoming attachments are size-bounded, 17 December 2026)
 
