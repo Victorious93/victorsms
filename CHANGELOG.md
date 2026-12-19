@@ -4,6 +4,8 @@
 
 ### Added
 
+- Review individual sent SMS replies and edit them into persona examples. Optional Shadow Mode previews a historical prediction request before sending it to a pinned PC model.
+
 - Teach the active persona with individual owner-selected replies. Drafts now use the owner role instead of a fixed name.
 
 - Assistant & persona can switch between approved PC models without changing the active persona.

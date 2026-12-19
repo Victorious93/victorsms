@@ -46,6 +46,18 @@ class PersonaStoreTest {
     }
 
     @Test
+    fun changedShadowDestinationStopsBeforeNetwork() {
+        val settings = PcSettings(ctx)
+        settings.llmUrl = "http://example.invalid"
+        settings.pinModel(settings.llmUrl, "small:1")
+        val approved = PcLlm.Destination(settings.llmUrl, "small:1")
+        settings.pinModel(settings.llmUrl, "other:2")
+        assertThrows(IllegalStateException::class.java) { PcLlm.chat(settings, emptyList(), approved) }
+        settings.clearPin()
+        assertThrows(IllegalStateException::class.java) { PcLlm.chat(settings, emptyList(), approved) }
+    }
+
+    @Test
     fun modelChangesPreservePersonaAndBlockStaleEndpoints() {
         File(ctx.filesDir, "persona.txt").writeText("short replies")
         val settings = PcSettings(ctx)

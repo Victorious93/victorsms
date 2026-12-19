@@ -68,9 +68,14 @@ object PcLlm {
         } finally { c.disconnect() }
     }
 
-    fun chat(s: PcSettings, messages: List<ChatMsg>): String {
+    data class Destination(val url: String, val model: String)
+
+    fun chat(s: PcSettings, messages: List<ChatMsg>, approved: Destination? = null): String {
         val base = s.llmUrl
         val pinned = s.pinnedModel
+        if (approved != null) {
+            check(pinned == approved.model && base == approved.url) { "Review the destination again" }
+        }
         require(base.startsWith("http")) { "Set the PC LLM URL in Settings → Assistant & persona" }
         check(pinned == null || (base == s.pinnedUrl && pinned == s.llmModel)) {
             "PC settings changed. Select your draft model again."
