@@ -6,6 +6,10 @@ For optional local model training, see [PC persona training](../pc/persona/READM
 > logout, Help, Settings and Connected apps are **built but not yet tested on a device**.
 > Everything marked **(planned)** describes intended behavior.
 
+### Choose a texting model on your PC
+
+The [local model advisor](../pc/persona/ADVISOR.md) compares drafts, shadow predictions, practice prompts and training trials. It can use a reviewed Teach Mode export. Only models you explicitly enable appear in the authenticated picker.
+
 ## What VictorSMS is + fleet role
 
 VictorSMS is an Android messenger (package `com.victorious.sms`). It will handle SMS/MMS on
