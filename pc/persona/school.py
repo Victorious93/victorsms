@@ -21,8 +21,12 @@ def check(condition, reason):
 
 
 def dataset(path):
+    return parse_dataset(path.read_text())
+
+
+def parse_dataset(text):
     groups, seen, splits = {}, {}, {"train": [], "exam": []}
-    for number, line in enumerate(path.read_text().splitlines(), 1):
+    for number, line in enumerate(text.splitlines(), 1):
         error = f"Invalid or unapproved example on line {number}"
         try:
             row = json.loads(line)
@@ -93,25 +97,35 @@ def loss(model, example):
                  labels=torch.tensor([labels], device=model.device), use_cache=False).loss
 
 
-def evaluate(model, exam):
+def evaluate(model, exam, guard):
     import torch
     model.eval()
     with torch.no_grad():
-        result = sum(loss(model, row).item() for row in exam) / len(exam)
+        result = 0.0
+        for row in exam:
+            guard()
+            result += loss(model, row).item()
+        result /= len(exam)
     check(math.isfinite(result), "Non-finite evaluation loss")
     return result
 
 
-def fit(args, root):
+def fit(args, root, *, guard=lambda final=False: None, snapshot=None, job=None):
     import torch
     from peft import LoraConfig, get_peft_model, PeftModel
     torch.manual_seed(17)
     rng = random.Random(17)
-    splits = dataset(args.data)
+    splits = dataset(args.data) if snapshot is None else snapshot
+    guard()
     identity = fingerprint(args.base)
+    guard()
     tokenizer, base = load(args.base, args.device)
-    train, exam = [[encode(tokenizer, pair) for pair in splits[name]] for name in ("train", "exam")]
-    baseline = evaluate(base, exam)
+    train, exam = [], []
+    for name, rows in (("train", train), ("exam", exam)):
+        for pair in splits[name]:
+            guard()
+            rows.append(encode(tokenizer, pair))
+    baseline = evaluate(base, exam, guard)
     model = get_peft_model(base, LoraConfig(task_type="CAUSAL_LM", r=8, lora_alpha=16,
                                            target_modules=["q_proj", "v_proj"]))
     params = [p for p in model.parameters() if p.requires_grad]
@@ -120,25 +134,30 @@ def fit(args, root):
     for _ in range(args.epochs):
         rng.shuffle(train)
         for row in train:
+            guard()
             optimizer.zero_grad(set_to_none=True)
             loss(model, row).backward()
             torch.nn.utils.clip_grad_norm_(params, 1.0, error_if_nonfinite=True)
             optimizer.step()
-    score = evaluate(model, exam)
+    score = evaluate(model, exam, guard)
     version = uuid.uuid4().hex
     with tempfile.TemporaryDirectory(dir=root) as tmp:
         folder = Path(tmp) / "adapter"
         model.save_pretrained(folder, safe_serialization=True, save_embedding_layers=False)
         del model, base, params, optimizer
         gc.collect()
+        guard()
         _, bare = load(args.base, args.device)
         restored = PeftModel.from_pretrained(bare, folder, local_files_only=True)
-        verified = evaluate(restored, exam)
+        verified = evaluate(restored, exam, guard)
         check(math.isclose(score, verified, rel_tol=1e-4), "Reload changed exam loss")
         report = dict(version=version, base=identity, adapter=fingerprint(folder, True),
                       train=len(train), exam=len(exam), epochs=args.epochs,
                       base_loss=baseline, adapter_loss=verified)
+        if job is not None:
+            report["idle_job"] = job
         (folder / "report.json").write_text(json.dumps(report, indent=2))
+        guard(final=True)
         folder.rename(root / version)
     return report
 

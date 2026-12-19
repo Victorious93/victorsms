@@ -512,3 +512,7 @@ Everything below shipped in this pre-release. None of it has run on a real devic
 ## PC persona training preview (18 December 2026)
 
 - Added a standalone offline LoRA trainer, local teacher practice, held-out scoring, owner promotion, rollback and optional authenticated model picker service. See [Night School](pc/persona/README.md).
+
+## Night School scheduling
+
+Added opt-in Ubuntu idle LoRA training, duplicate-run protection, activity checks and local candidate status.
