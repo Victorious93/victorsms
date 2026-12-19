@@ -242,7 +242,9 @@ fun AssistBar(contact: String, history: () -> List<Pair<Boolean, String>>, draft
     var info by remember { mutableStateOf<String?>(null) }
     var note by remember { mutableStateOf<File?>(null) }
     var confirmRoom by remember { mutableStateOf(false) }
+    var translateDraft by remember { mutableStateOf<String?>(null) }
     val voices = remember { VoiceRegistry(ctx).all() }
+    translateDraft?.let { d -> TranslateDialog(d, draftMode = true, onUse = { onDraft(it) }, onDismiss = { translateDraft = null }) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         TextButton(enabled = !busy, onClick = {
             busy = true
@@ -253,6 +255,7 @@ fun AssistBar(contact: String, history: () -> List<Pair<Boolean, String>>, draft
                 busy = false
             }
         }) { Text(if (busy) "Drafting…" else "Draft reply", color = Cyan, fontSize = 12.sp) }
+        TextButton(enabled = !busy && draft.isNotBlank(), onClick = { translateDraft = draft }) { Text("Translate", color = Cyan, fontSize = 12.sp) }
         if (voices.isNotEmpty()) {
             TextButton(enabled = !busy && draft.isNotBlank(), onClick = {
                 busy = true

@@ -1,6 +1,7 @@
 package com.victorious.sms.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -73,6 +74,8 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
     var selectedSim by remember(to) { mutableStateOf(subscriptions.preferred(to)) }
     var status by remember { mutableStateOf<String?>(null) }
     var showMms by remember { mutableStateOf(false) }
+    var translateText by remember { mutableStateOf<String?>(null) }
+    var translateActionsFor by remember { mutableStateOf<String?>(null) }
     var mmsInitial by remember { mutableStateOf(emptyList<com.victorious.mail.AttachmentData>()) }
     var mmsItems by remember(threadId) { mutableStateOf(emptyList<com.victorious.sms.sms.MmsThreadItem>()) }
     val mmsReader = remember { com.victorious.sms.sms.MmsThreadReader(ctx) }
@@ -157,14 +160,23 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
                 val mmsItem = entry.mms
                 if (mmsItem != null) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                        horizontalAlignment = if (mmsItem.outgoing) Alignment.End else Alignment.Start) { MmsBubble(mmsItem, mmsReader) }
+                        horizontalAlignment = if (mmsItem.outgoing) Alignment.End else Alignment.Start) {
+                        MmsBubble(mmsItem, mmsReader)
+                        val mmsText = mmsItem.parts.filter { it.kind == com.victorious.sms.sms.MmsPartKind.TEXT }.mapNotNull { it.text }.filter { it.isNotBlank() }.joinToString("\n")
+                        if (mmsText.isNotBlank()) TextButton(onClick = { translateText = mmsText }) { Text("Translate", color = Cyan, fontSize = 12.sp) }
+                    }
                     return@items
                 }
                 val m = entry.sms!!
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                     horizontalAlignment = if (m.outgoing) Alignment.End else Alignment.Start) {
+                    // Tapping a text opens a Translate button under it; tapping again closes it. Nothing is sent until Translate is tapped in the dialog.
                     Text(m.body, color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.background(CharcoalSurface, RoundedCornerShape(12.dp)).padding(10.dp))
+                        modifier = Modifier.background(CharcoalSurface, RoundedCornerShape(12.dp))
+                            .clickable { translateActionsFor = if (translateActionsFor == entry.key) null else entry.key }.padding(10.dp))
+                    if (translateActionsFor == entry.key && m.body.isNotBlank()) {
+                        TextButton(onClick = { translateText = m.body; translateActionsFor = null }) { Text("Translate", color = Cyan, fontSize = 12.sp) }
+                    }
                     m.receipt?.let { receipt ->
                         Text("${receipt.statusLabel(now)} · ${receipt.sim.label}", color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 3.dp), fontSize = 12.sp)
@@ -287,6 +299,8 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
             }) { Text("Send") }
         }
     }
+
+    translateText?.let { t -> TranslateDialog(t, draftMode = false, onUse = null, onDismiss = { translateText = null }) }
 
     if (showMms) MmsComposeDialog(to, selectedSim, onDismiss = { showMms = false; mmsInitial = emptyList() }, onStatus = { status = it }, initial = mmsInitial)
 
