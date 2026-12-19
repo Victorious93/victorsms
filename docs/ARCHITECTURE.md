@@ -737,3 +737,11 @@ where it was written; the pull request's CI is the first compile). Never run on 
   Not covered: the read-only status polls (`sms.send.status`, `message.draft.status`, `config.import.status`) from
   paired apps, and the second authorization check inside the draft worker. Repeated archive reads by one app merge into one counted line.
 - Screen: Settings → Remote action log (`AuditLogScreen`).
+
+## Historical SMS persona review
+
+ReplyReview uses the existing thread snapshot. ReplyHistory checks the provider sent
+folder or a matching owner receipt in SENT state. No new permissions or background jobs.
+Shadow replay requires a pinned PC destination and explicit confirmation of the prompt.
+PcLlm checks the approved URL and model before opening the connection. The comparison
+has no composer, send, training or automatic storage path. Android device testing pending.

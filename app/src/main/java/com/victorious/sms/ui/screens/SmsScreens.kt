@@ -173,6 +173,9 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
             }
         }
         status?.let { Text(it, color = Magenta, modifier = Modifier.padding(horizontal = 12.dp)) }
+        if (threadId >= 0) {
+            androidx.compose.runtime.key(threadId) { ReplyReview(msgs) }
+        }
         AssistBar(to, { msgs.map { it.outgoing to it.body } }, draft, VoiceTarget.Mms { mmsInitial = listOf(it); showMms = true }) { if (!sending) editDraft(it) }
         // Identity in use, always visible. Tap to change for this thread.
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
