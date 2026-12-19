@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.victorious.sms.assist.TeachMode
 import com.victorious.sms.sms.CarrierMms
 import com.victorious.sms.sms.IncomingSmsNotifications
 import com.victorious.sms.sms.MmsReceipt
@@ -64,6 +65,9 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
     var to by rememberSaveable { mutableStateOf(address) }
     var msgs by remember { mutableStateOf(emptyList<SmsMessage>()) }
     var draft by rememberSaveable { mutableStateOf(initialBody) }
+    var teach by remember(threadId, to) { mutableStateOf(TeachMode()) }
+    // Fail closed for restored, prefilled, copied and AI-generated drafts, including edits.
+    var manual by remember(threadId, to) { mutableStateOf(draft.isEmpty()) }
     var requestKey by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
     var sending by remember { mutableStateOf(false) }
     var selectedSim by remember(to) { mutableStateOf(subscriptions.preferred(to)) }
@@ -86,7 +90,8 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
     var mediaUrl by remember { mutableStateOf("") }
     // Paid action pending confirmation: (title, price text, action)
     var confirm by remember { mutableStateOf<AliasConfirm?>(null) }
-    fun editDraft(text: String) {
+    fun editDraft(text: String, typed: Boolean = false) {
+        manual = text.isEmpty() || (typed && manual)
         draft = text
         requestKey = UUID.randomUUID().toString()
     }
@@ -173,7 +178,22 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
             }
         }
         status?.let { Text(it, color = Magenta, modifier = Modifier.padding(horizontal = 12.dp)) }
-        AssistBar(to, { msgs.map { it.outgoing to it.body } }, draft, VoiceTarget.Mms { mmsInitial = listOf(it); showMms = true }) { if (!sending) editDraft(it) }
+        if (threadId >= 0) androidx.compose.runtime.key(threadId, to) {
+            Row(Modifier.fillMaxWidth()) {
+                TextButton(onClick = { teach = teach.copy(takeover = !teach.takeover) }) {
+                    Text(if (teach.takeover) "Resume AI" else "Take over")
+                }
+                if (threadId > 0) TeachPanel(threadId, msgs, teach) { teach = it }
+                if (!teach.takeover) ReplyReview(msgs)
+            }
+        }
+        // Removing AssistBar cancels its scope. A stale result cannot overwrite a manual edit.
+        if (!teach.takeover) androidx.compose.runtime.key(threadId, to) {
+            val revision = requestKey
+            AssistBar(to, { msgs.map { it.outgoing to it.body } }, draft, VoiceTarget.Mms { mmsInitial = listOf(it); showMms = true }) {
+                if (!sending && !teach.takeover && revision == requestKey) editDraft(it)
+            }
+        }
         // Identity in use, always visible. Tap to change for this thread.
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Sending as: " + com.victorious.sms.twilio.IdentityResolver.label(identity),
@@ -219,7 +239,7 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
             Text(it, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 16.dp))
         }
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(draft, ::editDraft, placeholder = { Text("Text message") },
+            OutlinedTextField(draft, { editDraft(it, typed = true) }, placeholder = { Text("Text message") },
                 modifier = Modifier.weight(1f), enabled = !sending)
             Spacer(Modifier.padding(4.dp))
             Button(enabled = !sending && (draft.isNotBlank() || mediaUrl.isNotBlank()) && to.isNotBlank(), onClick = {
@@ -227,6 +247,8 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
                 val text = draft; val dest = to; val id = identity; val media = mediaUrl.ifBlank { null }
                 val sim = selectedSim
                 val key = requestKey
+                val started = teach.session
+                val typedByOwner = manual
                 sending = true
                 scope.launch {
                     try {
@@ -246,7 +268,11 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
                             when (val result = withContext(Dispatchers.IO) {
                                 repo.send(dest, text, com.victorious.comms.Author.OWNER, sim, key)
                             }) {
-                                is SmsSubmission.Tracked -> { editDraft(""); status = null }
+                                is SmsSubmission.Tracked -> {
+                                    teach = teach.submitted(started, result.receipt, typedByOwner)
+                                    editDraft("")
+                                    status = null
+                                }
                                 is SmsSubmission.Refused -> status = result.reason
                             }
                         }
