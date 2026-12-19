@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added (translation, 19 December 2026)
+
+- Roadmap item 6, translation part. Tap a text, an MMS with text, or a Matrix message and choose **Translate** to translate it on your own PC. The assistant row above the compose box gets **Translate** for the draft; **Use in composer** puts the translation in the compose box, and you still tap Send yourself.
+- 31 languages to pick from, plus another language you type (letters, spaces, hyphens and parentheses only, up to 40 characters). The last language used is remembered.
+- The text is placed between fixed markers in the request and described to the model as untrusted data; marker-like text inside it is defused. The reply is cleaned of reasoning blocks, fences, labels and wrapping quotes.
+- Uses the PC LLM URL, token and approved pinned model already configured. With no PC, or an unreachable PC, it says so; there is no online fallback. Nothing is translated in the background, nothing is sent, translations are not saved, and nothing is exposed to remote control.
+- Tests: TranslationTest and TranslatorStateTest (JVM). Not tested against a live PC or on a phone.
+
 ### Added
 
 - Manage six VictorChat GGUF files in Assistant & persona with verified import and download, document export, removal and matching approved PC model selection.
