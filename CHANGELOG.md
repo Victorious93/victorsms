@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- Assistant & persona can switch between approved PC models without changing the active persona.
+  Explicit choices require a matching reply from the updated shim. Existing unpinned clients retain legacy behavior.
+
 ### Fixed (email: incoming attachments are size-bounded, 17 December 2026)
 
 - `ImapClient` read every incoming attachment fully into memory with no limit, so one very large attachment in a synced folder could exhaust memory and stop that sync. Each attachment is now read through `readCapped` (stops reading as soon as the part passes the cap, so nothing past the cap is buffered). The cap is `MAX_ATTACHMENT_BYTES` = 25 MiB per attachment, applied to the decoded bytes, also on the raw-bytes fallback for undecodable parts. An attachment over the cap is left out of `MailMessage.attachments`; its name goes in the new `MailMessage.omittedAttachments` (default empty, not stored in the mail database). The message text, HTML and its other attachments still sync. Nothing is downloaded or deleted on the server.

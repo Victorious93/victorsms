@@ -15,6 +15,20 @@ class PcSettings(context: Context) {
     /** Ollama-compatible base URL, e.g. http://100.64.0.2:11434 */
     var llmUrl: String get() = p.getString("llmUrl", "").orEmpty(); set(v) = p.edit().putString("llmUrl", v.trim().trimEnd('/')).apply()
     var llmModel: String get() = p.getString("llmModel", "llama3.1").orEmpty(); set(v) = p.edit().putString("llmModel", v.trim()).apply()
+    // A pin survives endpoint edits so changing servers cannot silently downgrade to legacy chat.
+    val pinnedModel: String? get() = p.getString("pinnedDraftModel", null)
+    val pinnedUrl: String? get() = p.getString("pinnedDraftUrl", null)
+
+    fun pinModel(url: String, name: String) {
+        require(url == llmUrl && name.isNotBlank())
+        p.edit().putString("pinnedDraftUrl", url).putString("pinnedDraftModel", name)
+            .putString("llmModel", name).apply()
+    }
+
+    fun clearPin() {
+        p.edit().remove("pinnedDraftUrl").remove("pinnedDraftModel").apply()
+    }
+
     /** TTS / voice-clone endpoint, e.g. a Chatterbox wrapper: POST {"text","voice"} -> audio bytes */
     var ttsUrl: String get() = p.getString("ttsUrl", "").orEmpty(); set(v) = p.edit().putString("ttsUrl", v.trim()).apply()
 
@@ -40,17 +54,39 @@ data class ChatMsg(val role: String, val content: String)
 
 /** Ollama-compatible chat: POST {base}/api/chat {model, messages, stream:false} -> message.content. */
 object PcLlm {
+    fun models(s: PcSettings, base: String): List<String> {
+        require(base == s.llmUrl && base.startsWith("http"))
+        val c = URL(base + "/v1/draft-models").openConnection() as HttpURLConnection
+        c.instanceFollowRedirects = false
+        c.connectTimeout = 5_000
+        c.readTimeout = 10_000
+        c.pcAuth(s)
+        try {
+            check(c.responseCode == 200)
+            val names = JSONObject(c.inputStream.bufferedReader().use { it.readText() }).getJSONArray("models")
+            return List(names.length()) { names.getString(it) }.filter { it.isNotBlank() }.distinct()
+        } finally { c.disconnect() }
+    }
+
     fun chat(s: PcSettings, messages: List<ChatMsg>): String {
-        require(s.llmUrl.startsWith("http")) { "Set the PC LLM URL in Settings → Assistant & persona" }
-        val body = JSONObject().put("model", s.llmModel).put("stream", false)
+        val base = s.llmUrl
+        val pinned = s.pinnedModel
+        require(base.startsWith("http")) { "Set the PC LLM URL in Settings → Assistant & persona" }
+        check(pinned == null || (base == s.pinnedUrl && pinned == s.llmModel)) {
+            "PC settings changed. Select your draft model again."
+        }
+        val path = if (pinned == null) "/api/chat" else "/v1/draft-chat"
+        val body = JSONObject().put("model", pinned ?: s.llmModel).put("stream", false)
             .put("messages", JSONArray().apply { messages.forEach { put(JSONObject().put("role", it.role).put("content", it.content)) } })
-        val c = URL(s.llmUrl + "/api/chat").openConnection() as HttpURLConnection
+        val c = URL(base + path).openConnection() as HttpURLConnection
+        c.instanceFollowRedirects = false
         c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 5_000; c.readTimeout = 120_000
         c.setRequestProperty("Content-Type", "application/json"); c.pcAuth(s)
         try {
             c.outputStream.use { it.write(body.toString().toByteArray()) }
             if (c.responseCode != 200) throw IllegalStateException("LLM endpoint returned HTTP ${c.responseCode}")
             val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+            check(pinned == null || j.optString("model") == pinned) { "Unexpected draft model" }
             return j.optJSONObject("message")?.optString("content").orEmpty().trim()
         } finally { c.disconnect() }
     }
