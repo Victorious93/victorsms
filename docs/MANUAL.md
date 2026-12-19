@@ -612,3 +612,7 @@ choose **Settings → Drafts to review**. Check the phone number and text, edit 
   SQLCipher includes **OpenSSL** (Apache License 2.0) and **SQLite** (public domain).
 - **AndroidX SQLite** 2.7.0 (Apache License 2.0).
 - **ZXing** and zxing-android-embedded (Apache License 2.0), for QR codes.
+
+## Night School scheduling
+
+Use the [optional idle trainer](../pc/persona/README.md#optional-ubuntu-idle-training) on a private PC with a reviewed export. Review each candidate before promotion.

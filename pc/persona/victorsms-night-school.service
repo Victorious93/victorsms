@@ -1,0 +1,12 @@
+[Unit]
+Description=VictorSMS idle adapter training (manual promotion)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/victorsms/pc
+EnvironmentFile=%h/.config/victorsms-pc/night-school.env
+Environment=OMP_NUM_THREADS=2
+ExecStart=%h/.venvs/vsms-persona/bin/python -m persona.idle --root ${VPE_ROOT} run --base ${VPE_BASE} --data ${PAIRS}
+Nice=15
+UMask=0077
+NoNewPrivileges=yes

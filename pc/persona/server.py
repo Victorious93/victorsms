@@ -1,4 +1,5 @@
 """Optional standalone VictorSMS endpoint. Run from pc/ with the standard PC token."""
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -58,6 +59,20 @@ def imported_draft(tag, messages):
 
 
 def predict(tag, messages):
+    root = os.environ.get("VPE_ROOT")
+    if not root:
+        return generate(tag, messages)
+    marker = Path(root) / ".draft-activity"
+    with marker.open("a") as activity:
+        fcntl.flock(activity, fcntl.LOCK_SH)
+        marker.touch()
+        try:
+            return generate(tag, messages)
+        finally:
+            marker.touch()
+
+
+def generate(tag, messages):
     with lock:
         if tag.startswith("local:"):
             return imported_draft(tag, messages)

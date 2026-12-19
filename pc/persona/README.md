@@ -119,3 +119,59 @@ are rejected above the smaller of 4,096 tokens or the model limit including
 96 reserved output tokens. First use loads the model and may exceed the phone
 timeout. Stop the service before training if memory is limited. Keep it
 on loopback and remove the USB mapping with `adb reverse --remove tcp:8766`.
+
+## Optional Ubuntu idle training
+
+Use one private root per immutable base and profile. Transfer a complete reviewed
+Teach Mode JSONL export privately to the PC. Set PAIRS, VPE_ROOT and VPE_BASE
+as above. Keep the file owner-only. Replacing it atomically between exports is
+preferable to editing in place. Start in pc/ with the virtual environment active.
+
+```bash
+chmod 600 "$PAIRS"
+python -m persona.idle --root "$VPE_ROOT" run --data "$PAIRS" --base "$VPE_BASE"
+python -m persona.idle --root "$VPE_ROOT" status
+```
+
+The default CPU job requires 30 training pairs and 10 exam pairs, 15 minutes
+of login-session idle time and 15 minutes without a draft in the persona service
+using this VPE_ROOT. These are adjustable operational defaults, not quality
+thresholds. Use run --help for overrides. Missing logind session information
+returns idle_unknown and skips training. A desktop that never reports idle will
+need manual training. Other inference services, system load and available GPU
+memory are not monitored. Avoid concurrent manual training or model advisor trials.
+
+The worker checks for changed data between examples and checks activity roughly
+every five seconds at training and evaluation boundaries, plus before publishing.
+A long model load or batch can delay cancellation. Interrupted attempts restart
+from scratch on the next eligible tick. A completed job is identified by export
+bytes, base path and epoch count. Keep checkpoints immutable. A changed file may
+start another run. The maximum export size is 16 MiB. Only completed candidates
+are retained. Review with the draft and promote commands above. Automatic
+training never changes the selected model.
+
+### Enable or disable the timer
+
+The unit expects ~/victorsms/pc and ~/.venvs/vsms-persona. Adjust the installed
+unit for other locations. Use absolute paths without quotes or newlines in the
+environment file. The following setup writes the dedicated Night School settings
+and unit files and enables the timer for the current Linux user.
+
+```bash
+umask 077
+mkdir -p "$HOME/.config/victorsms-pc" "$HOME/.config/systemd/user"
+printf 'VPE_ROOT=%s\nVPE_BASE=%s\nPAIRS=%s\n' "$VPE_ROOT" "$VPE_BASE" "$PAIRS" > "$HOME/.config/victorsms-pc/night-school.env"
+install -m 600 persona/victorsms-night-school.{service,timer} "$HOME/.config/systemd/user/"
+systemctl --user daemon-reload
+systemctl --user enable --now victorsms-night-school.timer
+journalctl --user -u victorsms-night-school.service -n 20
+```
+
+The first check runs about two minutes after activation and repeats about
+15 minutes after each job finishes while the user manager runs. To disable
+future checks and stop any current attempt, run
+
+```bash
+systemctl --user disable --now victorsms-night-school.timer
+systemctl --user stop victorsms-night-school.service
+```
