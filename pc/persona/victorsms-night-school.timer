@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for idle VictorSMS training work
+
+[Timer]
+OnActiveSec=2min
+OnUnitInactiveSec=15min
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target
