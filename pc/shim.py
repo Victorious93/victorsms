@@ -176,3 +176,58 @@ async def synth(request: Request):
         return JSONResponse({"detail": "tts failed: " + type(e).__name__}, status_code=500)
     tts.error = None
     return Response(content=audio, media_type="audio/wav")
+
+
+# Separate from the legacy override flag. Only PC-owner approved exact tags.
+DRAFT_MODELS = frozenset(
+    name.strip() for name in os.environ.get("VSMS_DRAFT_MODELS", DEFAULT_MODEL).split(",")
+    if name.strip() and len(name.strip()) <= 200
+)
+
+
+async def installed_draft_models() -> list[str]:
+    try:
+        async with httpx.AsyncClient(timeout=5, trust_env=False) as client:
+            response = await client.get(OLLAMA_URL + "/api/tags")
+            if response.status_code != 200:
+                raise ValueError
+            rows = response.json()["models"]
+            if not isinstance(rows, list):
+                raise ValueError
+            return sorted({row["name"] for row in rows if row["name"] in DRAFT_MODELS})
+    except (httpx.HTTPError, ValueError, TypeError, KeyError):
+        raise HTTPException(502, "Cannot read installed models")
+
+
+@app.get("/v1/draft-models", dependencies=[Depends(require_auth)])
+async def draft_models():
+    return {"models": await installed_draft_models()}
+
+
+@app.post("/v1/draft-chat", dependencies=[Depends(require_auth)])
+async def draft_chat(request: Request):
+    try:
+        body = await request.json()
+    except ValueError:
+        raise HTTPException(400, "Invalid JSON")
+    if not isinstance(body, dict) or not isinstance(body.get("messages"), list):
+        raise HTTPException(400, "Messages required")
+    name = body.get("model")
+    if not isinstance(name, str) or name not in DRAFT_MODELS:
+        raise HTTPException(403, "Model not approved")
+    if name not in await installed_draft_models():
+        raise HTTPException(409, "Model no longer installed")
+    try:
+        async with httpx.AsyncClient(timeout=110, trust_env=False) as client:
+            response = await client.post(OLLAMA_URL + "/api/chat", json={
+                "model": name, "messages": body["messages"], "stream": False,
+            })
+            if response.status_code != 200:
+                raise ValueError
+            data = response.json()
+            content = data["message"]["content"]
+            if data["model"] != name or not isinstance(content, str) or not content.strip():
+                raise ValueError
+            return {"model": name, "message": {"content": content}}
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        raise HTTPException(502, "Selected model did not return a verified draft")

@@ -449,6 +449,9 @@ notifications, `SmsManager`) is not covered and is still not device-tested.
 - **PC endpoints** (`PcSettings`, all empty = off; reached over the mesh):
   - LLM: Ollama-compatible `POST {llmUrl}/api/chat {model, messages, stream:false}` →
     `message.content` (for example Ollama on Don's ROCm PC). The model name is configurable.
+    The optional PC picker pins a tag and URL separately from PersonaStore. It uses authenticated
+    GET /v1/draft-models and POST /v1/draft-chat with exact tag verification and no legacy fallback.
+    PC shim tested with simulated Ollama. Android and live inference unverified.
   - Voice: `POST {ttsUrl} {"text","voice"}` → audio bytes (wav, or mp3 by content type). This is
     **our contract**: Chatterbox (MIT) has no standard HTTP API, so the PC needs a small wrapper.
 - **Persona import** (`PersonaStore`): SAF picker for `.md`/`.txt`/`.json`/`.csv`, or a `.zip`

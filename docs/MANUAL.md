@@ -290,7 +290,12 @@ Needs your PC on the mesh running an Ollama-compatible LLM (and optionally a voi
 0. On the PC (Ubuntu + AMD GPU), run `pc/setup.sh` once. It prints a **PC token once** and the URLs to use.
    See [`pc/README.md`](../pc/README.md). (Written and tested without a GPU; not yet run on the real PC.)
 1. Settings → **Assistant & persona**. Enter the LLM URL (e.g. `http://100.64.0.2:8765` with the PC shim),
-   the model, and the **PC token**.
+   the model, and the **PC token**. With the updated PC service tap **Find PC models** and
+   choose an approved installed model for future drafts. Discovery sends no conversation.
+   The choice survives restarts and leaves all personas intact. If the model disappears or
+   you change servers, select again. **Use legacy server settings** explicitly restores
+   the older behavior where the server can override the typed name. See the
+   [PC setup instructions](../pc/README.md#choose-a-model-for-personal-drafts) for adding models.
 2. **Import** your `persona.md`, chat exports, or a `.zip` of them. Optionally **Save current as**
    a named persona; you can **Switch** or **Delete** saved personas later. Switching replaces the
    active persona; if the current text was never saved, it is kept in a new autosave first. Existing saved personas and earlier autosaves are not replaced.
