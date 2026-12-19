@@ -737,3 +737,7 @@ where it was written; the pull request's CI is the first compile). Never run on 
   Not covered: the read-only status polls (`sms.send.status`, `message.draft.status`, `config.import.status`) from
   paired apps, and the second authorization check inside the draft worker. Repeated archive reads by one app merge into one counted line.
 - Screen: Settings → Remote action log (`AuditLogScreen`).
+
+## Night School scheduling
+
+The PC idle worker uses logind, a per-root file lock and draft activity markers. It works from a validated in-memory snapshot and publishes candidates without changing selection. CPU fixture tests passed. Desktop timer deployment pending.
