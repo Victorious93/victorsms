@@ -27,6 +27,7 @@ data class SmsMessage(
     val id: Long, val address: String, val body: String, val dateMs: Long, val outgoing: Boolean,
     val receipt: SmsSendReceipt? = null,
     val unread: Boolean = false,
+    val providerSent: Boolean = false,
 )
 
 internal data class SmsInboxEntry(
@@ -92,7 +93,8 @@ class SmsRepository(private val context: Context) {
             while (c.moveToNext()) {
                 val incoming = c.getInt(4) == Telephony.Sms.MESSAGE_TYPE_INBOX
                 out += SmsMessage(c.getLong(0), c.getString(1).orEmpty(), c.getString(2).orEmpty(), c.getLong(3),
-                    outgoing = !incoming, unread = incoming && c.getInt(5) == 0)
+                    outgoing = !incoming, unread = incoming && c.getInt(5) == 0,
+                    providerSent = c.getInt(4) == Telephony.Sms.MESSAGE_TYPE_SENT)
             }
         }
         return out
