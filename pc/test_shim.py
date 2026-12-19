@@ -201,3 +201,60 @@ def test_consent_metadata_rejects_truthy_nontext_and_blanks(monkeypatch):
     assert response.status_code == 200
     assert {v for v in response.json()["voices"] if v.startswith("meta-")} == {"meta-own", "meta-given"}
     assert not synth_calls
+
+
+def test_draft_models_require_token():
+    assert c.get("/v1/draft-models").status_code == 401
+    assert c.post("/v1/draft-chat", json={}).status_code == 401
+
+
+def test_switch_preserves_persona_and_rejects_removed_models(monkeypatch):
+    monkeypatch.setattr(shim, "DRAFT_MODELS", {"small:1", "big:2", "gone:1"})
+    installed = ["small:1", "private:1", "big:2", "small:1"]
+    calls = []
+
+    async def tags(self, url):
+        assert url.endswith("/api/tags")
+        return httpx.Response(200, json={"models": [{"name": x} for x in installed]})
+
+    async def reply(self, url, json):
+        calls.append(json)
+        return httpx.Response(200, json={"model": json["model"], "message": {"content": "ok"}})
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", tags)
+    monkeypatch.setattr(httpx.AsyncClient, "post", reply)
+    assert c.get("/v1/draft-models", headers=AUTH).json() == {"models": ["big:2", "small:1"]}
+    messages = [{"role": "system", "content": "test persona"}, {"role": "user", "content": "hi"}]
+
+    def draft(name):
+        return c.post("/v1/draft-chat", headers=AUTH,
+                      json={"model": name, "messages": messages, "stream": True})
+
+    for name in ("big:2", "small:1"):
+        assert draft(name).json()["model"] == name
+        assert calls[-1] == {"model": name, "messages": messages, "stream": False}
+    installed.remove("big:2")
+    assert draft("big:2").status_code == 409
+    assert draft("private:1").status_code == 403
+    assert draft([]).status_code == 403
+    assert len(calls) == 2
+
+
+def test_wrong_model_or_broken_catalog_fails_closed(monkeypatch):
+    monkeypatch.setattr(shim, "DRAFT_MODELS", {"chosen"})
+    async def tags(self, url):
+        return httpx.Response(200, json={"models": [{"name": "chosen"}]})
+
+    async def reply(self, url, json):
+        return httpx.Response(200, json={"model": "other", "message": {"content": "secret"}})
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", tags)
+    monkeypatch.setattr(httpx.AsyncClient, "post", reply)
+    result = c.post("/v1/draft-chat", headers=AUTH, json={"model": "chosen", "messages": []})
+    assert result.status_code == 502 and "secret" not in result.text
+    monkeypatch.setattr(httpx.AsyncClient, "get", lambda *args: tags_broken())
+
+    async def tags_broken():
+        return httpx.Response(200, json={"models": None})
+
+    assert c.get("/v1/draft-models", headers=AUTH).status_code == 502
