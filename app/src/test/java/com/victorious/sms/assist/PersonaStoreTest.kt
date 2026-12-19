@@ -30,6 +30,22 @@ class PersonaStoreTest {
     }
 
     @Test
+    fun modelChangesPreservePersonaAndBlockStaleEndpoints() {
+        File(ctx.filesDir, "persona.txt").writeText("short replies")
+        val settings = PcSettings(ctx)
+        settings.llmUrl = "http://pc.example"
+        settings.pinModel(settings.llmUrl, "small:1")
+        settings.pinModel(settings.llmUrl, "large:2")
+        assertEquals("large:2", PcSettings(ctx).pinnedModel)
+        assertEquals("short replies", store.text())
+        settings.llmUrl = "http://other.example"
+        assertThrows(IllegalStateException::class.java) { PcLlm.chat(settings, emptyList()) }
+        settings.clearPin()
+        assertNull(PcSettings(ctx).pinnedModel)
+        assertEquals("short replies", store.text())
+    }
+
+    @Test
     fun existingPersonaTxtSurvivesAndIsNotListedAsASavedCopy() {
         File(ctx.filesDir, "persona.txt").writeText("legacy active persona")
         assertEquals("legacy active persona", store.text())
