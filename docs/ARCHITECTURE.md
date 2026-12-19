@@ -769,3 +769,15 @@ profile names remain local. A random group ID keeps each thread in one split per
 profile. An explicit document picker exports the selected snapshot in the
 pc/persona/school.py JSONL schema (PC work in #149). No background service,
 inbox upload, automatic send, or model update. Use separate model roots per profile.
+
+## VictorChat Model Center
+
+Android file management implemented. JVM tests cover identity matching,
+interruption, hash and size rejection. Device validation remains pending.
+The six catalog entries mirror the PC VictorChat trial files. Foreground
+transfers stream to noBackupFilesDir, verify full SHA-256 and exact byte count,
+then move within the same directory atomically. The app removes stale partial
+files on opening the panel. Only the user can export to a document provider.
+The 16-hex prefix matches existing PC display tags and grants no authority.
+Selection still requires an entry returned by the configured PC service.
+No new Android permissions, inference backend or send path.
