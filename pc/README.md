@@ -106,3 +106,7 @@ Expose it over https (your reverse proxy or a tunnel). Never commit these values
 No token server is needed: the app mints its own short-lived Voice access token.
 
 Tests: `cd pc && python3 -m unittest test_voice_shim`.
+
+## Personal texting model
+
+See [Night School](persona/README.md) for local training, evaluation and rollback. It uses a separate virtual environment and does not alter the Ollama service.
