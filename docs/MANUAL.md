@@ -296,7 +296,12 @@ Needs your PC on the mesh running an Ollama-compatible LLM (and optionally a voi
    you change servers, select again. **Use legacy server settings** explicitly restores
    the older behavior where the server can override the typed name. See the
    [PC setup instructions](../pc/README.md#choose-a-model-for-personal-drafts) for adding models.
-2. **Import** your `persona.md`, chat exports, or a `.zip` of them. Optionally **Save current as**
+2. Under **Teach my texting style**, paste a reply you wrote and tap **Add to active persona**.
+   Remove private details first. Each example applies across contacts. Adding one is local.
+   When you request a draft the PC receives up to the last 24,000 persona characters and
+   20 conversation entries. This is prompt customization. It does not change model weights.
+   Save a named copy before editing if you want to restore your previous style.
+   You can also **Import** your `persona.md`, chat exports, or a `.zip` of them. Optionally **Save current as**
    a named persona; you can **Switch** or **Delete** saved personas later. Switching replaces the
    active persona; if the current text was never saved, it is kept in a new autosave first. Existing saved personas and earlier autosaves are not replaced.
 3. In a thread, tap **Draft reply**. The draft appears in the message box. **Review and edit it;
