@@ -28,12 +28,35 @@ Options: `--bind IP` (default: the `tailscale0` mesh IPv4, else `127.0.0.1`; nev
 All except `/healthz` need `Authorization: Bearer <token>`.
 | Method | Path | Body → Response |
 |---|---|---|
-| POST | `/api/chat` | Ollama format `{model, messages, stream:false}` → Ollama JSON (`message.content`). The shim always uses the configured model (the app's default `llama3.1` is replaced). |
+| POST | `/api/chat` | Ollama format `{model, messages, stream:false}` → Ollama JSON (`message.content`). By default this legacy route uses the configured model (the app's default `llama3.1` is replaced). |
 | POST | `/tts` | `{"text","voice"}` → `audio/wav`. 403 unless the voice has a recorded consent file. Max 1000 chars. |
 | GET | `/status` | `{ok, llm:{reachable,model,model_present}, tts:{loaded,device,error}, voices:[consented ids]}` for status checks / a voice-clone status proxy. |
 | GET | `/healthz` | `{"ok":true}` only (no auth, no details). |
 
 In the app (Settings → Assistant & persona): LLM URL `http://<mesh-ip>:8765`, Voice URL `http://<mesh-ip>:8765/tts`, PC token = the token printed once by setup.
+
+## Choose a model for personal drafts
+
+Update the shim with setup.sh. The picker defaults to the configured model alone.
+Run `ollama list` and choose exact installed local names including tags.
+Use `systemctl --user edit victorsms-shim.service` to add a drop-in like this,
+substituting your own names.
+
+```ini
+[Service]
+Environment="VSMS_DRAFT_MODELS=qwen2.5:1.5b,qwen2.5:7b"
+```
+
+Run `systemctl --user restart victorsms-shim.service` and tap **Find PC models** in Assistant & persona.
+This list replaces the picker default. Leave VSMS_ALLOW_MODEL_OVERRIDE off.
+Use a trusted private PC with local inference only. Names alone cannot establish
+where a backend processes messages. Avoid cloud-backed tags.
+
+The authenticated GET /v1/draft-models returns the intersection of the list and
+installed tags. POST /v1/draft-chat rechecks approval and installation before
+forwarding messages and verifies the returned model name. A denied (403),
+removed (409) or failed/mismatched (502) model gets no retry on another model.
+These checks apply to the picker routes only. Legacy /api/chat remains available.
 
 ## Token
 Generated on the PC with `secrets.token_urlsafe(32)`, stored at `~/.config/victorsms-pc/token` (0600), printed **once**.
