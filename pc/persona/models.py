@@ -33,7 +33,7 @@ class Model:
 
     @property
     def trainable(self):
-        return self.kind in ("qwen2", "llama") and self.adapter is None
+        return self.kind in school.TRAINABLE and self.adapter is None
 
     def weights_mib(self, device):
         if self.kind == "gguf":
@@ -62,8 +62,11 @@ def inspect_model(name, path, adapter=None, expected_base=None):
     from safetensors import safe_open
     config = json.loads((path / "config.json").read_text())
     kind = config.get("model_type")
-    check(kind in ("qwen2", "llama") and not config.get("quantization_config"),
-          "Use an unquantized Qwen2 or Llama chat checkpoint")
+    check(kind in school.TRAINABLE and not config.get("quantization_config"),
+          "Use a supported unquantized chat checkpoint")
+    if kind in ("qwen3_5", "qwen3_5_text"):
+        import transformers
+        check(hasattr(transformers, "Qwen3_5ForCausalLM"), "Use the optional Qwen3.5 training environment")
     check(not (path / "adapter_config.json").exists(), "Pass adapters separately with their exact base")
     tokenizer = json.loads((path / "tokenizer_config.json").read_text())
     check(tokenizer.get("chat_template") or (path / "chat_template.jinja").is_file(),
@@ -151,10 +154,14 @@ def load_chat(model, device):
     if model.kind == "gguf":
         from llama_cpp import Llama
         check(device == "cpu", "This GGUF runner only supports CPU")
-        runner = Llama(model_path=model.path, n_ctx=2048, n_gpu_layers=0, seed=17, verbose=False)
+        from .victorchat import PINNED, sms_completion
+        opts = dict(n_threads=2, n_threads_batch=2) if model.digest in PINNED else {}
+        runner = Llama(model_path=model.path, n_ctx=2048, n_gpu_layers=0, seed=17, verbose=False, **opts)
         check(runner.metadata.get("tokenizer.chat_template"), "GGUF needs an embedded chat template")
 
         def chat(messages):
+            if model.digest in PINNED:
+                return sms_completion(runner, messages)
             result = runner.create_chat_completion(messages=messages, max_tokens=96, temperature=0, stream=False)
             return result["choices"][0]["message"]["content"].strip()
         return chat
@@ -167,7 +174,7 @@ def load_chat(model, device):
     runner.eval()
 
     def chat(messages):
-        ids = tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True)
+        ids = school.chat_ids(tokenizer, messages)
         check(0 < len(ids) <= min(4096, runner.config.max_position_embeddings) - 96, "Prompt too long")
         with torch.inference_mode():
             tokens = torch.tensor([ids], device=runner.device)
