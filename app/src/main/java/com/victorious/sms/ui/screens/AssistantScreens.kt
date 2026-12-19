@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.victorious.sms.assist.ConsentedVoice
 import com.victorious.sms.assist.Drafter
+import com.victorious.sms.assist.PcLlm
 import com.victorious.sms.assist.PcSettings
 import com.victorious.sms.assist.PcTts
 import com.victorious.sms.assist.PersonaStore
@@ -71,11 +72,52 @@ fun AssistantSettingsScreen(onBack: () -> Unit) {
         Header("Assistant & persona", onBack)
         Text("PC endpoints on the Victorious Mesh. Empty = off. Text you draft is sent only to these URLs, and only when you tap a button.", color = onBg, fontSize = 12.sp)
         OutlinedTextField(llm, { llm = it; s.llmUrl = it }, label = { Text("LLM URL (Ollama-compatible)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(model, { model = it; s.llmModel = it }, label = { Text("Model") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        var pin by remember { mutableStateOf(s.pinnedModel) }
+        if (pin == null) {
+            OutlinedTextField(model, { model = it; s.llmModel = it }, label = { Text("Model (server may override)") },
+                singleLine = true, modifier = Modifier.fillMaxWidth())
+        } else {
+            Text("Selected model · $pin", color = Cyan)
+            if (s.pinnedUrl != s.llmUrl || pin != model) Text("Settings changed. Choose a model again.", color = Magenta)
+            TextButton(onClick = { s.clearPin(); pin = null }) { Text("Use legacy server settings (may override)") }
+        }
         OutlinedTextField(tts, { tts = it; s.ttsUrl = it }, label = { Text("Voice URL (Chatterbox wrapper)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         var tok by remember { mutableStateOf(if (s.token.isEmpty()) "" else "••••••••") }
         OutlinedTextField(tok, { tok = it; if (!it.startsWith("•")) s.token = it }, label = { Text("PC token (from pc/setup.sh)") }, singleLine = true,
             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+
+        var choices by remember(llm, tok) { mutableStateOf<List<String>>(emptyList()) }
+        var loading by remember(llm, tok) { mutableStateOf(false) }
+        var notice by remember(llm, tok) { mutableStateOf("") }
+        Button(enabled = !loading && llm.isNotBlank(), onClick = {
+            val base = s.llmUrl
+            loading = true
+            choices = emptyList()
+            notice = ""
+            scope.launch {
+                try {
+                    choices = withContext(Dispatchers.IO) { PcLlm.models(s, base) }
+                    notice = if (choices.isEmpty()) "No approved models installed on this PC."
+                        else "Choose a model for future drafts. Your persona stays the same."
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    notice = "Cannot list models. Check the VictorSMS PC service, URL and token."
+                } finally { loading = false }
+            }
+        }) { Text(if (loading) "Checking PC…" else "Find PC models") }
+        if (notice.isNotEmpty()) Text(notice, color = onBg, fontSize = 12.sp)
+        choices.forEach { name ->
+            TextButton(onClick = {
+                val base = llm.trim().trimEnd('/')
+                if (base == s.llmUrl) {
+                    s.pinModel(base, name)
+                    pin = name
+                    model = name
+                    notice = "Selected for future drafts."
+                } else notice = "PC URL changed. Reopen settings."
+            }) { Text(if (pin == name && s.pinnedUrl == s.llmUrl) "✓ $name" else name) }
+        }
 
         Text("Persona", color = Cyan, fontWeight = FontWeight.SemiBold)
         Text("$personaLen characters imported (persona.md, .txt, .json/.csv chat exports, or a .zip of them).", color = onBg, fontSize = 12.sp)
