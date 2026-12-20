@@ -2,8 +2,6 @@ package com.victorious.sms.mail
 
 import android.content.ContentValues
 import android.content.Context
-import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteOpenHelper
 import com.victorious.mail.*
 import org.json.JSONArray
 import org.json.JSONObject
@@ -11,21 +9,38 @@ import java.io.File
 
 /**
  * VictorSMS mail storage (app-private SQLite). Separate from the system SMS provider and the Matrix store, so upgrading an existing
- * inbox never touches them. Schema is versioned: onUpgrade only ever ADDS; user data (accounts, cached mail, drafts, outbox, cursors) survives.
+ * inbox never touches them. Schema is versioned: upgrades only ever ADD; user data (accounts, cached mail, drafts, outbox, cursors) survives.
  * Attachment bytes live in files (SQLite cursor windows cap rows at ~2 MB); passwords/tokens are NOT here (see [MailSecrets]).
+ * On a phone the database is SQLCipher-encrypted; [MailStore] opens it, migrates an older plaintext cache and handles key loss.
  */
-class MailDb(private val context: Context) : SQLiteOpenHelper(context.applicationContext, "victor_mail.db", null, 2) {
-    override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE accounts(id TEXT PRIMARY KEY, json TEXT NOT NULL)")
-        db.execSQL("""CREATE TABLE messages(account_id TEXT, folder TEXT, uid INTEGER, thread_key TEXT, date_ms INTEGER, seen INTEGER, json TEXT NOT NULL, PRIMARY KEY(account_id, folder, uid))""")
-        db.execSQL("CREATE INDEX messages_thread ON messages(account_id, thread_key)")
-        db.execSQL("CREATE TABLE sync(account_id TEXT, folder TEXT, uidvalidity INTEGER, lastuid INTEGER, PRIMARY KEY(account_id, folder))")
-        db.execSQL("CREATE TABLE outbox(draft_id TEXT PRIMARY KEY, account_id TEXT, state TEXT, detail TEXT, attempts INTEGER, updated_ms INTEGER, json TEXT NOT NULL)")
-        db.execSQL("CREATE TABLE drafts(draft_id TEXT PRIMARY KEY, account_id TEXT, updated_ms INTEGER, json TEXT NOT NULL)")
-    }
-    override fun onUpgrade(db: SQLiteDatabase, old: Int, new: Int) {
-        // Additive migrations only; v1 is the first schema. v2: names of incoming attachments left out for size are kept in the message JSON
-        // under "omitted" (no table change). Older rows have no such key and read as an empty list, so every existing row is kept as it is.
+class MailDb(private val context: Context) {
+    private val opened: MailStore.Opened = MailStore.open(context)
+    private val db: MailSql = opened.db
+
+    /** How the mail cache is stored on disk (encrypted, not yet encrypted, locked, or test plaintext). */
+    val status get() = opened.status
+
+    internal val readableDatabase: MailSql get() = db
+    internal val writableDatabase: MailSql get() = db
+
+    @Synchronized fun close() = opened.close()
+
+    companion object {
+        const val VERSION = 2
+
+        internal fun createSchema(db: MailSql) {
+            db.execSQL("CREATE TABLE accounts(id TEXT PRIMARY KEY, json TEXT NOT NULL)")
+            db.execSQL("""CREATE TABLE messages(account_id TEXT, folder TEXT, uid INTEGER, thread_key TEXT, date_ms INTEGER, seen INTEGER, json TEXT NOT NULL, PRIMARY KEY(account_id, folder, uid))""")
+            db.execSQL("CREATE INDEX messages_thread ON messages(account_id, thread_key)")
+            db.execSQL("CREATE TABLE sync(account_id TEXT, folder TEXT, uidvalidity INTEGER, lastuid INTEGER, PRIMARY KEY(account_id, folder))")
+            db.execSQL("CREATE TABLE outbox(draft_id TEXT PRIMARY KEY, account_id TEXT, state TEXT, detail TEXT, attempts INTEGER, updated_ms INTEGER, json TEXT NOT NULL)")
+            db.execSQL("CREATE TABLE drafts(draft_id TEXT PRIMARY KEY, account_id TEXT, updated_ms INTEGER, json TEXT NOT NULL)")
+        }
+
+        internal fun upgradeSchema(db: MailSql, old: Int, new: Int) {
+            // Additive migrations only; v1 is the first schema. v2: names of incoming attachments left out for size are kept in the message JSON
+            // under "omitted" (no table change). Older rows have no such key and read as an empty list, so every existing row is kept as it is.
+        }
     }
 
     private fun attDir(kind: String, id: String) = File(context.filesDir, "mail/$kind/${id.replace(Regex("[^A-Za-z0-9._-]"), "_")}")
@@ -56,7 +71,7 @@ class MailDb(private val context: Context) : SQLiteOpenHelper(context.applicatio
                 put("draft_id", item.draft.id); put("account_id", item.draft.accountId); put("state", item.state.name); put("detail", item.detail); put("attempts", item.attempts)
                 put("updated_ms", item.updatedMs); put("json", draftToJson("outbox", item.draft).toString())
             }
-            writableDatabase.insertWithOnConflict("outbox", null, v, SQLiteDatabase.CONFLICT_REPLACE)      // one atomic statement: no half-written state
+            writableDatabase.insertWithOnConflict("outbox", null, v, MAIL_CONFLICT_REPLACE)      // one atomic statement: no half-written state
         }
         override fun get(draftId: String): OutboxItem? = readableDatabase.query("outbox", null, "draft_id=?", arrayOf(draftId), null, null, null).use { if (it.moveToFirst()) row(it) else null }
         override fun all(): List<OutboxItem> = readableDatabase.query("outbox", null, null, null, null, null, "updated_ms ASC").use { c -> buildList { while (c.moveToNext()) add(row(c)) } }
@@ -64,12 +79,12 @@ class MailDb(private val context: Context) : SQLiteOpenHelper(context.applicatio
             c.getString(c.getColumnIndexOrThrow("detail")), c.getInt(c.getColumnIndexOrThrow("attempts")), c.getLong(c.getColumnIndexOrThrow("updated_ms")))
     }
 
-    fun saveDraft(d: Draft) { writableDatabase.insertWithOnConflict("drafts", null, ContentValues().apply { put("draft_id", d.id); put("account_id", d.accountId); put("updated_ms", System.currentTimeMillis()); put("json", draftToJson("drafts", d).toString()) }, SQLiteDatabase.CONFLICT_REPLACE) }
+    fun saveDraft(d: Draft) { writableDatabase.insertWithOnConflict("drafts", null, ContentValues().apply { put("draft_id", d.id); put("account_id", d.accountId); put("updated_ms", System.currentTimeMillis()); put("json", draftToJson("drafts", d).toString()) }, MAIL_CONFLICT_REPLACE) }
     fun drafts(): List<Draft> = readableDatabase.query("drafts", null, null, null, null, null, "updated_ms DESC").use { c -> buildList { while (c.moveToNext()) add(draftFromJson("drafts", JSONObject(c.getString(c.getColumnIndexOrThrow("json"))))) } }
     fun deleteDraft(id: String) { writableDatabase.delete("drafts", "draft_id=?", arrayOf(id)); attDir("drafts", id).deleteRecursively() }
 
     // ---------------------------------------------------------------------------------------------------------------------- accounts
-    fun saveAccount(a: StoredAccount) { writableDatabase.insertWithOnConflict("accounts", null, ContentValues().apply { put("id", a.id); put("json", a.toJson().toString()) }, SQLiteDatabase.CONFLICT_REPLACE) }
+    fun saveAccount(a: StoredAccount) { writableDatabase.insertWithOnConflict("accounts", null, ContentValues().apply { put("id", a.id); put("json", a.toJson().toString()) }, MAIL_CONFLICT_REPLACE) }
     fun accounts(): List<StoredAccount> = readableDatabase.query("accounts", null, null, null, null, null, "id").use { c -> buildList { while (c.moveToNext()) runCatching { add(StoredAccount.fromJson(JSONObject(c.getString(c.getColumnIndexOrThrow("json"))))) } } }
     fun deleteAccount(id: String) { writableDatabase.delete("accounts", "id=?", arrayOf(id)); writableDatabase.delete("messages", "account_id=?", arrayOf(id)); writableDatabase.delete("sync", "account_id=?", arrayOf(id)) }
 
@@ -83,8 +98,8 @@ class MailDb(private val context: Context) : SQLiteOpenHelper(context.applicatio
         try {
             if (resetFolder) db.delete("messages", "account_id=? AND folder=?", arrayOf(state.accountId, state.folder))
             msgs.forEach { m -> db.insertWithOnConflict("messages", null, ContentValues().apply {
-                put("account_id", m.accountId); put("folder", m.folder); put("uid", m.uid); put("thread_key", m.threadKey); put("date_ms", m.dateMs); put("seen", if (m.seen) 1 else 0); put("json", msgToJson(m).toString()) }, SQLiteDatabase.CONFLICT_REPLACE) }
-            db.insertWithOnConflict("sync", null, ContentValues().apply { put("account_id", state.accountId); put("folder", state.folder); put("uidvalidity", state.uidValidity); put("lastuid", state.lastUid) }, SQLiteDatabase.CONFLICT_REPLACE)
+                put("account_id", m.accountId); put("folder", m.folder); put("uid", m.uid); put("thread_key", m.threadKey); put("date_ms", m.dateMs); put("seen", if (m.seen) 1 else 0); put("json", msgToJson(m).toString()) }, MAIL_CONFLICT_REPLACE) }
+            db.insertWithOnConflict("sync", null, ContentValues().apply { put("account_id", state.accountId); put("folder", state.folder); put("uidvalidity", state.uidValidity); put("lastuid", state.lastUid) }, MAIL_CONFLICT_REPLACE)
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
     }

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Changed (encrypted mail cache, 20 December 2026)
+
+- The mail cache (victor_mail.db: accounts, cached mail, drafts, outbox, sync cursors) is now encrypted with SQLCipher, with its own random key wrapped by the Android Keystore key.
+- An older plaintext cache (schema v1 or v2) is migrated with all rows, including omitted attachment names. The plaintext file is deleted only after the encrypted copy opens and is verified.
+- A lost key moves the unreadable file aside instead of deleting it. A Keystore that does not answer locks the mail cache for that run and retries next start.
+- Backup and device-transfer rules exclude the mail database files. Settings shows a "Mail cache" encryption line.
+- Tests: MailStoreTest (6, JVM) and MailEncryptionInstrumentedTest (4, emulator). Not tested on a phone. Mail attachment files and the Matrix store are still not encrypted.
+
 ### Added (VictorLinux PC node coordination, 20 December 2026)
 
 - Roadmap item 5. PC side: pc/shim.py adds read-only GET /node (bearer token, contract victorlinux_node_v1) with node name, LLM readiness and approved models, TTS readiness and consented voice count, embeddings readiness and model, and a GPU summary when torch is already loaded. /status is unchanged.
