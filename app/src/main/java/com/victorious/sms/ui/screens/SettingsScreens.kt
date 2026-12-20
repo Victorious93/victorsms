@@ -88,6 +88,26 @@ internal fun sendHistoryProtectionLines(sms: ArchiveRuntime.Status?, mms: Archiv
     return out
 }
 
+/** The Settings lines about the mail cache (accounts, cached mail, drafts, outbox). */
+internal fun mailCacheProtectionLines(mail: ArchiveRuntime.Status?): List<String> {
+    if (mail == null) return listOf("Mail cache: checking…")
+    val out = ArrayList<String>()
+    when (mail.protection) {
+        ArchiveRuntime.Protection.ENCRYPTED -> out.add("Mail cache (accounts, cached mail, drafts, outbox): encrypted on this phone")
+        ArchiveRuntime.Protection.LOCKED -> {
+            out.add("Mail cache: locked right now")
+            out.add("The phone's key store did not answer, so mail is only kept in memory until VictorSMS restarts. Nothing was deleted.")
+        }
+        ArchiveRuntime.Protection.NOT_YET_ENCRYPTED -> {
+            out.add("Mail cache: not encrypted yet")
+            out.add("Encrypting did not finish (" + (mail.reason ?: "unknown reason") + "). Nothing was lost; VictorSMS tries again the next time it starts.")
+        }
+        ArchiveRuntime.Protection.TEST_PLAINTEXT -> out.add("Mail cache: not encrypted (test build)")
+    }
+    if (mail.keptUnreadable) out.add("An earlier copy of your mail cache could not be unlocked (the phone's key store was reset). It is kept on this phone, unread; mail is saved afresh.")
+    return out
+}
+
 @Composable
 fun SettingsScreen(onConnectedApps: () -> Unit, onPairedPhones: () -> Unit = {}, extra: List<Pair<String, () -> Unit>> = emptyList(), onBack: () -> Unit) {
     val ctx = LocalContext.current
@@ -101,6 +121,7 @@ fun SettingsScreen(onConnectedApps: () -> Unit, onPairedPhones: () -> Unit = {},
         var storage by remember { mutableStateOf<ArchiveRuntime.Status?>(null) }
         var filesKeyReplaced by remember { mutableStateOf(false) }
         var smsJournal by remember { mutableStateOf<ArchiveRuntime.Status?>(null) }
+        var mailCache by remember { mutableStateOf<ArchiveRuntime.Status?>(null) }
         var mmsJournal by remember { mutableStateOf<ArchiveRuntime.Status?>(null) }
         LaunchedEffect(Unit) {
             withContext(Dispatchers.IO) {
@@ -108,6 +129,7 @@ fun SettingsScreen(onConnectedApps: () -> Unit, onPairedPhones: () -> Unit = {},
                 mmsJournal = runCatching { com.victorious.sms.atrest.ProtectedJournals.open(ctx, com.victorious.sms.atrest.ProtectedJournals.Kind.MMS).status }.getOrNull()
                 storage = runCatching { ArchiveRuntime.protection(ctx) }.getOrNull()
                 filesKeyReplaced = AtRest.filesKeyWasReplaced(ctx)
+                mailCache = runCatching { com.victorious.sms.mail.MailStore.protection(ctx) }.getOrNull()
             }
         }
         storageProtectionLines(storage, filesKeyReplaced).forEachIndexed { i, line ->
@@ -117,6 +139,12 @@ fun SettingsScreen(onConnectedApps: () -> Unit, onPairedPhones: () -> Unit = {},
             )
         }
         sendHistoryProtectionLines(smsJournal, mmsJournal).forEachIndexed { i, line ->
+            Text(
+                line, color = if (i == 0) MaterialTheme.colorScheme.onBackground else Magenta, fontSize = if (i == 0) 14.sp else 12.sp,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+        mailCacheProtectionLines(mailCache).forEachIndexed { i, line ->
             Text(
                 line, color = if (i == 0) MaterialTheme.colorScheme.onBackground else Magenta, fontSize = if (i == 0) 14.sp else 12.sp,
                 modifier = Modifier.padding(top = 2.dp),
