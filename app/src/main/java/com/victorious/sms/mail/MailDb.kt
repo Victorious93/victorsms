@@ -43,13 +43,14 @@ class MailDb(private val context: Context) {
         }
     }
 
-    private fun attDir(kind: String, id: String) = File(context.filesDir, "mail/$kind/${id.replace(Regex("[^A-Za-z0-9._-]"), "_")}")
+    private val attFiles = MailAttachmentFiles(context)
+    private fun attDir(kind: String, id: String) = attFiles.dir(kind, id)
 
     // ---------------------------------------------------------------------------------------------- drafts (+ attachments as files)
     fun draftToJson(kind: String, d: Draft): JSONObject {
         val dir = attDir(kind, d.id).also { it.mkdirs() }
         val atts = JSONArray()
-        d.attachments.forEachIndexed { i, a -> val f = File(dir, "$i.bin"); f.writeBytes(a.bytes); atts.put(JSONObject().put("name", a.filename).put("mime", a.mime).put("file", f.name)) }
+        d.attachments.forEachIndexed { i, a -> val f = File(dir, "$i.bin"); attFiles.write(f, a.bytes); atts.put(JSONObject().put("name", a.filename).put("mime", a.mime).put("file", f.name)) }
         fun addrs(l: List<Addr>) = JSONArray(l.map { JSONObject().put("a", it.address).put("n", it.name ?: JSONObject.NULL) })
         return JSONObject().put("id", d.id).put("account", d.accountId).put("to", addrs(d.to)).put("cc", addrs(d.cc)).put("bcc", addrs(d.bcc))
             .put("subject", d.subject).put("body", d.body).put("irt", d.inReplyTo ?: JSONObject.NULL).put("refs", JSONArray(d.references))
@@ -59,7 +60,7 @@ class MailDb(private val context: Context) {
     fun draftFromJson(kind: String, o: JSONObject): Draft {
         fun addrs(a: JSONArray) = (0 until a.length()).map { a.getJSONObject(it).let { x -> Addr(x.getString("a"), x.optString("n").takeIf { n -> n.isNotEmpty() && n != "null" }) } }
         val dir = attDir(kind, o.getString("id")); val ja = o.getJSONArray("atts")
-        val atts = (0 until ja.length()).mapNotNull { i -> ja.getJSONObject(i).let { x -> File(dir, x.getString("file")).takeIf { it.exists() }?.let { f -> AttachmentData(x.getString("name"), x.getString("mime"), f.readBytes()) } } }
+        val atts = (0 until ja.length()).mapNotNull { i -> ja.getJSONObject(i).let { x -> File(dir, x.getString("file")).takeIf { it.exists() }?.let { f -> AttachmentData(x.getString("name"), x.getString("mime"), attFiles.read(f)) } ?: throw MailAttachmentUnreadableException(MailAttachmentFiles.MISSING) } }
         return Draft(o.getString("id"), o.getString("account"), addrs(o.getJSONArray("to")), addrs(o.getJSONArray("cc")), addrs(o.getJSONArray("bcc")), o.getString("subject"), o.getString("body"), atts,
             o.optString("irt").takeIf { it.isNotEmpty() && it != "null" }, o.getJSONArray("refs").let { r -> (0 until r.length()).map { r.getString(it) } }, o.optString("mid").takeIf { it.isNotEmpty() && it != "null" })
     }
@@ -75,12 +76,36 @@ class MailDb(private val context: Context) {
         }
         override fun get(draftId: String): OutboxItem? = readableDatabase.query("outbox", null, "draft_id=?", arrayOf(draftId), null, null, null).use { if (it.moveToFirst()) row(it) else null }
         override fun all(): List<OutboxItem> = readableDatabase.query("outbox", null, null, null, null, null, "updated_ms ASC").use { c -> buildList { while (c.moveToNext()) add(row(c)) } }
-        private fun row(c: android.database.Cursor) = OutboxItem(draftFromJson("outbox", JSONObject(c.getString(c.getColumnIndexOrThrow("json")))), OutState.valueOf(c.getString(c.getColumnIndexOrThrow("state"))),
+        /**
+         * Reads one row. An attachment that cannot be unlocked is never sent without it: a QUEUED item becomes FAILED with a plain
+         * reason (the owner can discard it), and any other state is shown with that reason. Nothing is deleted.
+         */
+        private fun row(c: android.database.Cursor): OutboxItem = try {
+            readRow(c)
+        } catch (e: MailAttachmentUnreadableException) {
+            val id = c.getString(c.getColumnIndexOrThrow("draft_id"))
+            val state = OutState.valueOf(c.getString(c.getColumnIndexOrThrow("state")))
+            val reason = e.message ?: "attachment cannot be unlocked"
+            // A QUEUED item is changed to FAILED so it is never sent without its attachment. An UNCERTAIN item is shown as FAILED
+            // (so "Send again anyway" is not offered) but stays stored as it was. Nothing is deleted.
+            val stop = state == OutState.QUEUED
+            if (stop) writableDatabase.execSQL("UPDATE outbox SET state=?, detail=? WHERE draft_id=? AND state=?", arrayOf<Any?>(OutState.FAILED.name, reason, id, OutState.QUEUED.name))
+            val subj = runCatching { JSONObject(c.getString(c.getColumnIndexOrThrow("json"))).optString("subject") }.getOrDefault("")
+            OutboxItem(Draft(id, c.getString(c.getColumnIndexOrThrow("account_id")), emptyList(), emptyList(), emptyList(), subj, "", emptyList(), null, emptyList(), null),
+                if (stop || state == OutState.UNCERTAIN) OutState.FAILED else state, reason, c.getInt(c.getColumnIndexOrThrow("attempts")), c.getLong(c.getColumnIndexOrThrow("updated_ms")))
+        }
+
+        private fun readRow(c: android.database.Cursor) = OutboxItem(draftFromJson("outbox", JSONObject(c.getString(c.getColumnIndexOrThrow("json")))), OutState.valueOf(c.getString(c.getColumnIndexOrThrow("state"))),
             c.getString(c.getColumnIndexOrThrow("detail")), c.getInt(c.getColumnIndexOrThrow("attempts")), c.getLong(c.getColumnIndexOrThrow("updated_ms")))
     }
 
     fun saveDraft(d: Draft) { writableDatabase.insertWithOnConflict("drafts", null, ContentValues().apply { put("draft_id", d.id); put("account_id", d.accountId); put("updated_ms", System.currentTimeMillis()); put("json", draftToJson("drafts", d).toString()) }, MAIL_CONFLICT_REPLACE) }
     fun drafts(): List<Draft> = readableDatabase.query("drafts", null, null, null, null, null, "updated_ms DESC").use { c -> buildList { while (c.moveToNext()) add(draftFromJson("drafts", JSONObject(c.getString(c.getColumnIndexOrThrow("json"))))) } }
+
+    /** Why a saved draft cannot be opened right now (an attachment that cannot be unlocked), or null. Reads only. */
+    fun draftProblem(id: String): String? = readableDatabase.query("drafts", arrayOf("json"), "draft_id=?", arrayOf(id), null, null, null).use { c ->
+        if (!c.moveToFirst()) null else try { draftFromJson("drafts", JSONObject(c.getString(0))); null } catch (e: MailAttachmentUnreadableException) { e.message }
+    }
     fun deleteDraft(id: String) { writableDatabase.delete("drafts", "draft_id=?", arrayOf(id)); attDir("drafts", id).deleteRecursively() }
 
     // ---------------------------------------------------------------------------------------------------------------------- accounts

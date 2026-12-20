@@ -709,3 +709,10 @@ The mail cache (accounts, cached mail, drafts, outbox) is encrypted on this phon
 Settings shows "Mail cache: ..." next to the stored messages and send history lines. If the phone's key store was reset, an earlier copy that cannot be unlocked is kept on the phone, not deleted. If the key store does not answer, mail is kept only in memory until VictorSMS restarts, and nothing is deleted.
 
 Mail attachment files saved for drafts and the outbox are not encrypted yet.
+
+
+## Encrypted mail attachments
+
+Attachments saved with mail drafts and outbox messages are encrypted on this phone. Attachments saved by older versions are converted when the app starts or when the draft is opened.
+
+If the phone's key store was reset, an attachment that can no longer be unlocked is kept on the phone, moved aside, not deleted. The message is not sent without it: a waiting outbox message is marked failed with a note, and you can discard it. If the key store does not answer for a moment, nothing is changed and you can try again later.

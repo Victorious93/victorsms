@@ -78,5 +78,5 @@ class MailRepository private constructor(private val context: Context) {
     fun recoverOnStart() = outbox.recoverAfterRestart()
 
     companion object { @Volatile private var inst: MailRepository? = null
-        fun get(c: Context) = inst ?: synchronized(this) { inst ?: MailRepository(c.applicationContext).also { inst = it; it.recoverOnStart() } } }
+        fun get(c: Context) = inst ?: synchronized(this) { inst ?: MailRepository(c.applicationContext).also { inst = it; runCatching { it.recoverOnStart() }; it } } }
 }
