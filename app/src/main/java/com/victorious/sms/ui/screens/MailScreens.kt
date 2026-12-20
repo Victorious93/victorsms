@@ -32,6 +32,7 @@ import com.victorious.sms.mail.ReceivedAttachments
 import com.victorious.sms.mail.MailRepository
 import com.victorious.sms.mail.OAuthRegistry
 import com.victorious.sms.mail.StoredAccount
+import com.victorious.sms.ui.theme.Charcoal
 import com.victorious.sms.ui.theme.CharcoalSurface
 import com.victorious.sms.ui.theme.Cyan
 import com.victorious.sms.ui.theme.Magenta
@@ -174,6 +175,11 @@ fun MailThreadScreen(accountId: String, threadKey: String, onReply: (mode: Strin
                                 }
                             }
                         }
+                        OmittedAttachments.readerNotice(m.omittedAttachments).takeIf { it.isNotEmpty() }?.let { lines ->
+                            Column(Modifier.fillMaxWidth().padding(top = 6.dp).background(Charcoal, RoundedCornerShape(8.dp)).padding(8.dp)) {
+                                lines.forEachIndexed { i, line -> Text(line, color = if (i == 0) Magenta else Cyan, fontSize = 12.sp) }
+                            }
+                        }
                         Row { listOf("reply" to "Reply", "replyall" to "Reply all", "forward" to "Forward").forEach { (k, l) -> TextButton(onClick = { onReply(k, "${m.folder}/${m.uid}") }) { Text(l, color = Cyan) } } }
                     }
                 }
@@ -224,6 +230,9 @@ fun MailComposeScreen(accountId: String, mode: String, ref: String, sharedUris: 
             Text("From:", color = Cyan, fontSize = 12.sp)
             stored.forEach { a -> Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { acctId = a.id }) { RadioButton(acctId == a.id, { acctId = a.id }); Text("${a.displayName} <${a.address}>", color = MaterialTheme.colorScheme.onBackground) } }
             if (stored.isEmpty()) Text("Add an email account first (Settings → Email accounts).", color = Magenta)
+            if (mode == "forward") OmittedAttachments.forwardWarning(mode, parent?.omittedAttachments.orEmpty())?.let { warning ->
+                Text(warning, color = Magenta, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().background(CharcoalSurface, RoundedCornerShape(8.dp)).padding(8.dp))
+            }
             OutlinedTextField(to, { to = it }, label = { Text("To") }, modifier = Modifier.fillMaxWidth()); OutlinedTextField(cc, { cc = it }, label = { Text("Cc") }, modifier = Modifier.fillMaxWidth()); OutlinedTextField(bcc, { bcc = it }, label = { Text("Bcc") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(subject, { subject = it }, label = { Text("Subject") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(body, { body = it }, label = { Text("Message") }, minLines = 6, modifier = Modifier.fillMaxWidth())
