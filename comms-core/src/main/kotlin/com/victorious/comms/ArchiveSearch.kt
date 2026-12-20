@@ -194,6 +194,46 @@ class ArchiveSearch(private val archive: Archive, private val semantic: Semantic
         return SearchPage(hits.take(max(1, limit)), rows.size >= candidateLimit, terms.flatMap { it.alternatives }.distinct())
     }
 
+    /**
+     * The newest messages that pass [filter], for search by meaning. Returns at most [limit] and says whether more existed.
+     * Bodies are handed to the caller only; nothing is logged or stored.
+     */
+    fun candidates(filter: SearchFilter = SearchFilter(), limit: Int = SEMANTIC_SCAN): Pair<List<SemanticCandidate>, Boolean> {
+        val where = StringBuilder("1 = 1")
+        val args = ArrayList<Any?>()
+        applyFilter(filter, where, args)
+        args.add(limit + 1)
+        val rows = db.rows(
+            """SELECT m.id, m.body FROM messages m JOIN conversations c ON c.id = m.conversation
+               WHERE ${where} ORDER BY m.ts DESC, m.id DESC LIMIT ?""",
+            *args.toTypedArray(),
+        )
+        val more = rows.size > limit
+        return rows.take(limit).map { SemanticCandidate(it.long("id"), it.str("body")) }.filter { it.body.isNotBlank() } to more
+    }
+
+    /** Hits for specific message ids (used for results found by meaning only), with the same fields as keyword hits. */
+    fun hitsByIds(ids: List<Long>, query: String): List<SearchHit> {
+        if (ids.isEmpty()) return emptyList()
+        val words = SearchText.tokens(query.take(MAX_QUERY_CHARS)).map { it.folded }.toSet()
+        val rows = db.rows(
+            """SELECT m.id, m.conversation, m.direction, m.body, m.ts, m.origin, m.author, COALESCE(p.display,'') AS sender_name,
+                c.title AS title, c.provider AS provider
+               FROM messages m JOIN conversations c ON c.id = m.conversation LEFT JOIN participants p ON p.id = m.sender
+               WHERE m.id IN (${ids.joinToString(",") { "?" }})""",
+            *ids.toTypedArray(),
+        )
+        val byId = rows.associateBy { it.long("id") }
+        return ids.mapNotNull { id ->
+            val r = byId[id] ?: return@mapNotNull null
+            SearchHit(
+                id, r.long("conversation"), r.str("title"), r.str("provider"), Direction.fromDb(r.str("direction")),
+                r.str("sender_name"), r.long("ts"), r.str("origin"), r.str("author"), 0.0,
+                Snippets.build(r.str("body"), { tok -> tok in words }),
+            )
+        }
+    }
+
     private fun parseTerms(query: String, prefixLast: Boolean): List<QueryTerm> {
         val words = SearchText.tokens(query.take(MAX_QUERY_CHARS)).map { it.folded }.filter { it.codePointCount(0, it.length) >= 2 && it.length <= MAX_TERM_CHARS }
             .distinct().take(MAX_TERMS)
@@ -242,6 +282,7 @@ class ArchiveSearch(private val archive: Archive, private val semantic: Semantic
         const val MAX_TERMS = 8
         const val MAX_TERM_CHARS = 64
         const val MAX_RELATED = 6
+        const val SEMANTIC_SCAN = 1_500
         const val CANDIDATES = 400
         const val CANDIDATES_GROUPED = 800
         private const val K1 = 1.2
