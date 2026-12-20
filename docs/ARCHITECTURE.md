@@ -824,3 +824,17 @@ Android:
 - The card shows LLM drafting, TTS voice notes (consented voice count), Embeddings (search by meaning), Model center / approved model, and the Draft queue.
 - Draft queue: count of desktop drafts waiting for the owner's decision and the time until the first expires. Drafts do not store an arrival time, so the earliest expiry is used. Never bodies, subjects, recipients or numbers. Reading it does not approve, decline or send anything.
 - EXTERNAL_NODE node.status.get / sms.status gain one additive domain, draft_queue (state ok, waiting or unknown; detail is the same count text). External control stays off by default and no new ops are added.
+
+
+## Encrypted mail cache (SQLCipher, 20 December 2026)
+
+Status: built, JVM-tested (MailStoreTest, 6 tests, cipher double) and covered by an emulator test (MailEncryptionInstrumentedTest, real SQLCipher and Keystore). Not tested on a phone.
+
+- victor_mail.db (accounts, cached mail, drafts, outbox, sync cursors) is now opened through mail/MailStore.kt. On a phone it is a SQLCipher database, victor_mail-encrypted.db, with its own random 256-bit key (mail_db.key) wrapped by the same Android Keystore key as the archive (not tied to user authentication, so background mail sync works while locked).
+- MailDb keeps its API. It talks to a small interface (mail/MailSql.kt) with a platform SQLite version and a SQLCipher version.
+- Migration of an older plaintext cache (schema v1 or v2, including the omitted attachment names) uses the same ArchiveDbOpener as the archive: export to a temporary encrypted file, compare row counts and schema version, atomic rename, open the final encrypted file, and only then delete the plaintext file. If migration fails, the plaintext cache stays in use and the next start tries again.
+- Key lost (Keystore reset, restore onto another phone): the unreadable encrypted file is moved to no_backup/unreadable_mail, never deleted, and a new empty encrypted cache starts. Settings says so.
+- Keystore temporarily unavailable: the mail cache is locked for this run (a temporary in-memory database), nothing on disk is touched, and the next start tries again.
+- Backups: the mail database files are excluded in backup_rules.xml and data_extraction_rules.xml. The wrapped key is in no_backup.
+- Settings shows a "Mail cache" line next to the stored-messages and send-history lines.
+- Still not encrypted: mail attachment files under files/mail (draft and outbox attachments), and the Matrix store (encrypting it means deleting it and logging in again, which needs Don's OK).

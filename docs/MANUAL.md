@@ -700,3 +700,12 @@ Tap **Check PC node** to see whether your PC can draft (LLM), make voice notes (
 - An older PC service without the new status answer is read through its older status, with less detail.
 - This only reads status. It never sends, approves or declines a draft.
 - Needs the updated pc/shim.py on the PC for full detail.
+
+
+## Encrypted mail cache
+
+The mail cache (accounts, cached mail, drafts, outbox) is encrypted on this phone. An older unencrypted cache is converted the first time this version opens it, and the old file is removed only after the encrypted copy has been checked.
+
+Settings shows "Mail cache: ..." next to the stored messages and send history lines. If the phone's key store was reset, an earlier copy that cannot be unlocked is kept on the phone, not deleted. If the key store does not answer, mail is kept only in memory until VictorSMS restarts, and nothing is deleted.
+
+Mail attachment files saved for drafts and the outbox are not encrypted yet.
