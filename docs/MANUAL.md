@@ -547,6 +547,16 @@ Below the stored-messages line, **Settings** also shows **Send history (texts an
 - Phone call audio is still not bridged: a call placed through another paired phone happens on that phone.
 - Voice notes still need a voice you registered as your own or one whose owner agreed. Nothing here sends by itself, and a remote app cannot send a voice note.
 
+### Translate a message or a draft (built, not device-tested)
+
+Translation runs on your own PC, through the same PC LLM URL that drafting uses (Settings, Assistant & persona). There is no online translation service.
+
+- **A received or sent text:** tap the text bubble, then tap **Translate**. In an MMS, tap **Translate** under the bubble. In a Matrix room, tap the message and then **Translate** in the row that opens.
+- **The box that opens:** choose a language (or type another under **Other language** and tap **Use**), then tap **Translate**. Nothing leaves the phone until you tap Translate. The translation appears with a **Copy** button. The language you used becomes the default for next time (English at first).
+- **Your draft:** with text in the compose box, tap **Translate** in the assistant row above it. After the translation appears, tap **Use in composer** to put it in the compose box. It is not sent; you review it and tap Send as usual.
+- Translations are kept only while the box is open and are not saved.
+- If no PC is set up, or the PC cannot be reached, the box says so. Texts longer than 4,000 characters are not translated.
+
 ### Search saved messages (built, not device-tested)
 Settings → **Search saved messages** (or *Saved conversations* → **Search all**). Type at least two letters; results appear as you type, best match first, each with the conversation, who wrote it, the date and a short piece of the message with your words highlighted. Tap a result to open that conversation at that message, outlined in cyan. The last word you type also matches the start of longer words ("dinn" finds "dinner"); capitals and accents do not matter.
 
