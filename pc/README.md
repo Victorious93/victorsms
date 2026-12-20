@@ -110,3 +110,7 @@ Tests: `cd pc && python3 -m unittest test_voice_shim`.
 ## Personal texting model
 
 See [Night School](persona/README.md) for local training, evaluation and rollback. It uses a separate virtual environment and does not alter the Ollama service.
+
+## PC node status (victorlinux_node_v1)
+
+GET /node (same bearer token as /status) returns read-only node and capability status: LLM, TTS with consented voice count, embeddings, GPU summary when torch is already loaded. Optional VSMS_NODE_NAME sets the node name (default victorlinux-pc). It never lists voice ids, paths or tokens.

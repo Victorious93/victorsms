@@ -316,3 +316,86 @@ async def embed(request: Request):
     if len({len(v) for v in vectors}) != 1:
         raise HTTPException(502, "embedding service returned vectors of different sizes")
     return {"model": EMBED_MODEL, "embeddings": vectors}
+
+
+# ---------------------------------------------------------------------------
+# VictorLinux PC node status (contract victorlinux_node_v1). Read-only, bearer-gated like /status.
+# Additive: /status keeps every existing field. Counts, booleans and model names only:
+# never voice ids/labels, consent notes, tokens, paths or message text.
+# ---------------------------------------------------------------------------
+NODE_CONTRACT = "victorlinux_node_v1"
+NODE_NAME = re.sub(r"[^A-Za-z0-9._-]", "", os.environ.get("VSMS_NODE_NAME", "victorlinux-pc"))[:64] or "victorlinux-pc"
+NODE_ROLE = "victorlinux-pc"
+
+
+async def _ollama_installed_names() -> list[str] | None:
+    """Installed Ollama model names, or None when Ollama is unreachable."""
+    try:
+        async with httpx.AsyncClient(timeout=3, trust_env=False) as client:
+            r = await client.get(OLLAMA_URL + "/api/tags")
+            if r.status_code != 200:
+                return None
+            rows = r.json().get("models", [])
+            if not isinstance(rows, list):
+                return None
+            return [m.get("name", "") for m in rows if isinstance(m, dict) and isinstance(m.get("name", ""), str)]
+    except Exception:
+        return None
+
+
+def _installed(names: list[str], model: str) -> bool:
+    return any(n == model or n.split(":latest")[0] == model for n in names)
+
+
+def _tts_installed() -> bool:
+    import importlib.util
+    try:
+        return importlib.util.find_spec("chatterbox") is not None
+    except Exception:
+        return False
+
+
+def _gpu_summary() -> dict:
+    """Only looks at torch if it is already loaded (TTS used this session); never loads it, never runs tools."""
+    import sys
+    torch = sys.modules.get("torch")
+    if torch is None:
+        return {"checked": False, "available": None, "backend": None}
+    try:
+        available = bool(torch.cuda.is_available())
+        backend = "rocm" if getattr(getattr(torch, "version", None), "hip", None) else ("cuda" if available else "cpu")
+        return {"checked": True, "available": available, "backend": backend}
+    except Exception:
+        return {"checked": False, "available": None, "backend": None}
+
+
+async def node_snapshot() -> dict:
+    names = await _ollama_installed_names()
+    reachable = names is not None
+    names = names or []
+    approved = sorted({m for m in DRAFT_MODELS if _installed(names, m)})
+    default_present = _installed(names, DEFAULT_MODEL)
+    embed_on = embed_configured()
+    embed_installed = embed_on and _installed(names, EMBED_MODEL)
+    tts_pkg = _tts_installed()
+    return {
+        "contract": NODE_CONTRACT,
+        "protocol": {"major": 1, "minor": 0},
+        "node": {"role": NODE_ROLE, "name": NODE_NAME},
+        "services": {
+            "llm": {"reachable": reachable, "ready": reachable and (bool(approved) or default_present),
+                    "default_model": DEFAULT_MODEL, "default_model_present": default_present,
+                    "approved_models": approved, "approved_count": len(approved)},
+            "tts": {"installed": tts_pkg, "loaded": tts.model is not None,
+                    "device": tts.device if tts.device in ("cuda", "cpu") else None,
+                    "ready": tts_pkg and tts.error is None, "consented_voices": len(list_consented())},
+            "embeddings": {"enabled": embed_on, "model": EMBED_MODEL if embed_on else None,
+                           "model_installed": embed_installed, "ready": embed_installed and reachable},
+        },
+        "gpu": _gpu_summary(),
+    }
+
+
+@app.get("/node", dependencies=[Depends(require_auth)])
+async def node():
+    return await node_snapshot()

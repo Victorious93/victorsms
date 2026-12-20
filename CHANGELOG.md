@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added (VictorLinux PC node coordination, 20 December 2026)
+
+- Roadmap item 5. PC side: pc/shim.py adds read-only GET /node (bearer token, contract victorlinux_node_v1) with node name, LLM readiness and approved models, TTS readiness and consented voice count, embeddings readiness and model, and a GPU summary when torch is already loaded. /status is unchanged.
+- Android: Settings, Assistant & persona gets a **PC node status** card. **Check PC node** checks the configured PC and up to 5 other addresses you type, only on tap, and shows badges for LLM drafting, TTS voice notes, embeddings, approved model and the draft queue (count and time until the first draft expires).
+- EXTERNAL_NODE node.status.get / sms.status add a read-only draft_queue domain (count and time only). External control stays off by default; no new ops.
+- Tests: PcNodeStatusTest (10, JVM) and pc/test_node.py (9, Python). Not tested on a phone or a live PC.
+
 ### Added (search by meaning on the PC, 20 December 2026)
 
 - Roadmap item 6, last piece. The Search saved messages screen gets a switch **Search by meaning on PC (beta)**, off by default, and a button **Search by meaning now**. It sends your search words and the text of saved messages that match the filters to your own PC, which compares their meaning; the results are merged with the keyword results. Nothing is sent while typing or in the background, and nothing goes to an online service.
