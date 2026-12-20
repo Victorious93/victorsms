@@ -87,11 +87,11 @@ class NodeStatusTest {
         assertEquals(1_700_000_000_000L, json.getLong("updatedAtMs"))
         val domains = json.getJSONArray("domains")
         val names = (0 until domains.length()).map { domains.getJSONObject(it).getString("name") }
-        assertEquals(listOf("sms", "node_health"), names)
+        assertEquals(listOf("sms", "node_health", "draft_queue"), names)
         for (i in 0 until domains.length()) {
             val d = domains.getJSONObject(i)
             assertTrue(d.keys().asSequence().all { it in setOf("name", "state", "detail") })
-            assertTrue(d.getString("state") in setOf("ok", "degraded", "down"))
+            assertTrue(d.getString("state") in setOf("ok", "degraded", "down", "waiting", "unknown"))
         }
     }
 

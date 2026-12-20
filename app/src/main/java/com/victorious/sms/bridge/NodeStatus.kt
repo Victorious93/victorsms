@@ -114,8 +114,21 @@ class NodeStatusProvider(
             packageName = context.packageName,
             connectionClass = "EXTERNAL_NODE",
             updatedAtMs = nowMs,
-            domains = listOf(smsDomain(), StatusDomain("node_health", "ok")),
+            domains = listOf(smsDomain(), StatusDomain("node_health", "ok"), draftQueueDomain()),
         )
+
+    /**
+     * Desktop drafts waiting for the owner's decision: a count and how long until the first one expires.
+     * Read-only. Never draft ids, bodies, subjects, recipients, numbers or the calling app.
+     */
+    private fun draftQueueDomain(): StatusDomain = try {
+        DraftReview.ensureLoaded(context)
+        val now = System.currentTimeMillis()
+        val q = com.victorious.sms.assist.DraftQueueSummary.current(now)
+        StatusDomain("draft_queue", if (q.pending > 0) "waiting" else "ok", q.text(now))
+    } catch (_: Exception) {
+        StatusDomain("draft_queue", "unknown", "draft queue could not be read")
+    }
 
     /** Ready to deliver, not authorization. */
     private fun smsDomain(): StatusDomain {

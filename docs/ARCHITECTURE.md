@@ -803,3 +803,24 @@ files on opening the panel. Only the user can export to a document provider.
 The 16-hex prefix matches existing PC display tags and grants no authority.
 Selection still requires an entry returned by the configured PC service.
 No new Android permissions, inference backend or send path.
+
+
+## VictorLinux PC node coordination (contract victorlinux_node_v1, 20 December 2026)
+
+Status: built and tested with Python (pc/test_node.py) and JVM/Robolectric (PcNodeStatusTest). Not tested on a phone or against a live VictorLinux PC.
+
+Existing contracts checked: droidcommand-AI's docs/COMMUNICATIONS_REMAINING_WORK.md lists "VictorLinux coordination" as an open P1 checklist item with no schema. VictorLinux publishes a fleet protocol v1 (enroll, heartbeat, assignment, draft_deliver_*, draft_status) between its coordinator and workers, and docs/pc-node.md describes mesh peers via victor-node. Neither defines a PC node status or discovery answer for VictorSMS's PC shim. So VictorSMS defines an additive contract, victorlinux_node_v1, on top of the existing shim bearer-token endpoints. VictorLinux-side wiring (for example VictorLinux calling GET /node, or listing mesh peers for the phone) is still open.
+
+PC side (pc/shim.py):
+- GET /node, same bearer token as /status. Read-only. Returns contract "victorlinux_node_v1", protocol {major 1, minor 0}, node {role "victorlinux-pc", name (VSMS_NODE_NAME, default victorlinux-pc, letters/digits/._- only)}, services.llm {reachable, ready, default_model, default_model_present, approved_models, approved_count}, services.tts {installed, loaded, device, ready, consented_voices}, services.embeddings {enabled, model, model_installed, ready}, gpu {checked, available, backend}.
+- Counts, booleans and model names only. No voice ids or labels, consent notes, tokens, file paths or message text.
+- GPU is read only if torch is already loaded by TTS in this process; torch is never loaded and no tool is run just for status.
+- /status is unchanged.
+- The shim never probes other machines.
+
+Android:
+- assist/PcNodeStatus.kt parses /node, maps the older /status answer when /node is missing (404), validates addresses (http/https, no user info, query or fragment), and builds the draft queue summary.
+- PcNodeProbe runs only when the owner taps "Check PC node" in Settings, Assistant & persona. It checks the configured PC LLM URL, then up to 5 owner-entered addresses. The saved PC token is sent only to the configured PC URL. No background checks, no port scanning, no cloud fallback, no redirects.
+- The card shows LLM drafting, TTS voice notes (consented voice count), Embeddings (search by meaning), Model center / approved model, and the Draft queue.
+- Draft queue: count of desktop drafts waiting for the owner's decision and the time until the first expires. Drafts do not store an arrival time, so the earliest expiry is used. Never bodies, subjects, recipients or numbers. Reading it does not approve, decline or send anything.
+- EXTERNAL_NODE node.status.get / sms.status gain one additive domain, draft_queue (state ok, waiting or unknown; detail is the same count text). External control stays off by default and no new ops are added.

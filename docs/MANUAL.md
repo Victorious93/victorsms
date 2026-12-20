@@ -689,3 +689,14 @@ configured VictorSMS service to list approved models. If a local tag has the
 matching fingerprint prefix, you can select that PC entry from the catalog.
 Selecting a PC model changes future drafts. A phone download alone never
 changes drafting, enables on-device inference, trains an adapter or sends SMS.
+
+
+## PC node status (Settings, Assistant & persona)
+
+Tap **Check PC node** to see whether your PC can draft (LLM), make voice notes (TTS, with the number of consented voices), search by meaning (embeddings) and which approved models it has. It also shows how many drafts from your PC are waiting for your review.
+
+- It checks the PC LLM URL you set, plus any other addresses you type under "Other PC addresses to check". It only checks when you tap the button. It never scans your network and never checks in the background.
+- Your PC token is sent only to the PC LLM URL you set. Another address that asks for a token is shown as needing its token.
+- An older PC service without the new status answer is read through its older status, with less detail.
+- This only reads status. It never sends, approves or declines a draft.
+- Needs the updated pc/shim.py on the PC for full detail.

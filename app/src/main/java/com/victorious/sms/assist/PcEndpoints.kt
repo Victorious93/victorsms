@@ -30,6 +30,8 @@ class PcSettings(context: Context) {
     }
 
     /** TTS / voice-clone endpoint, e.g. a Chatterbox wrapper: POST {"text","voice"} -> audio bytes */
+    /** Owner-entered extra PC addresses (one per line) checked only when the owner taps "Check PC node". */
+    var nodeCandidates: String get() = p.getString("nodeCandidates", "").orEmpty(); set(v) = p.edit().putString("nodeCandidates", v.take(1200)).apply()
     var ttsUrl: String get() = p.getString("ttsUrl", "").orEmpty(); set(v) = p.edit().putString("ttsUrl", v.trim()).apply()
 
     private val secret by lazy {
