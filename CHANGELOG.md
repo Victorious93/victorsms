@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Changed (encrypted mail attachment files, 20 December 2026)
+
+- Draft and outbox attachment files under files/mail are encrypted at rest with the Keystore-wrapped AES-GCM file encryption. They are decrypted in memory when read; nothing decrypted is written to disk.
+- Older plaintext attachment files still read and are encrypted in place after a verified write, also at app start.
+- After a key store reset, an unreadable attachment is moved aside, never deleted, and the outbox item is not sent without it.
+- files/mail is excluded from backup and device transfer.
+- Tests: MailAttachmentFilesTest (8, JVM) and MailAttachmentEncryptionInstrumentedTest (3, emulator). Not tested on a phone.
+
 ### Changed (encrypted mail cache, 20 December 2026)
 
 - The mail cache (victor_mail.db: accounts, cached mail, drafts, outbox, sync cursors) is now encrypted with SQLCipher, with its own random key wrapped by the Android Keystore key.
