@@ -16,6 +16,8 @@ class VictorApp : Application() {
         Thread { runCatching { com.victorious.sms.sms.FollowUpReminders.arm(this) } }.start()
         // Encrypt persona files, the voice list and import originals that older versions saved in plaintext (once; idempotent).
         if (!com.victorious.sms.atrest.AtRest.isRobolectric) Thread { runCatching { com.victorious.sms.atrest.AtRest.protectLegacyFiles(this) } }.start()
+        // Encrypt draft and outbox mail attachment files that older versions saved in plaintext (idempotent).
+        if (!com.victorious.sms.atrest.AtRest.isRobolectric) Thread { runCatching { com.victorious.sms.mail.MailAttachmentFiles(this).protectLegacy() } }.start()
         // Open (and, once, migrate) the encrypted SMS/MMS send journals now rather than at the first send; remove leftover decrypted voice-note copies.
         if (!com.victorious.sms.atrest.AtRest.isRobolectric) Thread {
             runCatching { com.victorious.sms.atrest.ProtectedJournals.open(this, com.victorious.sms.atrest.ProtectedJournals.Kind.SMS) }
