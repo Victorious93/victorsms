@@ -60,7 +60,7 @@ data class MailMessage(
     val accountId: String, val folder: String, val uid: Long, val messageId: String?, val inReplyTo: String?, val references: List<String>,
     val from: List<Addr>, val replyTo: List<Addr>, val to: List<Addr>, val cc: List<Addr>, val subject: String, val dateMs: Long,
     val text: String?, val html: String?, val attachments: List<AttachmentData>, val seen: Boolean,
-    /** Names of incoming attachments left out because they were over [MAX_ATTACHMENT_BYTES]; not stored. */
+    /** Names of incoming attachments left out because they were over [MAX_ATTACHMENT_BYTES]; stored in the app mail cache (cleaned). */
     val omittedAttachments: List<String> = emptyList(),
 ) { val threadKey: String get() = Threading.key(this) }
 
