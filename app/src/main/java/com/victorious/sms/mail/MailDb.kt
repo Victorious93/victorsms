@@ -14,7 +14,7 @@ import java.io.File
  * inbox never touches them. Schema is versioned: onUpgrade only ever ADDS; user data (accounts, cached mail, drafts, outbox, cursors) survives.
  * Attachment bytes live in files (SQLite cursor windows cap rows at ~2 MB); passwords/tokens are NOT here (see [MailSecrets]).
  */
-class MailDb(private val context: Context) : SQLiteOpenHelper(context.applicationContext, "victor_mail.db", null, 1) {
+class MailDb(private val context: Context) : SQLiteOpenHelper(context.applicationContext, "victor_mail.db", null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE accounts(id TEXT PRIMARY KEY, json TEXT NOT NULL)")
         db.execSQL("""CREATE TABLE messages(account_id TEXT, folder TEXT, uid INTEGER, thread_key TEXT, date_ms INTEGER, seen INTEGER, json TEXT NOT NULL, PRIMARY KEY(account_id, folder, uid))""")
@@ -23,7 +23,10 @@ class MailDb(private val context: Context) : SQLiteOpenHelper(context.applicatio
         db.execSQL("CREATE TABLE outbox(draft_id TEXT PRIMARY KEY, account_id TEXT, state TEXT, detail TEXT, attempts INTEGER, updated_ms INTEGER, json TEXT NOT NULL)")
         db.execSQL("CREATE TABLE drafts(draft_id TEXT PRIMARY KEY, account_id TEXT, updated_ms INTEGER, json TEXT NOT NULL)")
     }
-    override fun onUpgrade(db: SQLiteDatabase, old: Int, new: Int) { /* additive migrations only; v1 is the first schema */ }
+    override fun onUpgrade(db: SQLiteDatabase, old: Int, new: Int) {
+        // Additive migrations only; v1 is the first schema. v2: names of incoming attachments left out for size are kept in the message JSON
+        // under "omitted" (no table change). Older rows have no such key and read as an empty list, so every existing row is kept as it is.
+    }
 
     private fun attDir(kind: String, id: String) = File(context.filesDir, "mail/$kind/${id.replace(Regex("[^A-Za-z0-9._-]"), "_")}")
 
@@ -99,13 +102,15 @@ class MailDb(private val context: Context) : SQLiteOpenHelper(context.applicatio
         // attachment bytes are not cached in SQLite: re-fetched on demand
         return JSONObject().put("mid", m.messageId ?: JSONObject.NULL).put("irt", m.inReplyTo ?: JSONObject.NULL).put("refs", JSONArray(m.references)).put("from", addrs(m.from)).put("rt", addrs(m.replyTo))
             .put("to", addrs(m.to)).put("cc", addrs(m.cc)).put("subject", m.subject).put("text", m.text ?: JSONObject.NULL).put("html", m.html ?: JSONObject.NULL)
-            .put("atts", JSONArray(m.attachments.map { JSONObject().put("name", it.filename).put("mime", it.mime).put("size", it.bytes.size) })).put("date", m.dateMs).put("account", m.accountId).put("folder", m.folder).put("uid", m.uid)
+            .put("atts", JSONArray(m.attachments.map { JSONObject().put("name", it.filename).put("mime", it.mime).put("size", it.bytes.size) }))
+            .put("omitted", JSONArray(OmittedAttachments.clean(m.omittedAttachments))).put("date", m.dateMs).put("account", m.accountId).put("folder", m.folder).put("uid", m.uid)
     }
 
     private fun msgFromJson(o: JSONObject, seen: Boolean): MailMessage {
         fun addrs(a: JSONArray) = (0 until a.length()).map { a.getJSONObject(it).let { x -> Addr(x.getString("a"), x.optString("n").takeIf { n -> n.isNotEmpty() && n != "null" }) } }
         fun s(k: String) = o.optString(k).takeIf { it.isNotEmpty() && it != "null" }
         return MailMessage(o.getString("account"), o.getString("folder"), o.getLong("uid"), s("mid"), s("irt"), o.getJSONArray("refs").let { r -> (0 until r.length()).map { r.getString(it) } },
-            addrs(o.getJSONArray("from")), addrs(o.getJSONArray("rt")), addrs(o.getJSONArray("to")), addrs(o.getJSONArray("cc")), o.getString("subject"), o.getLong("date"), s("text"), s("html"), emptyList(), seen)
+            addrs(o.getJSONArray("from")), addrs(o.getJSONArray("rt")), addrs(o.getJSONArray("to")), addrs(o.getJSONArray("cc")), o.getString("subject"), o.getLong("date"), s("text"), s("html"), emptyList(), seen,
+            omittedAttachments = o.optJSONArray("omitted")?.let { a -> OmittedAttachments.clean((0 until a.length()).mapNotNull { i -> a.opt(i) as? String }) }.orEmpty())
     }
 }

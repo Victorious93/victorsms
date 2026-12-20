@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added (omitted email attachments shown, 19 December 2026)
+
+- Follow-up to #145. The names of incoming attachments left out because they were over the 25 MiB limit are now kept in the mail cache (inside the stored message, cleaned of control and invisible characters, at most 20 names of 120 characters). The cache format goes from version 1 to 2 with no table change; older rows have no such entry and read as an empty list, and every existing row is kept.
+- The mail reader shows a dark notice under a message that had such attachments, naming them and saying they are over the 25 MiB incoming attachment limit, still on the mail server and not on this phone.
+- Forwarding such a message shows a warning in the composer that the skipped attachment(s) are not included. Nothing is fetched and no limit changes.
+- Mail synced before this update has no record of what was left out, so it shows no notice.
+- Tests: OmittedAttachmentsTest (mail-core) and MailDbOmittedTest (app, Robolectric). Not tested on a phone or against a real mail server.
+
 ### Added (translation, 19 December 2026)
 
 - Roadmap item 6, translation part. Tap a text, an MMS with text, or a Matrix message and choose **Translate** to translate it on your own PC. The assistant row above the compose box gets **Translate** for the draft; **Use in composer** puts the translation in the compose box, and you still tap Send yourself.
@@ -28,7 +36,7 @@
 ### Fixed (email: incoming attachments are size-bounded, 17 December 2026)
 
 - `ImapClient` read every incoming attachment fully into memory with no limit, so one very large attachment in a synced folder could exhaust memory and stop that sync. Each attachment is now read through `readCapped` (stops reading as soon as the part passes the cap, so nothing past the cap is buffered). The cap is `MAX_ATTACHMENT_BYTES` = 25 MiB per attachment, applied to the decoded bytes, also on the raw-bytes fallback for undecodable parts. An attachment over the cap is left out of `MailMessage.attachments`; its name goes in the new `MailMessage.omittedAttachments` (default empty, not stored in the mail database). The message text, HTML and its other attachments still sync. Nothing is downloaded or deleted on the server.
-- Not done: the mail screens do not show `omittedAttachments` yet, so for now an omitted attachment is simply absent (forwarding such a message would not include it). Outgoing attachments keep their own 5 MiB per file / 10 MiB total limits (`AttachmentInput`). The 25 MiB figure is a chosen ceiling, not a checked provider limit.
+- Not done at the time (done 19 December 2026, see above): the mail screens do not show `omittedAttachments` yet, so for now an omitted attachment is simply absent (forwarding such a message would not include it). Outgoing attachments keep their own 5 MiB per file / 10 MiB total limits (`AttachmentInput`). The 25 MiB figure is a chosen ceiling, not a checked provider limit.
 - New `AttachmentCapTest` (4 tests: cap boundaries, no read past the cap, and over a GreenMail IMAPS server an oversize attachment is omitted while the body and a small attachment sync, and one exactly at the cap is kept). `:mail-core:test` passed (79 tests, 0 failures). Not run: `:app` tests or any Android build (no Android SDK here), any device, a real mail provider. Local note: Maven Central answered HTTP 429, so the run used Google's Maven Central mirror through a Gradle init script kept outside the repo; no build file changed.
 
 ### Fixed (PC voice shim: reject ambiguous destinations, 17 December 2026)
