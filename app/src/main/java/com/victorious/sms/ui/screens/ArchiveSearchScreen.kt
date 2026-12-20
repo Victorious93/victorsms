@@ -26,6 +26,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +41,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.victorious.comms.ArchiveSearch
+import com.victorious.comms.HybridMerge
+import com.victorious.comms.SemanticOutcome
+import com.victorious.comms.SemanticRanker
+import com.victorious.comms.VectorCache
+import com.victorious.sms.assist.PcEmbeddingClient
 import com.victorious.comms.Author
 import com.victorious.comms.Direction
 import com.victorious.comms.MatchMode
@@ -126,8 +134,16 @@ fun ArchiveSearchScreen(onOpen: (conversation: Long, message: Long) -> Unit, onB
     var sources by remember { mutableStateOf<List<String>>(emptyList()) }
     var page by remember { mutableStateOf<SearchPage?>(null) }
     var failed by remember { mutableStateOf(false) }
+    // Search by meaning on the PC: off by default, and only runs when the owner taps the button (never while typing).
+    var meaning by remember { mutableStateOf(prefs.getBoolean("pc_meaning", false)) }
+    var meaningPage by remember { mutableStateOf<SearchPage?>(null) }
+    var meaningNote by remember { mutableStateOf<String?>(null) }
+    var meaningBusy by remember { mutableStateOf(false) }
+    val meaningScope = rememberCoroutineScope()
+    val meaningCache = remember { VectorCache() }
 
     LaunchedEffect(Unit) { sources = withContext(Dispatchers.IO) { ArchiveSearch(h.archive).sources() } }
+    LaunchedEffect(query, source, who, range, fromText, toText, contact, anyWord, related, meaning) { meaningPage = null; meaningNote = null }
     LaunchedEffect(query, source, who, range, fromText, toText, contact, anyWord, related) {
         if (query.isBlank()) { page = null; failed = false; return@LaunchedEffect }
         delay(250) // search as you type, without a query per key press; a newer key press cancels this one
@@ -188,7 +204,35 @@ fun ArchiveSearchScreen(onOpen: (conversation: Long, message: Long) -> Unit, onB
                 Switch(related, null)
                 Text("Also match related words (cancel finds postponed)", color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 6.dp))
             }
-            Note("Related words use a small built-in English list on this phone. Smarter search on your PC is not available yet.", Magenta)
+            Note("Related words use a small built-in English list on this phone.", Magenta)
+            Row(
+                Modifier.fillMaxWidth().clickable { meaning = !meaning; prefs.edit().putBoolean("pc_meaning", meaning).apply() },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Switch(meaning, null)
+                Text("Search by meaning on PC (beta)", color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 6.dp))
+            }
+            if (meaning) {
+                Note("When you tap the button below, your search words and the text of saved messages that match the filters are sent to your own PC over the mesh, so it can compare their meaning. Nothing goes to any online service, nothing is sent to anyone, and the results are kept only while this screen is open.", Magenta)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(enabled = !meaningBusy && query.isNotBlank(), onClick = {
+                        meaningBusy = true; meaningNote = null;
+                        val q = query
+                        val filter = searchFilterFor(source, who, range, fromText, toText, contact, System.currentTimeMillis(), ZoneId.systemDefault())
+                        val mode = if (anyWord) MatchMode.ANY else MatchMode.ALL
+                        val useRelated = related
+                        meaningScope.launch {
+                            val outcome = withContext(Dispatchers.IO) {
+                                runCatching { meaningSearch(ctx, h.archive, meaningCache, q, filter, mode, useRelated) }
+                            }
+                            outcome.onSuccess { (pg, note) -> meaningPage = pg; meaningNote = note }
+                                .onFailure { meaningPage = null; meaningNote = "Search by meaning could not run. The keyword results below are unchanged." }
+                            meaningBusy = false
+                        }
+                    }) { Text(if (meaningBusy) "Searching on your PC…" else "Search by meaning now", color = Cyan) }
+                }
+                meaningNote?.let { Note(it, Magenta) }
+            }
             val p = page
             when {
                 query.isBlank() -> Note("Type at least two letters. The last word also matches as you type.", Cyan)
@@ -200,6 +244,12 @@ fun ArchiveSearchScreen(onOpen: (conversation: Long, message: Long) -> Unit, onB
                     if (p.relatedTerms.isNotEmpty()) Note("Also matched: ${p.relatedTerms.joinToString(", ")}", Magenta)
                 }
             }
+        }
+        val mp = meaningPage
+        if (mp != null) {
+            item { Note("Results by meaning and keywords, best first", Cyan) }
+            items(mp.hits, key = { "m" + it.messageId }) { hit -> ResultCard(hit) { onOpen(hit.conversation, hit.messageId) } }
+            item { Note("Keyword results", Cyan) }
         }
         items(page?.hits.orEmpty(), key = { it.messageId }) { hit -> ResultCard(hit) { onOpen(hit.conversation, hit.messageId) } }
     }
@@ -217,5 +267,39 @@ private fun ResultCard(hit: SearchHit, onClick: () -> Unit) {
         val stamp = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(hit.ts))
         Note("${hit.provider} · $who · $stamp${if (hit.origin == "live") "" else " · imported"}", Magenta)
         Text(highlightedSnippet(hit.snippet), color = MaterialTheme.colorScheme.onBackground, fontSize = 14.sp)
+    }
+}
+
+/**
+ * Keyword search plus search by meaning on the PC. Returns the merged page and a plain note (null when all went well).
+ * If the PC cannot be used, the keyword results are returned unchanged with the reason.
+ */
+internal fun meaningSearch(
+    ctx: android.content.Context, archive: com.victorious.comms.Archive, cache: VectorCache, query: String, filter: SearchFilter,
+    mode: MatchMode, related: Boolean,
+): Pair<SearchPage, String?> {
+    val search = ArchiveSearch(archive, if (related) SynonymIndex() else NoSemanticIndex)
+    val keyword = search.search(query, filter, 50, mode)
+    val client = PcEmbeddingClient(ctx)
+    try {
+        val (enabled, installed) = client.status()
+        if (!enabled) return keyword to "Search by meaning is not set up on your PC. Showing keyword results."
+        if (!installed) return keyword to "The embedding model is not installed on your PC. Showing keyword results."
+    } catch (e: com.victorious.comms.EmbeddingException) {
+        return keyword to (e.message + " Showing keyword results.")
+    }
+    val (candidates, partial) = search.candidates(filter)
+    if (candidates.isEmpty()) return keyword to "There are no saved messages to compare."
+    return when (val r = SemanticRanker(client, cache).rank(query, candidates, 50, partial)) {
+        is SemanticOutcome.Unavailable -> keyword to (r.reason + " Showing keyword results.")
+        is SemanticOutcome.Ranked -> {
+            val merged = HybridMerge.merge(keyword.hits, r.hits, 50)
+            val byId = keyword.hits.associateBy { it.messageId }.toMutableMap()
+            val missing = merged.map { it.first }.filter { it !in byId }
+            search.hitsByIds(missing, query).forEach { byId[it.messageId] = it }
+            val hits = merged.mapNotNull { (id, score) -> byId[id]?.copy(score = score) }
+            val note = "Compared " + r.indexed + " saved messages by meaning on your PC" + (if (r.partial) " (the newest ones; the archive is larger)" else "") + "."
+            SearchPage(hits, keyword.candidatesCapped, keyword.relatedTerms) to note
+        }
     }
 }
