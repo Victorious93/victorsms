@@ -122,6 +122,8 @@ fun AssistantSettingsScreen(onBack: () -> Unit) {
         }
         VictorModelCenter(choices, currentPin, selectPc)
 
+        PcNodeCard(s)
+
         Text("Persona", color = Cyan, fontWeight = FontWeight.SemiBold)
         Text("$personaLen characters imported (persona.md, .txt, .json/.csv chat exports, or a .zip of them).", color = onBg, fontSize = 12.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
