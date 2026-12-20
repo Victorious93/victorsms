@@ -305,6 +305,7 @@ fun RoomScreen(accountId: String, roomId: String, onBack: () -> Unit) {
     var draft by remember { mutableStateOf("") }
     var actionsFor by remember(roomId) { mutableStateOf<String?>(null) }
     var replyingTo by remember(roomId) { mutableStateOf<com.victorious.sms.matrix.UiMessage?>(null) }
+    var translateText by remember(roomId) { mutableStateOf<String?>(null) }
     val shares = remember { com.victorious.sms.matrix.ReadPrivacy.shares(ctx) }
     // While this chat is on screen it never alerts, and its alert (if any) is cleared.
     DisposableEffect(accountId, roomId) {
@@ -406,6 +407,7 @@ fun RoomScreen(accountId: String, roomId: String, onBack: () -> Unit) {
                             }
                             // Only a message the server has can be replied to; one still sending gets reactions only.
                             if (m.eventId != null) TextButton(onClick = { replyingTo = m; actionsFor = null }) { Text("Reply", color = Cyan) }
+                            if (m.body.isNotBlank()) TextButton(onClick = { translateText = m.body; actionsFor = null }) { Text("Translate", color = Cyan) }
                         }
                     }
                 }
@@ -445,6 +447,7 @@ fun RoomScreen(accountId: String, roomId: String, onBack: () -> Unit) {
             }
         }
     }
+    translateText?.let { t -> TranslateDialog(t, draftMode = false, onUse = null, onDismiss = { translateText = null }) }
 }
 
 @Composable
