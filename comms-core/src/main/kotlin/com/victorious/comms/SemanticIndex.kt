@@ -99,7 +99,10 @@ class SynonymIndex(groups: List<List<String>> = DEFAULT_GROUPS) : SemanticIndex 
 
 /** What a PC embedding endpoint will need once the VictorLinux contract exists. Nothing implements this in the app yet. */
 interface EmbeddingTransport {
+    /** One vector per text, in the same order. Throws [EmbeddingException] when the PC cannot answer. */
     fun embed(texts: List<String>): List<FloatArray>
+    /** Name of the embedding model the PC used, for the in-memory cache. */
+    val model: String get() = "pc"
 }
 
 /** Settings for the future PC offload. Disabled unless the owner turns it on AND a transport exists; neither does today. */
