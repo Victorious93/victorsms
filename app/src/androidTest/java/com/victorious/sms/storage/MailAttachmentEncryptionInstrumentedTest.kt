@@ -100,7 +100,12 @@ class MailAttachmentEncryptionInstrumentedTest {
         db.SqlOutboxStore().put(OutboxItem(draft("o3"), OutState.QUEUED, null, 0, 1L))
         val before = file("outbox", "o3").readBytes()
         db.close()
-        deleteAlias() // the wrapping key is gone, as after a Keystore reset
+        // The stored files key can no longer be unwrapped (as after a Keystore reset). Only the files key is damaged:
+        // deleting the Keystore alias would also lock the encrypted mail database, which has its own wrapped key.
+        val keyFile = File(AtRest.keyDir(ctx), AtRest.FILES_KEY_FILE)
+        val blob = keyFile.readBytes()
+        blob[blob.size - 1] = (blob[blob.size - 1].toInt() xor 0x55).toByte()
+        keyFile.writeBytes(blob)
         AtRest.resetForTests()
         AtRest.wrapperOverride = KeystoreKeyWrapper(alias)
         assertTrue("a new files key is made and the replacement is recorded", AtRest.files(ctx) != null)
