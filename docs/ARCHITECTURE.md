@@ -838,3 +838,17 @@ Status: built, JVM-tested (MailStoreTest, 6 tests, cipher double) and covered by
 - Backups: the mail database files are excluded in backup_rules.xml and data_extraction_rules.xml. The wrapped key is in no_backup.
 - Settings shows a "Mail cache" line next to the stored-messages and send-history lines.
 - Still not encrypted: mail attachment files under files/mail (draft and outbox attachments), and the Matrix store (encrypting it means deleting it and logging in again, which needs Don's OK).
+
+
+## Encrypted mail attachment files (drafts and outbox, 20 December 2026)
+
+Status: built, JVM-tested (MailAttachmentFilesTest, 8 tests) and covered by an emulator test (MailAttachmentEncryptionInstrumentedTest, real Keystore AES-GCM). Not tested on a phone.
+
+- Files under files/mail/drafts and files/mail/outbox are now written encrypted with the same Keystore-wrapped AES-GCM file encryption as personas, voice notes and MMS recovery copies (purpose "mail-attachment"). Writes never fall back to plaintext: with no key the save fails.
+- Attachments are decrypted in memory when a draft or outbox item is read, so the SMTP sender gets bytes and no decrypted temporary file is made.
+- Plaintext attachment files left by older versions are still read, then encrypted in place (encrypted copy written, read back and compared, then moved over the original). App start also converts them (MailAttachmentFiles.protectLegacy).
+- The 5 MiB per-file limit is checked before writing and before reading a file into memory; the 10 MiB total limit in the composer is unchanged.
+- Keystore reset (stored files key replaced): an attachment that cannot be decrypted is moved, never deleted, to no_backup/unreadable_mail_attachments. A listed attachment file that is missing is treated the same way, so a message is never sent without its attachment: a QUEUED outbox item becomes FAILED with a plain reason, and an UNCERTAIN one is shown as FAILED so "Send again anyway" is not offered.
+- Keystore temporarily unavailable: the file stays where it is, the read fails with "did not answer", and a later try works.
+- files/mail/ is excluded in backup_rules.xml and data_extraction_rules.xml.
+- Still not encrypted: the Matrix store (needs Don's OK) and saved persona label file names.
