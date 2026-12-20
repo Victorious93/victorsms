@@ -136,7 +136,8 @@ async def status():
         pass
     return {"ok": llm["reachable"], "llm": llm,
             "tts": {"loaded": tts.model is not None, "device": tts.device, "error": tts.error},
-            "voices": list_consented()}
+            "voices": list_consented(),
+            "embeddings": {"enabled": embed_configured(), "model": EMBED_MODEL if embed_configured() else None}}
 
 
 @app.post("/api/chat", dependencies=[Depends(require_auth)])
@@ -231,3 +232,87 @@ async def draft_chat(request: Request):
             return {"model": name, "message": {"content": content}}
     except (httpx.HTTPError, ValueError, KeyError, TypeError):
         raise HTTPException(502, "Selected model did not return a verified draft")
+
+
+# ---- Search by meaning (embeddings). Off unless the PC owner sets VSMS_EMBED_MODEL to a model that is already installed.
+# Never pulls a model and never calls a cloud API. Never logs the texts or the token.
+EMBED_MODEL = os.environ.get("VSMS_EMBED_MODEL", "").strip()
+EMBED_MODEL_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/\-]{0,199}$")
+MAX_EMBED_TEXTS = 32
+MAX_EMBED_CHARS = 2000
+MAX_EMBED_TOTAL_CHARS = 40000
+MAX_EMBED_DIM = 4096
+MAX_EMBED_BODY = 256 * 1024
+
+
+def embed_configured() -> bool:
+    return bool(EMBED_MODEL) and bool(EMBED_MODEL_OK.match(EMBED_MODEL))
+
+
+async def embed_model_installed() -> bool:
+    try:
+        async with httpx.AsyncClient(timeout=5, trust_env=False) as client:
+            r = await client.get(OLLAMA_URL + "/api/tags")
+            if r.status_code != 200:
+                return False
+            names = [m.get("name", "") for m in r.json().get("models", [])]
+            return any(n == EMBED_MODEL or n.split(":latest")[0] == EMBED_MODEL for n in names)
+    except Exception:
+        return False
+
+
+def _finite_vector(v) -> bool:
+    if not isinstance(v, list) or not (8 <= len(v) <= MAX_EMBED_DIM):
+        return False
+    for x in v:
+        if isinstance(x, bool) or not isinstance(x, (int, float)) or x != x or x in (float("inf"), float("-inf")):
+            return False
+    return any(x != 0 for x in v)
+
+
+@app.get("/embed/status", dependencies=[Depends(require_auth)])
+async def embed_status():
+    configured = embed_configured()
+    return {"enabled": configured, "model": EMBED_MODEL if configured else None,
+            "model_installed": (await embed_model_installed()) if configured else False}
+
+
+@app.post("/embed", dependencies=[Depends(require_auth)])
+async def embed(request: Request):
+    if not embed_configured():
+        raise HTTPException(503, "embeddings are not configured on the PC")
+    raw = await request.body()
+    if len(raw) > MAX_EMBED_BODY:
+        raise HTTPException(413, "request too large")
+    try:
+        body = json.loads(raw)
+    except ValueError:
+        raise HTTPException(400, "invalid json")
+    texts = body.get("texts") if isinstance(body, dict) else None
+    if not isinstance(texts, list) or not texts or len(texts) > MAX_EMBED_TEXTS:
+        raise HTTPException(400, f"texts must be a list of 1 to {MAX_EMBED_TEXTS} strings")
+    total = 0
+    for t in texts:
+        if not isinstance(t, str) or not t.strip() or len(t) > MAX_EMBED_CHARS:
+            raise HTTPException(400, f"each text must be a non-empty string of at most {MAX_EMBED_CHARS} characters")
+        total += len(t)
+    if total > MAX_EMBED_TOTAL_CHARS:
+        raise HTTPException(400, "texts too large in total")
+    if not await embed_model_installed():
+        raise HTTPException(409, "embedding model is not installed on the PC")
+    try:
+        async with httpx.AsyncClient(timeout=120, trust_env=False) as client:
+            r = await client.post(OLLAMA_URL + "/api/embed", json={"model": EMBED_MODEL, "input": texts, "truncate": True})
+    except httpx.HTTPError:
+        raise HTTPException(502, "embedding service unreachable")
+    if r.status_code != 200:
+        raise HTTPException(502, "embedding service returned an error")
+    try:
+        vectors = r.json()["embeddings"]
+    except (ValueError, KeyError, TypeError):
+        raise HTTPException(502, "embedding service returned an unreadable answer")
+    if not isinstance(vectors, list) or len(vectors) != len(texts) or not all(_finite_vector(v) for v in vectors):
+        raise HTTPException(502, "embedding service returned unusable vectors")
+    if len({len(v) for v in vectors}) != 1:
+        raise HTTPException(502, "embedding service returned vectors of different sizes")
+    return {"model": EMBED_MODEL, "embeddings": vectors}

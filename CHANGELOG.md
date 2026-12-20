@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added (search by meaning on the PC, 20 December 2026)
+
+- Roadmap item 6, last piece. The Search saved messages screen gets a switch **Search by meaning on PC (beta)**, off by default, and a button **Search by meaning now**. It sends your search words and the text of saved messages that match the filters to your own PC, which compares their meaning; the results are merged with the keyword results. Nothing is sent while typing or in the background, and nothing goes to an online service.
+- If the PC is not set up or cannot be reached, the keyword results stay and a plain note says why.
+- Vectors are kept in memory only while the screen is open; nothing new is written to disk.
+- PC side: pc/shim.py adds POST /embed and GET /embed/status behind the bearer token. Off unless VSMS_EMBED_MODEL names an installed local Ollama embedding model; it never downloads a model. /status reports whether embeddings are enabled.
+- At most the newest 1,500 messages that pass the filters are compared.
+- Tests: SemanticSearchTest (12, JVM) and pc/test_embed.py (10, Python). Not tested against a live PC or on a phone.
+
 ### Added (omitted email attachments shown, 19 December 2026)
 
 - Follow-up to #145. The names of incoming attachments left out because they were over the 25 MiB limit are now kept in the mail cache (inside the stored message, cleaned of control and invisible characters, at most 20 names of 120 characters). The cache format goes from version 1 to 2 with no table change; older rows have no such entry and read as an empty list, and every existing row is kept.

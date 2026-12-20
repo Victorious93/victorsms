@@ -557,6 +557,10 @@ Translation runs on your own PC, through the same PC LLM URL that drafting uses 
 - Translations are kept only while the box is open and are not saved.
 - If no PC is set up, or the PC cannot be reached, the box says so. Texts longer than 4,000 characters are not translated.
 
+### Search by meaning on your PC (built, not device-tested)
+
+On **Search saved messages**, turn on **Search by meaning on PC (beta)** (off at first). Type your words, then tap **Search by meaning now**. Your search words and the text of saved messages that match the filters you set go to your own PC over the mesh, which compares what they mean. Messages with a similar meaning are added to the keyword results, and a message found both ways is listed first. Nothing is sent while you type, and nothing goes to an online service. If the PC is not set up or cannot be reached, you keep the keyword results and a note says why. Your PC needs the VictorSMS PC service with VSMS_EMBED_MODEL set to an embedding model that is already installed (for example nomic-embed-text). At most the newest 1,500 matching messages are compared. Results are kept only while the screen is open.
+
 ### Search saved messages (built, not device-tested)
 Settings → **Search saved messages** (or *Saved conversations* → **Search all**). Type at least two letters; results appear as you type, best match first, each with the conversation, who wrote it, the date and a short piece of the message with your words highlighted. Tap a result to open that conversation at that message, outlined in cyan. The last word you type also matches the start of longer words ("dinn" finds "dinner"); capitals and accents do not matter.
 
