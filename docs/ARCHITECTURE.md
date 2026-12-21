@@ -888,3 +888,14 @@ Status: built and JVM-tested (MailForwardAttachmentsTest, 7 tests). Not tested o
 - Saving or sending the forward writes its own encrypted copies under drafts or outbox, so deleting the original message does not break the draft or outbox item.
 - Cleanup: a folder reset (UIDVALIDITY change) and removing an account delete the attachment folders of the removed messages. The startup orphan sweep now also covers files/mail/messages, with the same rules: only when the mail database opened normally, canonical-path checks, never the no_backup quarantine folders.
 - files/mail/ is already excluded from backup and device transfer.
+
+
+## Storage cap for cached received attachments, and composer limits (20 December 2026)
+
+Status: built and JVM-tested (MailAttachmentCacheCapTest, 5 tests). Not tested on a phone.
+
+- Cached received attachments under files/mail/messages are now capped at 50 MiB in total (MailDb.MESSAGE_CACHE_CAP_BYTES; tests can lower MailDb.messageCacheCapBytes). The cap counts the encrypted file bytes on disk.
+- After each sync stores attachments, and after the startup orphan sweep, MailDb.enforceMessageCacheCap() runs. If the total is over the cap, folders that no message references go first (oldest file first), then the attachment folders of the oldest cached messages (by message date, then account, folder and uid), until the total is at or under the cap.
+- An evicted message gets "attcached": false and "attevicted": true in its stored JSON. No schema change. Forwarding it says the attachments are no longer kept on this phone because older saved attachments were removed to stay within the storage limit. It is not reported as missing or damaged. A later sync of the same message writes it again with "attcached": true and no eviction marker.
+- Safety: nothing is evicted unless the mail database opened normally (never when locked or on the temporary in-memory fallback). Deletes use canonical paths and only touch files/mail/messages, and only if that folder itself is not a symlink pointing elsewhere. files/mail/drafts, files/mail/outbox and the no_backup quarantine folders (unreadable_mail, unreadable_mail_attachments) are never looked at. Nothing about attachments is logged.
+- Composer limits: attachments already in the composer, from Forward or a resumed draft, count toward the 8-file and 10 MiB total limits when the owner adds files (AttachmentInput.load already received the existing list). New helpers AttachmentInput.canAdd, overLimit and limitNotice drive the screen. When the existing attachments fill 8 files or 10 MiB, Attach files and the shared-files button are disabled and a notice says the limit is reached. If a forward or draft already has more than 8 attachments or more than 10 MiB in total, nothing is dropped: the attachments stay, a notice asks the owner to remove some, and Attach files, Save draft and Send stay disabled until the attachments are within both limits.
