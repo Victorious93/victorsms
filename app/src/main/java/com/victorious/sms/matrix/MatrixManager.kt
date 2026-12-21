@@ -65,7 +65,7 @@ class MatrixManager(private val context: Context) {
         val unread = rooms.map { it.toUnread() }
         val alerts = MatrixAlertRules.newArrivals(lastUnread[accountId], unread, openRoomKey)
         lastUnread[accountId] = MatrixAlertRules.counts(unread)
-        alerts.forEach { runCatching { MatrixAlerts.post(context, it) } }
+        alerts.forEach { a -> if (!com.victorious.sms.sms.SnoozeAlarms.isSnoozed(context, "mx:" + a.accountId + ":" + a.roomId)) runCatching { MatrixAlerts.post(context, a) } }
     }
 
     /** Bridge badge per account|room, refreshed at most every [BRIDGE_TTL_MS]. */

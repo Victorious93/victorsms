@@ -14,7 +14,7 @@ package com.victorious.comms
  *    unapproved bot text.
  */
 object Schema {
-    const val VERSION = 7
+    const val VERSION = 8
 
     fun migrate(db: SqlDb) {
         val current = db.one("PRAGMA user_version")?.get("user_version")?.toIntOrNull() ?: 0
@@ -32,6 +32,7 @@ object Schema {
         if (current < 5) db.tx { v5().forEach(db::exec); db.exec("PRAGMA user_version = 5") }
         if (current < 6) db.tx { v6().forEach(db::exec); db.exec("PRAGMA user_version = 6") }
         if (current < 7) db.tx { migrateV7(db); db.exec("PRAGMA user_version = 7") }
+        if (current < 8) db.tx { v8().forEach(db::exec); db.exec("PRAGMA user_version = 8") }
     }
 
     /**
@@ -238,4 +239,16 @@ object Schema {
         if ("kind" !in cols) db.exec(stmts[0])
         if ("message_ref" !in cols) db.exec(stmts[1])
     }
+
+    /**
+     * v8: chat snooze (roadmap 7a). One row per snoozed chat: its unified inbox key, when the snooze ends, and when it was set.
+     * A new table only; nothing existing is changed. IF NOT EXISTS keeps the step safe to repeat.
+     */
+    fun v8(): List<String> = listOf(
+        """CREATE TABLE IF NOT EXISTS snoozes(
+            inbox_key TEXT PRIMARY KEY,
+            until_ms INTEGER NOT NULL,
+            created_ms INTEGER NOT NULL)""",
+        "CREATE INDEX IF NOT EXISTS snoozes_until ON snoozes(until_ms)",
+    )
 }
