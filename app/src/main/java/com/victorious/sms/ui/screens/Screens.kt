@@ -152,6 +152,7 @@ fun RoomListScreen(
     onHelp: () -> Unit,
     onSettings: () -> Unit,
     onReminders: () -> Unit = {},
+    onUnreadThreads: () -> Unit = {},
     onAddAccount: () -> Unit,
     onNoAccounts: () -> Unit,
 ) {
@@ -257,6 +258,7 @@ fun RoomListScreen(
                     })
                 }
                 DropdownMenuItem(text = { Text("Reminders") }, onClick = { menu = false; onReminders() })
+                DropdownMenuItem(text = { Text("Unread threads") }, onClick = { menu = false; onUnreadThreads() })
                 DropdownMenuItem(text = { Text("Settings") }, onClick = { menu = false; onSettings() })
                 DropdownMenuItem(text = { Text("Help") }, onClick = { menu = false; onHelp() })
             }
@@ -330,10 +332,17 @@ fun RoomListScreen(
 }
 
 @Composable
-fun RoomScreen(accountId: String, roomId: String, onBack: () -> Unit) {
+fun RoomScreen(
+    accountId: String,
+    roomId: String,
+    threadRoot: String? = null,
+    onOpenThread: (String) -> Unit = {},
+    onBack: () -> Unit,
+) {
     val ctx = LocalContext.current
     val room = remember(roomId) { runCatching { MatrixManager.get(ctx).client(accountId)?.getRoom(roomId) }.getOrNull() }
-    val model = remember(roomId) { room?.let { TimelineModel(it) } }
+    // With threadRoot this screen shows one thread and sends into it (roadmap 7c); otherwise the room's main timeline.
+    val model = remember(roomId, threadRoot) { room?.let { TimelineModel(it, threadRoot) } }
     val scope = rememberCoroutineScope()
     var draft by remember { mutableStateOf("") }
     var actionsFor by remember(roomId) { mutableStateOf<String?>(null) }
@@ -368,7 +377,8 @@ fun RoomScreen(accountId: String, roomId: String, onBack: () -> Unit) {
             if (shares) kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { runCatching { room?.typingNotice(false) } }
         }
     }
-    Page(room?.displayName() ?: roomId, actions = { TextButton(onClick = onBack) { Text("Back", color = Cyan) } }) {
+    val roomName = room?.displayName() ?: roomId
+    Page(if (threadRoot == null) roomName else "Thread · $roomName", actions = { TextButton(onClick = onBack) { Text("Back", color = Cyan) } }) {
         if (model == null) {
             Text("Room not available.", color = Magenta, modifier = Modifier.padding(24.dp)); return@Page
         }
@@ -376,6 +386,11 @@ fun RoomScreen(accountId: String, roomId: String, onBack: () -> Unit) {
         // Reading the chat marks it read: a private receipt unless the owner chose to share read state.
         LaunchedEffect(msgs.lastOrNull()?.key) {
             if (msgs.isEmpty()) return@LaunchedEffect
+            if (threadRoot != null) {
+                // Opening a thread marks it seen on this phone only; the room's own read state is left alone.
+                withContext(Dispatchers.IO) { com.victorious.sms.matrix.ThreadReads.markSeen(ctx, com.victorious.sms.matrix.ThreadReads.key(accountId, roomId, threadRoot)) }
+                return@LaunchedEffect
+            }
             val receipt = when (com.victorious.sms.matrix.ReadPrivacy.receiptFor(shares)) {
                 com.victorious.sms.matrix.ReadPrivacy.Receipt.PUBLIC -> org.matrix.rustcomponents.sdk.ReceiptType.READ
                 com.victorious.sms.matrix.ReadPrivacy.Receipt.PRIVATE -> org.matrix.rustcomponents.sdk.ReceiptType.READ_PRIVATE
@@ -411,6 +426,19 @@ fun RoomScreen(accountId: String, roomId: String, onBack: () -> Unit) {
                         else TextButton(onClick = { actionsFor = if (actionsFor == m.key) null else m.key }) {
                             Text("React or reply", fontSize = 11.sp, color = Cyan)
                         }
+                        if (threadRoot == null && m.threadReplies > 0 && m.eventId != null) {
+                            val unread = remember(m.key, m.threadLatestMs) {
+                                com.victorious.sms.matrix.ThreadReads.isUnread(
+                                    ctx, com.victorious.sms.matrix.ThreadReads.key(accountId, roomId, m.eventId), m.threadLatestMs, m.threadLatestMine,
+                                )
+                            }
+                            TextButton(onClick = { onOpenThread(m.eventId) }) {
+                                Text(
+                                    (if (m.threadReplies == 1) "1 reply" else "${m.threadReplies} replies") + if (unread) " · new" else "",
+                                    fontSize = 12.sp, color = if (unread) Magenta else Cyan,
+                                )
+                            }
+                        }
                         if (m.reactions.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 2.dp)) {
                             m.reactions.forEach { r ->
                                 Text(
@@ -440,6 +468,9 @@ fun RoomScreen(accountId: String, roomId: String, onBack: () -> Unit) {
                             }
                             // Only a message the server has can be replied to; one still sending gets reactions only.
                             if (m.eventId != null) TextButton(onClick = { replyingTo = m; actionsFor = null }) { Text("Reply", color = Cyan) }
+                            if (threadRoot == null && m.eventId != null) TextButton(onClick = { actionsFor = null; onOpenThread(m.eventId) }) {
+                                Text("Reply in thread", color = Cyan)
+                            }
                             if (m.body.isNotBlank()) TextButton(onClick = { translateText = m.body; actionsFor = null }) { Text("Translate", color = Cyan) }
                         }
                     }

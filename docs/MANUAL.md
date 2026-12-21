@@ -150,6 +150,9 @@ that message. A reply shows the message it answers as a one-line quote. A messag
 can get reactions but not replies. Nothing is sent until you tap. Bridges decide how reactions and
 replies appear on WhatsApp, Signal and the rest (built, not tested against a real homeserver).
 
+### Threads in Matrix chats (built, not tested against a homeserver or on a phone)
+A message that started a thread shows **n replies** under it; **· new** means someone replied since you last opened that thread on this phone. Tap it to open the thread, read the replies and answer inside it. To start a thread, tap a message and choose **Reply in thread**. Thread replies are not repeated in the main chat. **Unread threads** in the Inbox menu lists threads with new replies across your Matrix chats (it checks your 30 most recent chats when you open it). Which threads you have opened is kept on this phone only and is not shown to anyone. Chat networks reached through a bridge show threads only where the bridge passes them on (for example Slack); elsewhere replies appear as ordinary messages.
+
 ### Unread, read and typing in Matrix chats
 
 Matrix and bridged chats in the inbox now show how many messages are new ("3 new") and count toward the
