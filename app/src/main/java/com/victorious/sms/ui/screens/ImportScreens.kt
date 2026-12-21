@@ -433,15 +433,9 @@ fun SavedConversationScreen(id: Long, onUpdate: () -> Unit, onBack: () -> Unit, 
         )
         shown.forEach { m ->
             val isFocus = found == null && opened && m.id == focusMessage
-            val itemMod = if (isFocus) {
-                Modifier.fillMaxWidth().padding(vertical = 3.dp).background(CharcoalSurface).border(1.dp, Cyan).padding(6.dp)
-                    .onGloballyPositioned { focusY = it.positionInParent().y }
-            } else Modifier.fillMaxWidth().padding(vertical = 3.dp)
-            Column(itemMod) {
-                ImportNote("${if (m.direction == com.victorious.comms.Direction.OUT) "You" else m.sender.ifBlank { "Them" }} · ${stamp(m.ts)}${if (m.origin == "live") "" else " · imported"}", Magenta)
-                Text(m.body, color = MaterialTheme.colorScheme.onBackground)
-            }
+            SavedMessageRow(id, m, isFocus, onFocused = { y -> focusY = y }, onChanged = { rev++ })
         }
+        ImportNote("Long-press a message to be reminded about it.", Magenta)
 
         if (d.conflicts.isNotEmpty()) {
             ImportNote("Conflicts: the same message appears with different text in a newer file. Nothing was overwritten.", MaterialTheme.colorScheme.error)

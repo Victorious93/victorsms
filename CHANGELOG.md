@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added (reminders on single messages, roadmap 7b, 21 December 2026)
+
+- Long-press a message in a saved conversation to set a reminder on it (1 hour, tonight 6 PM, tomorrow 8 AM, next week, or a picked time). It always fires at its time.
+- A Reminders screen (Inbox menu) lists upcoming, fired and earlier reminders of both kinds, with Cancel and Dismiss.
+- Tapping the notification opens the saved conversation at that message. A deleted message leaves the reminder marked "Message no longer on this phone".
+- Archive schema v7 adds a reminder kind and message reference; existing follow-up reminders are kept.
+- Not built yet: reminders on messages in SMS threads, MMS views and Matrix rooms.
+- Tests: MessageRemindersTest (8), MessageReminderMigrationTest (2), MessageRemindersAndroidTest (5), JVM. Not tested on a phone.
+
+
 ### Added (storage cap for cached mail attachments, composer limits, 20 December 2026)
 
 - Cached received attachments under files/mail/messages are capped at 50 MiB in total. Over the cap, unreferenced folders and then the oldest messages' attachment folders are removed. Evicted messages are marked so forwarding says their attachments are no longer kept, not that they are damaged.
