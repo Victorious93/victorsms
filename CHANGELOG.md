@@ -321,7 +321,7 @@
 
 ### Added (QR pairing for the phone relay, 14 December 2026)
 
-- Roadmap item 4, approved by Don with the camera permission. After **Wait for pairing**, the waiting phone shows a QR code (its address and certificate fingerprint, both public; no token, code or permission). On the other phone, **Scan QR code** fills the address and remembers that fingerprint. Typing the address still works and is unchanged.
+- Roadmap item 4, approved by Victorious with the camera permission. After **Wait for pairing**, the waiting phone shows a QR code (its address and certificate fingerprint, both public; no token, code or permission). On the other phone, **Scan QR code** fills the address and remembers that fingerprint. Typing the address still works and is unchanged.
 - The camera permission is requested only when **Scan QR code** is tapped, never at launch. If it is denied the app says so and manual entry keeps working. Camera hardware is declared not required.
 - A scan is untrusted input: strict check (200-character limit, exact scheme and version, three fields, IPv4 or DNS host, port 1 to 65535, 64-hex fingerprint). Anything else is refused with a fixed message that does not repeat the scan. Nothing is logged. The scan never pairs by itself: you still tap **Pair**, both phones still show the 6-digit code to compare, and every permission of the new phone starts off. External control is unchanged.
 - The pair request is pinned to the scanned fingerprint, so a different phone at that address is refused ("not the one in the QR code"). Manual pairing without a scan is not pinned, as before.

@@ -24,7 +24,7 @@ Implemented in pc/persona. Models are imported by local reference. Each benchmar
 
 ## 2. mautrix bridges
 
-- Server-side bridges on Don's homeserver: mautrix-whatsapp, -signal, -telegram, -meta, -gmessages, etc.
+- Server-side bridges on Victorious's homeserver: mautrix-whatsapp, -signal, -telegram, -meta, -gmessages, etc.
   (mautrix bridges are **AGPL-3.0**. They run as separate services and are not linked into the app.)
 - The app treats bridged rooms as regular Matrix rooms and reads the bridge/network metadata
   (`m.bridge` / `uk.half-shot.bridge` state) to show network icons and capabilities.
@@ -64,7 +64,7 @@ drive phone-native messaging (SMS/MMS) through VictorSMS.
 
 ## 4. Persona / voice offload
 
-- Heavy persona LLM and voice (STT/TTS) inference can be offloaded to **Don's ROCm PC** over the
+- Heavy persona LLM and voice (STT/TTS) inference can be offloaded to **Victorious's ROCm PC** over the
   Victorious mesh.
 - **Consent only:** offload is opt-in for each feature, nothing is sent without explicit consent, the UI
   shows clearly when offload is active, and if the PC is unreachable the app falls back to local processing or does nothing.
@@ -85,7 +85,7 @@ Three built-in bots appear as Matrix rooms/users:
 - **Call screening + blocklist:** `ScreeningService` (via `ROLE_CALL_SCREENING`) checks incoming calls
   against the local blocklist and number patterns and can silence, reject, or allow them. The blocklist
   lives on the device only.
-- **Caller lookup order** (`CallerLookup`): (1) on-device contacts and the local blocklist; (2) Don's PC
+- **Caller lookup order** (`CallerLookup`): (1) on-device contacts and the local blocklist; (2) Victorious's PC
   over the mesh (`GET {pcUrl}?number=...`), only if a URL is set; (3) an online provider, **opt-in only**,
   off by default. **No online provider is implemented**, so step 3 never returns anything today. If a
   step is unavailable or finds nothing, the app moves on, and finally shows the raw number.
@@ -187,7 +187,7 @@ Spec: `Victorious93/droidcommand-AI` `docs/specs/UNIFIED_BACKUP.md` (DCA #236).
 - **Identity:** `Message.sendingUid` → `PackageManager.getPackagesForUid` → signing cert SHA-256
   (`GET_SIGNING_CERTIFICATES`; multi-signer packages rejected). Never self-reported in the payload.
 - **Registry:** encrypted `PairingRegistry` keyed by package + cert SHA-256. An unknown caller gets
-  `not_paired` and is recorded as a pending entry so Don can review it. A different cert for the
+  `not_paired` and is recorded as a pending entry so Victorious can review it. A different cert for the
   same package is a different (unapproved) entry.
 - **Order of checks:** external-control switch (OFF by default → `external_control_disabled`) →
   paired + approved (`not_paired`) → op group granted (`permission_denied`) → sends always require
@@ -258,7 +258,7 @@ place a call through its SIM, or receive a mirror of the other's incoming texts.
   `{"protocol_major":1,"id","op","params":{requestId, nonce, timestampMs, ttlMs, ...}}`.
 - **Pairing (numeric comparison):** phone B taps *Wait for pairing* (a 5-minute window in which
   unknown certs may complete TLS but may only call `relay.pair.hello`). Phone A enters B's mesh
-  address and taps *Pair*. Both show a 6-digit code = SHA-256 over both cert fingerprints. Don
+  address and taps *Pair*. Both show a 6-digit code = SHA-256 over both cert fingerprints. Victorious
   confirms on **each** phone only if the codes match. That stops a man-in-the-middle, because an
   attacker's cert would produce a different code.
 - **Pairing by QR (optional, same flow):** after *Wait for pairing* the waiting phone also shows a QR of
@@ -280,7 +280,7 @@ place a call through its SIM, or receive a mirror of the other's incoming texts.
   - `relay.sms.inbox {from, body}` → pushed **only** by a phone whose user enabled *Mirror my
     incoming texts* for that peer. Shown as a notification on the receiving phone.
   - `relay.call.place {to}` → approval screen (`ApproveCallActivity`) → on Approve, opens the system
-    dialer pre-filled (`ACTION_DIAL`; no `CALL_PHONE` permission, so Don still taps call). Poll
+    dialer pre-filled (`ACTION_DIAL`; no `CALL_PHONE` permission, so Victorious still taps call). Poll
     with `relay.call.status` (`pending | dialing | denied | expired`).
 - **Permissions per paired phone** (Settings → Paired phones): *allow SMS*, *allow calls*,
   *mirror inbox*. All are **off** after pairing. *Revoke pairing* deletes the pin. The listener
@@ -338,11 +338,11 @@ notifications, `SmsManager`) is not covered and is still not device-tested.
   from `CallManager` (one active call; call waiting/conference are not handled yet).
 - **Caller lookup order (`CallerLookup`):**
   1. device contacts (`PhoneLookup`, `READ_CONTACTS`) and local lists (blocklist labels);
-  2. Don's PC over the mesh: `GET {pcUrl}?number=…` → `{"name":"…"}`. The URL is configurable
+  2. Victorious's PC over the mesh: `GET {pcUrl}?number=…` → `{"name":"…"}`. The URL is configurable
      in Settings → Caller lookup and empty (off) by default. 2.5 s timeout. Stub contract only; no
      PC server ships with the app;
   3. an optional online provider (`OnlineLookupProvider`). **Off by default and none is
-     configured.** A paid provider needs Don's approval before it is added.
+     configured.** A paid provider needs Victorious's approval before it is added.
 - Cleartext HTTP is allowed (`usesCleartextTraffic`) so mesh endpoints like `http://100.64.x.x`
   work. The mesh is WireGuard-encrypted; use https for anything off the mesh.
 
@@ -360,7 +360,7 @@ notifications, `SmsManager`) is not covered and is still not device-tested.
 
 ## 19. Twilio alias number + SIP (implemented; not device-tested)
 
-- This is a **real second number owned by Don** in his own Twilio account, not spoofing. Texts
+- This is a **real second number owned by Victorious** in his own Twilio account, not spoofing. Texts
   and calls carry that Twilio number as the sender.
 - **Credentials:** Account SID, API key SID and API key secret in EncryptedSharedPreferences
   (`twilio_credentials`). They are never logged; errors show only Twilio's message. HTTPS with
@@ -378,7 +378,7 @@ notifications, `SmsManager`) is not covered and is still not device-tested.
     A lost or ambiguous answer after the POST is shown as "outcome unknown" (`SendOutcome.kt`), never resent by the app. Each send is recorded as a hash and time before the request (`UnknownSends.kt`) until Twilio answers or nothing was sent; the confirm dialog warns before the same message is sent again. The Twilio screen shows how many sends have no known outcome; **Check with Twilio** (`TwilioClient.resolveUnknownSends`, a `GET /Messages.json?From=alias`, nothing sent) clears entries whose hash matches a media-free outbound message Twilio created at or after the entry (10-minute clock allowance), and **Clear list** empties it after a confirm. Picture messages and texts Twilio rewrote cannot be matched (unit-tested; Twilio not tested live).
 - **Calling: Twilio Voice Android SDK** (see 19b). `android.net.sip` is deprecated since API 31 and
   not used; Linphone and PJSIP (GPL) are not used.
-- Costs: alias texts, SIP minutes and numbers are billed by Twilio to Don's account.
+- Costs: alias texts, SIP minutes and numbers are billed by Twilio to Victorious's account.
 
 ### 19b. Alias calls over Twilio Voice (implemented; unit-tested; not device-tested; Twilio not tested live)
 
@@ -388,7 +388,7 @@ notifications, `SmsManager`) is not covered and is still not device-tested.
   can ship in this Apache-2.0 app as a separate dependency (it is not relicensed). baresip (BSD) via
   NDK was rejected as unrealistic here: no maintained Android build, own audio/ICE/TLS work, and
   Twilio SIP domains would still be needed. Push uses `com.google.firebase:firebase-messaging`
-  (Apache-2.0) initialised at runtime from Don's own project settings (no `google-services.json`
+  (Apache-2.0) initialised at runtime from Victorious's own project settings (no `google-services.json`
   in the repo; auto-init and analytics disabled in the manifest).
 - **Tokens:** `VoiceToken` mints the Twilio access token (JWT HS256, `cty twilio-fpa;v=1`, Voice
   grant: incoming allowed, `outgoing.application_sid`, `push_credential_sid`, 1 h TTL) on the phone
@@ -411,7 +411,7 @@ notifications, `SmsManager`) is not covered and is still not device-tested.
 - **Paid provisioning is never automatic:** SIP domain, TwiML App and number Voice URL changes each
   sit behind a confirmation dialog stating the price (or that Twilio exposes no price API and where
   to look); every call shows the Pricing API per-minute rate first. Push credentials and Firebase are
-  created by Don in the consoles, not by the app.
+  created by Victorious in the consoles, not by the app.
 - **Tests:** `VoiceTokenTest` (JWT structure, HMAC signature, input checks, owned-number-only plan),
   `pc/test_voice_shim.py` (TwiML, spoof refusal, incoming gating, signature check, request-size limits: malformed `Content-Length` 400, over 64 KiB 413, checked before the body is read; 10-second socket timeout so a stalled client cannot block the single-threaded server).
 - **Unverified:** no live Twilio call, no device test, no FCM push received, Telecom behaviour of a
@@ -434,7 +434,7 @@ notifications, `SmsManager`) is not covered and is still not device-tested.
   (`MediaUrl` only for public https URLs). The composer shows the identity in use and requires a
   confirmation dialog with the price from Pricing `GET /v1/Messaging/Countries/US`.
 - **Masked call (no-SIP fallback):** `bridgeCall(alias, myPhone, callee)` → `POST /Calls.json`
-  with `From`=alias, `To`=Don's phone, inline `Twiml` =
+  with `From`=alias, `To`=Victorious's phone, inline `Twiml` =
   `<Dial callerId="alias"><Number>callee</Number></Dial>` (XML-escaped). Caller ID is an owned
   Twilio number, which Twilio permits. Confirmation dialog shows Pricing
   `GET /v2/Voice/Numbers/{callee}` per-minute price; two legs are billed.
@@ -454,7 +454,7 @@ notifications, `SmsManager`) is not covered and is still not device-tested.
 
 - **PC endpoints** (`PcSettings`, all empty = off; reached over the mesh):
   - LLM: Ollama-compatible `POST {llmUrl}/api/chat {model, messages, stream:false}` →
-    `message.content` (for example Ollama on Don's ROCm PC). The model name is configurable.
+    `message.content` (for example Ollama on Victorious's ROCm PC). The model name is configurable.
     PersonaStore.addExample appends one reviewed outgoing sample to the encrypted active
     persona. No background collection. Drafter.prompt labels speakers by role and includes
     recent persona text across contacts. Robolectric coverage added, device test pending.
@@ -470,16 +470,16 @@ notifications, `SmsManager`) is not covered and is still not device-tested.
   Switching autosaves unsaved active text under a reserved label first. Remote list/switch is available
   through `persona.list` / `persona.switch` (detailed under section 24, Conversation archive); there is no remote delete or import.
 - **Draft reply** (`Drafter`): system prompt = persona + samples; user prompt = the last 20
-  messages. The result is **placed in the composer only**. Don reviews, edits and taps Send.
+  messages. The result is **placed in the composer only**. Victorious reviews, edits and taps Send.
   **No autosend.** Shown in SMS threads and Matrix rooms.
 - **Consent gate** (`VoiceRegistry`): a voice can be added only with a declaration, either
   "my own voice" or "someone else who consented" (who + how/when required). Voice notes can only
   use registered voices (currently the first one). Removing a voice removes it from the app.
   The reference audio lives on the PC.
 - **Voice notes:** synthesized from the current draft into `files/voice_notes/`, played locally
-  and shared by Don through the Android share sheet (`FileProvider`). Sending them automatically
+  and shared by Victorious through the Android share sheet (`FileProvider`). Sending them automatically
   as MMS or Matrix audio is not built here; see "Audio bridging" below (2026-12-15), which adds both as owner-confirmed sends.
-- Privacy: tapping Draft sends the persona text and the last 20 messages of that thread to Don's
+- Privacy: tapping Draft sends the persona text and the last 20 messages of that thread to Victorious's
   PC URL. Nothing is sent otherwise.
 
 ## 21. Assistant bots: summarizer + fleet (implemented, not device-tested)
@@ -837,7 +837,7 @@ Status: built, JVM-tested (MailStoreTest, 6 tests, cipher double) and covered by
 - Keystore temporarily unavailable: the mail cache is locked for this run (a temporary in-memory database), nothing on disk is touched, and the next start tries again.
 - Backups: the mail database files are excluded in backup_rules.xml and data_extraction_rules.xml. The wrapped key is in no_backup.
 - Settings shows a "Mail cache" line next to the stored-messages and send-history lines.
-- Still not encrypted: mail attachment files under files/mail (draft and outbox attachments), and the Matrix store (encrypting it means deleting it and logging in again, which needs Don's OK).
+- Still not encrypted: mail attachment files under files/mail (draft and outbox attachments), and the Matrix store (encrypting it means deleting it and logging in again, which needs Victorious's OK).
 
 
 ## Encrypted mail attachment files (drafts and outbox, 20 December 2026)
@@ -851,7 +851,7 @@ Status: built, JVM-tested (MailAttachmentFilesTest, 8 tests) and covered by an e
 - Keystore reset (stored files key replaced): an attachment that cannot be decrypted is moved, never deleted, to no_backup/unreadable_mail_attachments. A listed attachment file that is missing is treated the same way, so a message is never sent without its attachment: a QUEUED outbox item becomes FAILED with a plain reason, and an UNCERTAIN one is shown as FAILED so "Send again anyway" is not offered.
 - Keystore temporarily unavailable: the file stays where it is, the read fails with "did not answer", and a later try works.
 - files/mail/ is excluded in backup_rules.xml and data_extraction_rules.xml.
-- Still not encrypted: the Matrix store (needs Don's OK) and saved persona label file names.
+- Still not encrypted: the Matrix store (needs Victorious's OK) and saved persona label file names.
 
 
 ## Cleanup of orphaned mail attachment files (20 December 2026)

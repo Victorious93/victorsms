@@ -33,6 +33,6 @@ fun LookupSettingsScreen(onBack: () -> Unit) {
             Text("Online lookup (no provider configured)", color = onBg, modifier = Modifier.weight(1f))
             Switch(checked = false, enabled = false, onCheckedChange = {})
         }
-        Text("Online lookup stays off. A paid caller-ID provider would need Don's approval before it is added.", color = Magenta, fontSize = 12.sp)
+        Text("Online lookup stays off. A paid caller-ID provider would need Victorious's approval before it is added.", color = Magenta, fontSize = 12.sp)
     }
 }

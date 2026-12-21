@@ -59,7 +59,7 @@ fun SummarizerBotScreen(onBack: () -> Unit) {
             val reply = runCatching {
                 withContext(Dispatchers.IO) {
                     PcLlm.chat(PcSettings(ctx), listOf(
-                        ChatMsg("system", "You are Don's summarizer and triage assistant. Be concise. Summarize, list action items, and flag anything urgent. Plain text only."),
+                        ChatMsg("system", "You are Victorious's summarizer and triage assistant. Be concise. Summarize, list action items, and flag anything urgent. Plain text only."),
                         ChatMsg("user", text),
                     ))
                 }

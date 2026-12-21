@@ -26,7 +26,7 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Alias calling over the Twilio Voice Android SDK (Twilio TOS licence, not GPL; see docs/ARCHITECTURE.md).
  * Calls go through Telecom via [TwilioConnectionService], so the existing InCallService / InCallActivity
- * show them like SIM calls. Caller ID is only ever one of Don's own Twilio numbers.
+ * show them like SIM calls. Caller ID is only ever one of Victorious's own Twilio numbers.
  */
 object VoiceCalling {
     private const val TAG = "VoiceCalling"
@@ -57,7 +57,7 @@ object VoiceCalling {
     )
 
     /**
-     * Places an alias call. Must be called OFF the main thread: it fetches Don's numbers from Twilio
+     * Places an alias call. Must be called OFF the main thread: it fetches Victorious's numbers from Twilio
      * right now and refuses any caller ID not on that list (FromNumberGuard). Never spoofs.
      */
     fun placeCall(ctx: Context, alias: String, callee: String): Result<Unit> = runCatching {
@@ -77,7 +77,7 @@ object VoiceCalling {
             .placeCall(Uri.fromParts(PhoneAccount.SCHEME_TEL, plan.getValue(VoiceCallPlan.PARAM_TO), null), extras)
     }
 
-    /** Initialises Don's own Firebase project from runtime settings (no google-services.json in the repo). */
+    /** Initialises Victorious's own Firebase project from runtime settings (no google-services.json in the repo). */
     fun initFirebaseIfConfigured(ctx: Context): Boolean {
         if (FirebaseApp.getApps(ctx).isNotEmpty()) return true
         val c = runCatching { TwilioCredentials(ctx) }.getOrNull() ?: return false

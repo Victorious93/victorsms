@@ -167,7 +167,7 @@ fun RoomListScreen(
             smsRepo.observeThreads().collect { smsThreads = it }
         }
     }
-    // Alias inbox: texts sent TO Don's Twilio alias numbers, polled from Twilio every 60 s.
+    // Alias inbox: texts sent TO Victorious's Twilio alias numbers, polled from Twilio every 60 s.
     val twilio = remember { com.victorious.sms.twilio.TwilioCredentials(ctx) }
     var aliasThreads by remember { mutableStateOf(emptyList<com.victorious.sms.twilio.AliasMessage>()) }
     var filter by remember { mutableStateOf("all") }
@@ -484,7 +484,7 @@ sealed class InboxEntry {
         override val unread get() = t.unread
         override val accountLabel get() = "SMS · this phone"
     }
-    /** Latest text with someone on one of Don's Twilio alias numbers. */
+    /** Latest text with someone on one of Victorious's Twilio alias numbers. */
     data class Alias(val m: com.victorious.sms.twilio.AliasMessage) : InboxEntry() {
         override val key get() = "alias:${m.alias}:${m.peer}"
         override val title get() = m.peer

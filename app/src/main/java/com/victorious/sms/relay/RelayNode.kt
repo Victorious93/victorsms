@@ -176,7 +176,7 @@ class RelayNode(private val context: Context) {
             .put("timestampMs", System.currentTimeMillis()).put("ttlMs", 120_000L)
     }
 
-    /** Called from SmsDeliverReceiver: pushes to peers that Don opted in for mirroring. */
+    /** Called from SmsDeliverReceiver: pushes to peers that Victorious opted in for mirroring. */
     fun mirrorIncoming(from: String, body: String) {
         val targets = phones.all().filter { it.mirrorInboxToPeer }
         if (targets.isEmpty()) return

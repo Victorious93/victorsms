@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """VictorSMS voice shim: TwiML webhooks for alias calls over the Twilio Voice SDK.
 
-Runs on Don's PC (Python 3 standard library only). Twilio calls it, never the phone.
+Runs on Victorious's PC (Python 3 standard library only). Twilio calls it, never the phone.
 
   POST /voice     TwiML App Voice URL. Outbound SDK call: dial params To with callerId = CallerId,
-                  but ONLY if CallerId is one of Don's own Twilio numbers (fetched live). Never spoofs.
+                  but ONLY if CallerId is one of Victorious's own Twilio numbers (fetched live). Never spoofs.
   POST /incoming  Voice URL of an owned alias number: ring the app (client identity "don").
 
 Every request must carry a valid X-Twilio-Signature. Secrets come from the environment only:

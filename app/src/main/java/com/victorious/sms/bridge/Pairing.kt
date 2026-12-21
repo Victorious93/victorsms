@@ -62,7 +62,7 @@ object CallerVerifier {
 
 /**
  * Encrypted registry of fleet apps keyed by package + cert SHA-256.
- * Unknown callers are recorded as pending (not approved, no groups) for Don to review.
+ * Unknown callers are recorded as pending (not approved, no groups) for Victorious to review.
  */
 class PairingRegistry(context: Context) {
     private val prefs = EncryptedSharedPreferences.create(
