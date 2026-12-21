@@ -199,7 +199,7 @@ data class SwitchResult(val autosavedAs: String?)
 
 enum class VoiceOwnership { OWN, CONSENTED }
 
-/** A voice Don declared as his own, or one whose owner gave explicit consent. */
+/** A voice Victorious declared as his own, or one whose owner gave explicit consent. */
 data class ConsentedVoice(
     val pcVoiceId: String,
     val label: String,

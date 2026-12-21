@@ -5,7 +5,7 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import org.json.JSONObject
 
-/** A paired phone. Every permission is OFF until Don turns it on. */
+/** A paired phone. Every permission is OFF until Victorious turns it on. */
 data class PairedPhone(
     val fingerprint: String,
     val name: String,

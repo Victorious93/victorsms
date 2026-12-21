@@ -9,7 +9,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-/** Don's own Twilio credentials, encrypted at rest. Never logged. */
+/** Victorious's own Twilio credentials, encrypted at rest. Never logged. */
 class TwilioCredentials(context: Context) {
     private val p = EncryptedSharedPreferences.create(
         context, "twilio_credentials",
@@ -20,13 +20,13 @@ class TwilioCredentials(context: Context) {
     var accountSid: String get() = p.getString("accountSid", "").orEmpty(); set(v) = p.edit().putString("accountSid", v.trim()).apply()
     var apiKeySid: String get() = p.getString("apiKeySid", "").orEmpty(); set(v) = p.edit().putString("apiKeySid", v.trim()).apply()
     var apiKeySecret: String get() = p.getString("apiKeySecret", "").orEmpty(); set(v) = p.edit().putString("apiKeySecret", v).apply()
-    /** The chosen alias number (one of Don's Twilio numbers, E.164). */
+    /** The chosen alias number (one of Victorious's Twilio numbers, E.164). */
     var aliasNumber: String get() = p.getString("alias", "").orEmpty(); set(v) = p.edit().putString("alias", v).apply()
-    /** All alias numbers Don picked (multiple allowed). Migrates the old single alias. */
+    /** All alias numbers Victorious picked (multiple allowed). Migrates the old single alias. */
     var aliases: Set<String>
         get() = (p.getStringSet("aliases", null) ?: emptySet()) + listOfNotNull(aliasNumber.takeIf { it.isNotBlank() })
         set(v) { p.edit().putStringSet("aliases", v).putString("alias", "").apply() }
-    /** Don's real phone, rung first for masked bridge calls (E.164). */
+    /** Victorious's real phone, rung first for masked bridge calls (E.164). */
     var myPhone: String get() = p.getString("myPhone", "").orEmpty(); set(v) = p.edit().putString("myPhone", v.trim()).apply()
     var defaultIdentity: Identity
         get() = Identity.decode(p.getString("identity.default", null)) ?: Identity.Sim
@@ -39,7 +39,7 @@ class TwilioCredentials(context: Context) {
     /** Twilio Voice SDK settings (see docs/MANUAL.md "Alias calls over Twilio Voice"). */
     var twimlAppSid: String get() = p.getString("voice.appSid", "").orEmpty(); set(v) = p.edit().putString("voice.appSid", v.trim()).apply()
     var pushCredentialSid: String get() = p.getString("voice.pushCred", "").orEmpty(); set(v) = p.edit().putString("voice.pushCred", v.trim()).apply()
-    /** Don's own Firebase project (for incoming-call pushes). Entered at runtime; never in the repo. */
+    /** Victorious's own Firebase project (for incoming-call pushes). Entered at runtime; never in the repo. */
     var fcmProjectId: String get() = p.getString("fcm.projectId", "").orEmpty(); set(v) = p.edit().putString("fcm.projectId", v.trim()).apply()
     var fcmAppId: String get() = p.getString("fcm.appId", "").orEmpty(); set(v) = p.edit().putString("fcm.appId", v.trim()).apply()
     var fcmApiKey: String get() = p.getString("fcm.apiKey", "").orEmpty(); set(v) = p.edit().putString("fcm.apiKey", v.trim()).apply()
@@ -115,13 +115,13 @@ class TwilioClient(private val creds: TwilioCredentials) {
         return SipDomain(dSid, d.optString("domain_name"))
     }
 
-    /** TwiML App whose Voice URL is Don's pc/voice_shim.py /voice endpoint (outbound SDK calls). No monthly fee. */
+    /** TwiML App whose Voice URL is Victorious's pc/voice_shim.py /voice endpoint (outbound SDK calls). No monthly fee. */
     fun createTwimlApp(voiceUrl: String): String {
         require(voiceUrl.startsWith("https://")) { "Voice URL must be https://" }
         return call("POST", "$base/Applications.json", mapOf("FriendlyName" to "VictorSMS Voice", "VoiceUrl" to voiceUrl, "VoiceMethod" to "POST")).getString("sid")
     }
 
-    /** Points one of Don's OWN numbers' incoming calls at [voiceUrl] (pc/voice_shim.py /incoming). */
+    /** Points one of Victorious's OWN numbers' incoming calls at [voiceUrl] (pc/voice_shim.py /incoming). */
     fun setNumberVoiceUrl(number: String, voiceUrl: String) {
         require(voiceUrl.startsWith("https://")) { "Voice URL must be https://" }
         val owned = listNumbers()
@@ -150,12 +150,12 @@ class TwilioClient(private val creds: TwilioCredentials) {
         return TwilioNumber(j.optString("sid"), j.optString("phone_number"), j.optString("friendly_name"))
     }
 
-    /** Fetches Don's owned numbers from Twilio and rejects [from] unless it is one of them. */
+    /** Fetches Victorious's owned numbers from Twilio and rejects [from] unless it is one of them. */
     fun requireOwned(from: String): String =
         FromNumberGuard.check(from, listNumbers().map { it.phoneNumber }).getOrThrow()
 
     /**
-     * Sends SMS (or MMS when [mediaUrl] is a public https URL) from Don's alias via the Messaging API.
+     * Sends SMS (or MMS when [mediaUrl] is a public https URL) from Victorious's alias via the Messaging API.
      * User-initiated only, after the price dialog. The from-number is checked against the owned list.
      * Throws [TwilioUnknownOutcome] when Twilio may have accepted the message; never retried here.
      */
@@ -172,8 +172,8 @@ class TwilioClient(private val creds: TwilioCredentials) {
     }
 
     /**
-     * Masked bridge call (no-SIP fallback): Twilio rings [myPhone] from the alias; when Don answers,
-     * TwiML dials [callee] with callerId = alias (a Twilio number Don owns). Returns the call SID.
+     * Masked bridge call (no-SIP fallback): Twilio rings [myPhone] from the alias; when Victorious answers,
+     * TwiML dials [callee] with callerId = alias (a Twilio number Victorious owns). Returns the call SID.
      */
     fun bridgeCall(alias: String, myPhone: String, callee: String): String {
         val owned = requireOwned(alias)
