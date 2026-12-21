@@ -79,6 +79,14 @@ internal class MailAttachmentFiles(
         }
     }
 
+    /** Reads a cached received attachment. These were only ever written encrypted, so a plaintext file is treated as damaged. */
+    fun readCachedMessage(f: File): ByteArray {
+        if (f.length() > MAX_FILE_BYTES + 64) throw MailAttachmentUnreadableException("too large")
+        val raw = f.readBytes()
+        if (!FileCipher.isEncrypted(raw)) throw MailAttachmentUnreadableException("not encrypted")
+        return read(f)
+    }
+
     /** Encrypts plaintext attachment files left by older versions. Safe to run more than once. */
     fun protectLegacy(): Int {
         var n = 0
@@ -96,7 +104,7 @@ internal class MailAttachmentFiles(
     /** True when [f] really is inside files/mail/drafts or files/mail/outbox (canonical paths, so no ".." or symlink escape). */
     private fun insideMail(f: File): Boolean {
         val p = runCatching { f.canonicalPath }.getOrNull() ?: return false
-        return listOf("drafts", "outbox").any { k ->
+        return listOf("drafts", "outbox", "messages").any { k ->
             val base = runCatching { File(root, k).canonicalPath }.getOrNull() ?: return@any false
             p.startsWith(base + File.separator)
         }
@@ -106,7 +114,7 @@ internal class MailAttachmentFiles(
 
     /** Removes the whole attachment folder of one draft or outbox item. Returns the number of files removed. */
     fun removeItem(kind: String, id: String): Int {
-        if (kind != "drafts" && kind != "outbox") return 0
+        if (kind !in KINDS) return 0
         val dir = dir(kind, id)
         if (!insideMail(dir) || !dir.isDirectory) return 0
         var n = 0
@@ -117,7 +125,7 @@ internal class MailAttachmentFiles(
 
     /** After a draft or outbox item is saved with [keep] attachments, removes its files numbered [keep] and higher (and leftover temp files). */
     fun trimItem(kind: String, id: String, keep: Int): Int {
-        if (kind != "drafts" && kind != "outbox") return 0
+        if (kind !in KINDS) return 0
         val dir = dir(kind, id)
         if (!insideMail(dir) || !dir.isDirectory) return 0
         var n = 0
@@ -135,9 +143,9 @@ internal class MailAttachmentFiles(
      * files/mail/drafts and files/mail/outbox that nothing references. Only those two folders are looked at; quarantine folders
      * live elsewhere (no_backup) and are never touched. The caller must only call this when the mail database opened normally.
      */
-    fun sweep(liveDrafts: Set<String>, liveOutbox: Set<String>): Int {
+    fun sweep(liveDrafts: Set<String>, liveOutbox: Set<String>, liveMessages: Set<String> = emptySet()): Int {
         var n = 0
-        for ((kind, live) in listOf("drafts" to liveDrafts, "outbox" to liveOutbox)) {
+        for ((kind, live) in listOf("drafts" to liveDrafts, "outbox" to liveOutbox, "messages" to liveMessages)) {
             val base = File(root, kind)
             base.listFiles()?.forEach { d ->
                 if (d.isDirectory && insideMail(d) && d.name !in live) {
@@ -153,6 +161,7 @@ internal class MailAttachmentFiles(
 
     companion object {
         const val PURPOSE = "mail-attachment"
+        val KINDS = setOf("drafts", "outbox", "messages")
         const val QUARANTINE_DIR = "unreadable_mail_attachments"
         const val MAX_FILE_BYTES = 5 * 1024 * 1024
         private const val OVERHEAD = 64
