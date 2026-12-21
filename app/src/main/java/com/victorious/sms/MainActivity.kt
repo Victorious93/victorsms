@@ -218,7 +218,12 @@ class MainActivity : ComponentActivity() {
                         SmsThreadScreen(-1L, "") { nav.popBackStack() }
                     }
                     composable("sip") { com.victorious.sms.ui.screens.SipSettingsScreen { nav.popBackStack() } }
-                    composable("mail_accounts") { com.victorious.sms.ui.screens.MailAccountsScreen { nav.popBackStack() } }
+                    composable("mail_accounts") { com.victorious.sms.ui.screens.MailAccountsScreen(onDrafts = { nav.navigate("mail_drafts") }) { nav.popBackStack() } }
+                    composable("mail_drafts") {
+                        com.victorious.sms.ui.screens.MailDraftsScreen(
+                            onOpen = { id -> nav.navigate("mail_compose/-/draft/" + Uri.encode(id)) },
+                        ) { nav.popBackStack() }
+                    }
                     composable("mail_outbox") { com.victorious.sms.ui.screens.MailOutboxScreen { nav.popBackStack() } }
                     composable("mail_thread/{acc}/{key}") { e ->
                         val acc = Uri.decode(e.arguments?.getString("acc").orEmpty()); val key = Uri.decode(e.arguments?.getString("key").orEmpty())
