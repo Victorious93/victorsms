@@ -441,12 +441,12 @@ You can deny any optional permission; the related feature simply stays off.
   are never written to logs.
 - Messages, contacts and the blocklist stay on the device. Nothing goes to third-party clouds by
   default.
-- Offload to Don's PC goes only over the encrypted mesh, only for features you turned on.
+- Offload to Victorious's PC goes only over the encrypted mesh, only for features you turned on.
 - Online caller lookup is opt-in.
 - Phone relay traffic is end-to-end encrypted (mutual TLS 1.3, pinned keys that never leave each
   phone's Keystore). Mirroring texts to another phone is off unless you turn it on for that phone.
 - **Voice-clone / persona consent gate:** voice cloning and persona features may only use
-  **Don's own voice** or voices of people who gave explicit consent. The app will refuse to create
+  **Victorious's own voice** or voices of people who gave explicit consent. The app will refuse to create
   a voice or persona from anyone else's recordings. (planned)
 - Status reports to the fleet never include message bodies, phone numbers, the code word or the
   whitelist.

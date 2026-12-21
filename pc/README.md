@@ -1,6 +1,6 @@
 # VictorSMS PC AI (Ubuntu, AMD ROCm)
 
-One command sets up the PC side of **Draft reply** and **Voice note** for Don's PC
+One command sets up the PC side of **Draft reply** and **Voice note** for Victorious's PC
 (Ryzen 5 5500, Radeon RX 6800 XT 16 GB = gfx1030 → **ROCm, not CUDA**, 16 GB RAM).
 
 > Status: written and statically checked (shellcheck, dry-run, GPU-free shim tests).

@@ -2,7 +2,7 @@ package com.victorious.sms.twilio
 
 /**
  * Who a message or call is sent as. Pure Kotlin (no Android) so it is unit-testable.
- * An alias is always a REAL number Don owns in his own Twilio account. Never spoofing.
+ * An alias is always a REAL number Victorious owns in his own Twilio account. Never spoofing.
  */
 sealed class Identity {
     object Sim : Identity() { override fun toString() = "sim" }
@@ -34,7 +34,7 @@ object PhoneNumbers {
 object IdentityResolver {
     /**
      * Thread override wins, then the default, then SIM. An alias that is not (or no longer) one of
-     * Don's configured aliases falls back to SIM rather than sending from an unknown number.
+     * Victorious's configured aliases falls back to SIM rather than sending from an unknown number.
      */
     fun resolve(threadChoice: Identity?, default: Identity?, aliases: Collection<String>): Identity {
         fun valid(i: Identity?): Identity? = when (i) {
@@ -57,7 +57,7 @@ class NotOwnedNumberException : IllegalArgumentException("From-number is not one
 object FromNumberGuard {
     /**
      * [owned] must be the list freshly fetched from Twilio (IncomingPhoneNumbers). Anything not in
-     * it is rejected, so the app can never send or call "from" a number Don does not own.
+     * it is rejected, so the app can never send or call "from" a number Victorious does not own.
      */
     fun check(from: String, owned: Collection<String>): Result<String> {
         if (!PhoneNumbers.isE164(PhoneNumbers.normalize(from))) return Result.failure(NotOwnedNumberException())
@@ -69,7 +69,7 @@ object FromNumberGuard {
 object TwiML {
     private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&apos;")
 
-    /** Bridge: when Don answers, dial the callee showing Don's owned alias as caller ID. */
+    /** Bridge: when Victorious answers, dial the callee showing Victorious's owned alias as caller ID. */
     fun bridge(aliasCallerId: String, callee: String): String =
         "<Response><Say>Connecting your masked call.</Say><Dial callerId=\"${esc(aliasCallerId)}\"><Number>${esc(callee)}</Number></Dial></Response>"
 }

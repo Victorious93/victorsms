@@ -6,7 +6,7 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Twilio Access Token (JWT, HS256) with a Voice grant, minted ON THE PHONE from Don's own API key
+ * Twilio Access Token (JWT, HS256) with a Voice grant, minted ON THE PHONE from Victorious's own API key
  * (the same encrypted key the REST client already uses), so no token server is needed.
  * Pure JVM code: unit-tested. Short TTL; never logged.
  */
@@ -50,7 +50,7 @@ object VoiceCallPlan {
     const val PARAM_TO = "To"
     const val PARAM_CALLER_ID = "CallerId"
 
-    /** [owned] must be freshly fetched from Twilio. Refuses any caller ID Don does not own. */
+    /** [owned] must be freshly fetched from Twilio. Refuses any caller ID Victorious does not own. */
     fun outbound(alias: String, callee: String, owned: Collection<String>): Result<Map<String, String>> {
         val from = FromNumberGuard.check(alias, owned).getOrElse { return Result.failure(it) }
         val to = PhoneNumbers.normalize(callee)

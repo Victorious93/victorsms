@@ -6,7 +6,7 @@ import com.victorious.sms.twilio.VoiceCalling
 class VictorApp : Application() {
     override fun onCreate() {
         super.onCreate()
-        // Firebase is only used for incoming alias-call pushes, and only if Don configured his own project.
+        // Firebase is only used for incoming alias-call pushes, and only if Victorious configured his own project.
         VoiceCalling.initFirebaseIfConfigured(this)
         // Own SIP server: register the Telecom account and (re)connect if provisioned. Never throws at startup.
         // Background mail sync only exists while at least one mail account is configured.

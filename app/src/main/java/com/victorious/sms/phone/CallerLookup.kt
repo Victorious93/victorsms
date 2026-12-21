@@ -21,11 +21,11 @@ class LookupSettings(context: Context) {
     var onlineEnabled: Boolean get() = p.getBoolean("online", false); set(v) = p.edit().putBoolean("online", v).apply()
 }
 
-/** An online caller-ID provider. None is configured; adding a paid one needs Don's approval. */
+/** An online caller-ID provider. None is configured; adding a paid one needs Victorious's approval. */
 interface OnlineLookupProvider { fun lookup(number: String): CallerInfo? }
 
 /**
- * Lookup order: (1) device contacts and local lists, (2) Don's PC over the mesh
+ * Lookup order: (1) device contacts and local lists, (2) Victorious's PC over the mesh
  * (GET {pcUrl}?number=... -> {"name": "..."}), (3) optional online provider (off; none configured).
  * Call off the main thread.
  */
