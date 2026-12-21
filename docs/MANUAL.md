@@ -742,3 +742,12 @@ While the saved attachments are loading, Send, Save draft and Attach files are t
 Saved attachments of received emails use at most 50 MiB on this phone. When that is full, the saved attachments of the oldest emails are removed first. If you forward one of those older emails, the forward screen says its attachments are no longer kept on this phone, so they are not included.
 
 The email composer allows up to 8 attachments and 10 MiB in total. Attachments that come from a forwarded email or a resumed draft count toward these limits. When the limit is reached, Attach files is turned off. If a forwarded email or draft already has more than 8 attachments or more than 10 MiB, nothing is removed for you: remove attachments until it is within the limit, then you can save or send.
+
+
+## Reminders on messages
+
+Long-press a message in a saved conversation and choose Remind me. Pick In 1 hour, Tonight 6 PM, Tomorrow 8 AM, Next week, or a time of your own. At that time VictorSMS shows a reminder. Unlike a follow-up reminder, a message reminder always appears, even if someone replied.
+
+To see all reminders, open the Inbox menu (Accounts) and choose Reminders. The list shows upcoming and fired reminders, both message reminders and follow-up reminders. Use Cancel to stop a waiting reminder, or Dismiss for one that already fired. Tap a reminder to open its conversation at that message. If the message was deleted, the reminder says "Message no longer on this phone".
+
+Reminders only remind you. Nothing is sent.
