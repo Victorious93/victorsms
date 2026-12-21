@@ -912,3 +912,16 @@ Status: built for saved conversations and JVM-tested (MessageRemindersTest 8, Me
 - Reminders screen: Inbox menu, Reminders. Lists upcoming and fired reminders and earlier ones, of both kinds, with Cancel (waiting) or Dismiss (fired). Tapping a row opens the conversation, scrolled to the message when it is still saved. If the archive is locked or unavailable, the screen says so and changes nothing.
 - Only reminds: nothing is sent, drafted or replied to. No new permission. Nothing about reminders is logged.
 - Not built in this step: reminders on messages in the SMS thread screen, MMS views and Matrix rooms (messages not saved in the archive would need their provider or event id stored), and a Reminders entry in Settings.
+
+
+## Chat snooze (roadmap 7a, 21 December 2026)
+
+Status: built and JVM-tested (SnoozesTest 6, SnoozeMigrationTest 2, SnoozeAlarmsTest 7). Not tested on a phone.
+
+- Archive schema v8 adds a snoozes table (inbox_key primary key, until_ms, created_ms). It only adds a table (CREATE TABLE IF NOT EXISTS), so existing data is untouched and the step is safe to repeat. The table is in the encrypted archive like the rest.
+- Snoozes (comms-core) stores snoozes by the unified inbox key: sms:<threadId>, alias:<alias>:<peer>, mail:<thread>, mx:<account>:<room>. Bots cannot be snoozed. A snooze must end at least 10 seconds from now and at most one year ahead; at most 200 chats can be snoozed. Snoozing a chat again replaces its end time.
+- Inbox: long-press a chat row to snooze it (1 hour, Tonight 6 PM while still ahead, Tomorrow 8 AM, Next week, or Pick a time). Snoozed chats leave the Inbox, and a "Snoozed (n)" row at the bottom opens the list of snoozed chats, where each shows "Snoozed until ...". Long-pressing a snoozed chat offers Unsnooze now or a new time. There is no snooze entry in the conversation screens themselves.
+- Notifications: while a chat is snoozed, incoming SMS and MMS alerts for that SMS thread and Matrix alerts for that room are not posted. The messages are still stored and still counted as unread. Email and alias (Twilio) chats can be snoozed out of the Inbox, but VictorSMS has no notification path for them to silence. A new message does not end a snooze.
+- Wake: one inexact alarm (setAndAllowWhileIdle) is set for the next snooze end, re-armed at boot, app update and app start by a non-exported receiver. When a snooze ends, the chat returns to the Inbox with its unread count. There is no "snooze ended" notification. The Inbox re-reads snoozes when it resumes and whenever they change.
+- Locked archive: snoozing and unsnoozing are refused with a message, and nothing is written to the temporary archive. Reading returns no snoozes, so no chat is hidden by mistake, and the stored snoozes are still there when the archive unlocks.
+- Nothing is sent. No new permission. Keys are never logged.
