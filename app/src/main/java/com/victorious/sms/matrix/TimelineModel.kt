@@ -19,6 +19,11 @@ import org.matrix.rustcomponents.sdk.ProfileDetails
 import org.matrix.rustcomponents.sdk.Room
 import org.matrix.rustcomponents.sdk.TaskHandle
 import org.matrix.rustcomponents.sdk.Timeline
+import org.matrix.rustcomponents.sdk.TimelineConfiguration
+import org.matrix.rustcomponents.sdk.TimelineFilter
+import org.matrix.rustcomponents.sdk.TimelineFocus
+import org.matrix.rustcomponents.sdk.DateDividerMode
+import uniffi.matrix_sdk_ui.TimelineReadReceiptTracking
 import org.matrix.rustcomponents.sdk.TimelineDiff
 import org.matrix.rustcomponents.sdk.TimelineItem
 import org.matrix.rustcomponents.sdk.TimelineItemContent
@@ -29,7 +34,8 @@ import org.matrix.rustcomponents.sdk.messageEventContentFromMarkdown
  * One timeline message for the screen. [image] is set for an image message (shown by `MatrixImageView`, which
  * downloads and decrypts it through the SDK only when it is on screen); [body] is then its caption, if any.
  * [itemId] lets the owner react to it; [eventId] is set once the server has it, and only then can it be replied to.
- * [replyTo] is the message this one answers, when it is a reply.
+ * [replyTo] is the message this one answers, when it is a reply. [threadReplies] counts the replies in the thread this
+ * message starts (0 when none); [threadLatestMs] and [threadLatestMine] describe its newest reply, for "new" marks.
  */
 data class UiMessage(
     val key: String, val sender: String, val body: String, val mine: Boolean,
@@ -37,10 +43,15 @@ data class UiMessage(
     val audio: MediaSource? = null, val audioBytes: Long? = null, val audioMillis: Long? = null, val voice: Boolean = false,
     val itemId: EventOrTransactionId? = null, val eventId: String? = null,
     val reactions: List<ReactionChip> = emptyList(), val replyTo: ReplyQuote? = null,
+    val threadReplies: Int = 0, val threadLatestMs: Long = 0L, val threadLatestMine: Boolean = false,
 )
 
-/** Applies timeline diffs to a local list and exposes text and image messages. */
-class TimelineModel(private val room: Room) {
+/**
+ * Applies timeline diffs to a local list and exposes text and image messages. With [threadRoot] set it shows that one
+ * thread (root and replies), and [send] posts into the thread; without it, the room's main timeline is shown with
+ * thread replies left out (they are reached through the root's "replies" button, roadmap 7c).
+ */
+class TimelineModel(private val room: Room, private val threadRoot: String? = null) {
     private val items = mutableListOf<TimelineItem>()
     private val _messages = MutableStateFlow<List<UiMessage>>(emptyList())
     val messages: StateFlow<List<UiMessage>> = _messages
@@ -53,7 +64,20 @@ class TimelineModel(private val room: Room) {
     private val askedForReplies = mutableSetOf<String>()
 
     suspend fun open() {
-        val t = room.timeline()
+        val t = if (threadRoot == null) {
+            room.timeline()
+        } else {
+            room.timelineWithConfiguration(
+                TimelineConfiguration(
+                    TimelineFocus.Thread(threadRoot),
+                    TimelineFilter.All,
+                    "thread-",
+                    DateDividerMode.DAILY,
+                    TimelineReadReceiptTracking.DISABLED,
+                    false,
+                ),
+            )
+        }
         timeline = t
         handle = t.addListener(object : TimelineListener {
             override fun onUpdate(diff: List<TimelineDiff>) = apply(diff)
@@ -83,6 +107,10 @@ class TimelineModel(private val room: Room) {
         val ev = item.asEvent() ?: return null
         val msgLike = ev.content as? TimelineItemContent.MsgLike ?: return null
         val msg = msgLike.content.kind as? MsgLikeKind.Message ?: return null
+        // The main timeline leaves thread replies out; the thread's own screen shows them.
+        if (threadRoot == null && msgLike.content.threadRoot != null) return null
+        val summary = msgLike.content.threadSummary
+        val latest = runCatching { summary?.latestEvent() }.getOrNull() as? EmbeddedEventDetails.Ready
         val name = (ev.senderProfile as? ProfileDetails.Ready)?.displayName ?: ev.sender
         if (name != ev.sender) names[ev.sender] = name
         val key = "$i:${ev.sender}:${ev.timestamp}"
@@ -92,6 +120,9 @@ class TimelineModel(private val room: Room) {
             eventId = (ev.eventOrTransactionId as? EventOrTransactionId.EventId)?.eventId,
             reactions = Reactions.chips(ev.reactions.map { r -> r.key to r.senders.map { it.senderId } }, me),
             replyTo = msgLike.content.inReplyTo?.let { quoteFor(it) },
+            threadReplies = if (threadRoot == null) runCatching { summary?.numReplies()?.toInt() }.getOrNull() ?: 0 else 0,
+            threadLatestMs = latest?.timestamp?.toLong() ?: 0L,
+            threadLatestMine = latest?.sender == me,
         )
         val shown = when (val t = msg.content.msgType) {
             is MessageType.Text -> base.copy(body = t.content.body)
