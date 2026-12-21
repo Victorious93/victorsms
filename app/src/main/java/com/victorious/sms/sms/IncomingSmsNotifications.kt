@@ -152,6 +152,8 @@ internal object IncomingSmsNotifications {
 
     private fun post(context: Context, entry: SmsInboxEntry) {
         val notifications = manager(context)
+        // A snoozed chat stays quiet; the message is still stored and counted as unread.
+        if (entry.threadId > 0 && SnoozeAlarms.isSnoozed(context, "sms:" + entry.threadId)) return
         if (!entry.unread || entry.threadId <= 0 || entry.address.isBlank()) return
         createChannel(context)
         if (notifications.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE) return

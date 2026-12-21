@@ -751,3 +751,12 @@ Long-press a message in a saved conversation and choose Remind me. Pick In 1 hou
 To see all reminders, open the Inbox menu (Accounts) and choose Reminders. The list shows upcoming and fired reminders, both message reminders and follow-up reminders. Use Cancel to stop a waiting reminder, or Dismiss for one that already fired. Tap a reminder to open its conversation at that message. If the message was deleted, the reminder says "Message no longer on this phone".
 
 Reminders only remind you. Nothing is sent.
+
+
+## Snoozing a chat
+
+Long-press a chat in the Inbox and choose when it should come back: 1 hour, Tonight 6 PM, Tomorrow 8 AM, Next week, or a time you pick. The chat leaves the Inbox and stays quiet until then. Texts, picture messages and Matrix chats from a snoozed chat do not show notifications while it is snoozed. The messages still arrive and are still marked unread.
+
+Snoozed chats are listed under "Snoozed (n)" at the bottom of the Inbox. Long-press one there to unsnooze it now or change the time. When the time comes, the chat returns to the Inbox by itself. A new message does not end a snooze.
+
+If the saved data is locked, snoozing is refused with a message and nothing is changed.
