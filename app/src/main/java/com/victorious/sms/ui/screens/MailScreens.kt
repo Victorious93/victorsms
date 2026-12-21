@@ -252,6 +252,27 @@ fun MailComposeScreen(accountId: String, mode: String, ref: String, sharedUris: 
         }
     }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> attach(uris) }
+    var forwardNotice by remember { mutableStateOf<String?>(null) }
+    // Until the original message's cached attachments are loaded, Send / Save draft / Attach files stay disabled so a quick
+    // tap cannot send or save the forward without the attachments that should be included.
+    var forwardLoading by remember { mutableStateOf(mode == "forward" && parent != null) }
+    LaunchedEffect(parent, mode) {
+        val p = parent
+        if (mode == "forward" && p != null) {
+          try {
+            val fa = withContext(Dispatchers.IO) { runCatching { repo.db.forwardAttachments(p.accountId, p.folder, p.uid) }.getOrNull() }
+            if (fa != null) {
+                atts = fa.attachments
+                val notes = ArrayList<String>()
+                if (fa.attachments.isNotEmpty()) notes.add(fa.attachments.size.toString() + (if (fa.attachments.size == 1) " attachment" else " attachments") + " from the original message included. Remove any you do not want to forward.")
+                if (!fa.known && fa.notCached.isNotEmpty()) notes.add("Attachments of this message were not saved on this phone (it was received before attachment saving existed), so they are not included.")
+                else if (fa.notCached.isNotEmpty()) notes.add("Not included because larger than 5 MiB: " + fa.notCached.joinToString(", "))
+                if (fa.unreadable.isNotEmpty()) notes.add("Not included because missing or cannot be unlocked: " + fa.unreadable.joinToString(", "))
+                forwardNotice = notes.joinToString(" ").ifBlank { null }
+            } else forwardNotice = "The attachments of this message could not be checked, so none are included."
+          } finally { forwardLoading = false }
+        }
+    }
     fun addrs(s: String) = s.split(',', ';', ' ').map { it.trim() }.filter { it.contains('@') }.map { Addr(it) }
     fun build(): Draft = Draft(draftId ?: UUID.randomUUID().toString(), acctId, addrs(to), addrs(cc), addrs(bcc), subject.replace('\n', ' '), body, atts, if (resumeId != null) resumeIrt else seed?.inReplyTo, if (resumeId != null) resumeRefs else seed?.references.orEmpty())
     Page("Compose email", actions = { TextButton(onClick = onDone) { Text("Cancel", color = Cyan) } }) {
@@ -259,6 +280,7 @@ fun MailComposeScreen(accountId: String, mode: String, ref: String, sharedUris: 
             Text("From:", color = Cyan, fontSize = 12.sp)
             stored.forEach { a -> Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { acctId = a.id }) { RadioButton(acctId == a.id, { acctId = a.id }); Text("${a.displayName} <${a.address}>", color = MaterialTheme.colorScheme.onBackground) } }
             if (stored.isEmpty()) Text("Add an email account first (Settings → Email accounts).", color = Magenta)
+            forwardNotice?.let { Text(it, color = Magenta, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().background(CharcoalSurface, RoundedCornerShape(8.dp)).padding(8.dp)) }
             if (mode == "forward") OmittedAttachments.forwardWarning(mode, parent?.omittedAttachments.orEmpty())?.let { warning ->
                 Text(warning, color = Magenta, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().background(CharcoalSurface, RoundedCornerShape(8.dp)).padding(8.dp))
             }
@@ -269,19 +291,19 @@ fun MailComposeScreen(accountId: String, mode: String, ref: String, sharedUris: 
             if (sharedUris != null && !sharedReviewed) {
                 Text("Files shared to VictorSMS are reviewed here as email attachments. This is not an MMS or TextNow send.", color = Magenta, fontSize = 12.sp)
                 if (sharedUris.isEmpty()) Text("No supported shared files. Pick files manually.", color = Magenta)
-                else OutlinedButton(enabled = !loadingAttachments && !sending, onClick = { attach(sharedUris, true) }) {
+                else OutlinedButton(enabled = !loadingAttachments && !forwardLoading && !sending, onClick = { attach(sharedUris, true) }) {
                     Text("Review and attach ${sharedUris.size} shared file(s)")
                 }
             }
             atts.forEachIndexed { index, item ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("📎 ${item.filename} (${item.bytes.size} B)", color = Cyan, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    TextButton(enabled = !loadingAttachments && !sending, onClick = { atts = atts.filterIndexed { i, _ -> i != index } }) { Text("Remove") }
+                    TextButton(enabled = !loadingAttachments && !forwardLoading && !sending, onClick = { atts = atts.filterIndexed { i, _ -> i != index } }) { Text("Remove") }
                 }
             }
             Row {
-                TextButton(enabled = !loadingAttachments && !sending, onClick = { pick.launch(arrayOf("*/*")) }) { Text("Attach files", color = Cyan) }
-                TextButton(enabled = !attachmentsMissing && !loadingAttachments && !sending && acctId.isNotBlank(), onClick = {
+                TextButton(enabled = !loadingAttachments && !forwardLoading && !sending, onClick = { pick.launch(arrayOf("*/*")) }) { Text("Attach files", color = Cyan) }
+                TextButton(enabled = !attachmentsMissing && !loadingAttachments && !forwardLoading && !sending && acctId.isNotBlank(), onClick = {
                     val draft = build()
                     scope.launch {
                         val saved = withContext(Dispatchers.IO) { runCatching { repo.db.saveDraft(draft) }.isSuccess }
@@ -290,8 +312,9 @@ fun MailComposeScreen(accountId: String, mode: String, ref: String, sharedUris: 
                 }) { Text("Save draft", color = Cyan) }
             }
             if (loadingAttachments) Text("Reading selected files…", color = Cyan)
+            if (forwardLoading) Text("Loading attachments from the original message…", color = Cyan)
             status?.let { Text(it, color = Cyan) }
-            Button(enabled = !attachmentsMissing && !loadingAttachments && !sending && acctId.isNotBlank() && addrs(to + "," + cc + "," + bcc).isNotEmpty(), onClick = {
+            Button(enabled = !attachmentsMissing && !loadingAttachments && !forwardLoading && !sending && acctId.isNotBlank() && addrs(to + "," + cc + "," + bcc).isNotEmpty(), onClick = {
                 val d = build()
                 sending = true
                 status = "Sending…"
