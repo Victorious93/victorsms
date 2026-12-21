@@ -2,6 +2,7 @@ package com.victorious.sms.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -215,8 +216,22 @@ fun RoomListScreen(
     // Unread conversations per source, shown on the filter chips ("SMS (3)"). "all" stays plain; "unread" carries the total.
     val unreadCounts = UnreadCounts.of(allEntries.map { e -> (when (e) { is InboxEntry.Sms -> "sim"; is InboxEntry.Alias -> "alias"; is InboxEntry.Mail -> "mail"; is InboxEntry.Matrix -> "matrix"; else -> "other" }) to e.unread })
     val q = query.trim().lowercase()
-    val entries: List<InboxEntry> = bots.filter { filter == "all" && q.isEmpty() } + allEntries.filter { e ->
-        when (filter) {
+    // Chat snooze: snoozed chats leave the Inbox until their time or until unsnoozed. The "Snoozed (n)" row lists them.
+    val snoozeRev by com.victorious.sms.sms.SnoozeAlarms.revisions.collectAsState()
+    var snoozed by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
+    var showSnoozed by remember { mutableStateOf(false) }
+    var snoozeTarget by remember { mutableStateOf<InboxEntry?>(null) }
+    var snoozeNote by remember { mutableStateOf<String?>(null) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(snoozeRev, lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            snoozed = withContext(Dispatchers.IO) { com.victorious.sms.sms.SnoozeAlarms.active(ctx).associate { it.key to it.untilMs } }
+        }
+    }
+    val snoozedEntries = allEntries.filter { it.key in snoozed }
+    val visibleEntries = if (showSnoozed) snoozedEntries else allEntries.filter { it.key !in snoozed }
+    val entries: List<InboxEntry> = bots.filter { filter == "all" && q.isEmpty() && !showSnoozed } + visibleEntries.filter { e ->
+        showSnoozed || when (filter) {
             "sim" -> e is InboxEntry.Sms; "alias" -> e is InboxEntry.Alias; "mail" -> e is InboxEntry.Mail; "matrix" -> e is InboxEntry.Matrix; "unread" -> e.unread; else -> true
         } && (q.isEmpty() || listOf(e.title, e.subtitle, e.accountLabel, e.badge).any { it.lowercase().contains(q) })
     }.sortedByDescending { it.dateMs }
@@ -271,7 +286,7 @@ fun RoomListScreen(
         LazyColumn(Modifier.fillMaxSize()) {
             items(entries, key = { it.key }) { e ->
                 Row(
-                    Modifier.fillMaxWidth().clickable {
+                    Modifier.fillMaxWidth().combinedClickable(onLongClick = { if (e !is InboxEntry.Bot) snoozeTarget = e }, onClick = {
                         when (e) {
                             is InboxEntry.Sms -> onOpenSms(e.t.threadId, e.t.address)
                             is InboxEntry.Matrix -> onOpen(e.r.accountId, e.r.id)
@@ -279,11 +294,13 @@ fun RoomListScreen(
                             is InboxEntry.Alias -> onOpenSms(-1L, e.m.peer)
                             is InboxEntry.Mail -> onOpenMail(e.r.key.accountId, e.r.key.sourceThread)
                         }
-                    }.padding(16.dp),
+                    }).padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
+                        val until = snoozed[e.key]
                         Text((if (e.unread) "● " else "") + e.title, color = MaterialTheme.colorScheme.onBackground, fontWeight = if (e.unread) FontWeight.ExtraBold else FontWeight.SemiBold, maxLines = 1)
+                        if (until != null) Text("Snoozed until " + snoozeWhen(until), color = Magenta, fontSize = 11.sp)
                         Text(e.subtitle, color = Cyan.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1)
                         if (e.accountLabel.isNotBlank()) Text(e.accountLabel, color = Magenta.copy(alpha = 0.7f), fontSize = 11.sp, maxLines = 1)
                     }
@@ -294,7 +311,21 @@ fun RoomListScreen(
                     )
                 }
             }
+            if (!showSnoozed && snoozedEntries.isNotEmpty()) {
+                item(key = "snoozed_row") {
+                    Text("Snoozed (" + snoozedEntries.size + ")", color = Cyan, modifier = Modifier.fillMaxWidth().clickable { showSnoozed = true }.padding(16.dp))
+                }
+            }
+            if (showSnoozed) {
+                item(key = "snoozed_back") {
+                    Text("‹ Back to Inbox", color = Cyan, modifier = Modifier.fillMaxWidth().clickable { showSnoozed = false }.padding(16.dp))
+                }
+            }
+            snoozeNote?.let { n -> item(key = "snooze_note") { Text(n, color = Magenta, fontSize = 12.sp, modifier = Modifier.padding(16.dp)) } }
         }
+    }
+    snoozeTarget?.let { t ->
+        SnoozeDialog(t.key, t.title, snoozed[t.key], onClose = { snoozeTarget = null }, onChanged = { snoozeNote = it })
     }
 }
 
