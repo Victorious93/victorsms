@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added (mail drafts list with resume and delete, 20 December 2026)
+
+- Email accounts gets a Drafts button with the saved draft count. The Drafts screen lists saved drafts newest first.
+- Tapping a draft reopens it in the composer with its fields and attachments. Saving again updates the same draft. Sending it moves it to the Outbox and removes the draft and its draft attachments.
+- Delete, with confirmation, removes a draft and its attachment files.
+- A draft with an unreadable attachment shows a warning instead of losing the attachment.
+- Tests: MailDraftsTest (5, JVM). Not tested on a phone.
+
 ### Changed (cleanup of orphaned mail attachment files, 20 December 2026)
 
 - Deleting a draft, or saving it again with fewer attachments, removes the attachment files no longer needed.

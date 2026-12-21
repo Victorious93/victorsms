@@ -116,6 +116,44 @@ class MailDb(private val context: Context) {
     fun draftProblem(id: String): String? = readableDatabase.query("drafts", arrayOf("json"), "draft_id=?", arrayOf(id), null, null, null).use { c ->
         if (!c.moveToFirst()) null else try { draftFromJson("drafts", JSONObject(c.getString(0))); null } catch (e: MailAttachmentUnreadableException) { e.message }
     }
+    /** One saved draft for the Drafts list. [problem] is set when the draft or one of its attachments cannot be read right now. */
+    data class DraftSummary(
+        val id: String, val accountId: String, val to: List<String>, val subject: String, val snippet: String,
+        val attachmentCount: Int, val updatedMs: Long, val problem: String?,
+    )
+
+    /** Saved drafts, newest first. Reads metadata only; an unreadable draft is still listed, with [DraftSummary.problem] set. */
+    fun draftSummaries(): List<DraftSummary> = readableDatabase.query("drafts", arrayOf("draft_id", "account_id", "updated_ms", "json"), null, null, null, null, "updated_ms DESC").use { c ->
+        buildList {
+            while (c.moveToNext()) {
+                val id = c.getString(0)
+                val o = runCatching { JSONObject(c.getString(3)) }.getOrNull()
+                fun addrs(k: String): List<String> = o?.optJSONArray(k)?.let { a -> (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.optString("a")?.takeIf { it.isNotBlank() } } }.orEmpty()
+                val problem = try { draftFromJson("drafts", o ?: JSONObject()); null } catch (e: MailAttachmentUnreadableException) { e.message ?: "attachment cannot be read" } catch (e: Exception) { "draft cannot be read" }
+                add(DraftSummary(
+                    id, c.getString(1), addrs("to") + addrs("cc") + addrs("bcc"), o?.optString("subject").orEmpty(),
+                    o?.optString("body").orEmpty().replace(Regex("\\s+"), " ").trim().take(120),
+                    o?.optJSONArray("atts")?.length() ?: 0, c.getLong(2), problem,
+                ))
+            }
+        }
+    }
+
+    /** A saved draft with its attachments, or null when there is no such draft. Throws [MailAttachmentUnreadableException] when an attachment cannot be read. */
+    fun draft(id: String): Draft? = readableDatabase.query("drafts", arrayOf("json"), "draft_id=?", arrayOf(id), null, null, null).use { c ->
+        if (c.moveToFirst()) draftFromJson("drafts", JSONObject(c.getString(0))) else null
+    }
+
+    /** Fields of a saved draft without its attachments (for showing a draft whose attachments cannot be read). */
+    fun draftWithoutAttachments(id: String): Draft? = readableDatabase.query("drafts", arrayOf("json"), "draft_id=?", arrayOf(id), null, null, null).use { c ->
+        if (!c.moveToFirst()) null else runCatching {
+            val o = JSONObject(c.getString(0))
+            draftFromJson("drafts", JSONObject(o.toString()).put("atts", org.json.JSONArray()))
+        }.getOrNull()
+    }
+
+    fun draftCount(): Int = readableDatabase.query("drafts", arrayOf("COUNT(*)"), null, null, null, null, null).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+
     fun deleteDraft(id: String) { writableDatabase.delete("drafts", "draft_id=?", arrayOf(id)); attFiles.removeItem("drafts", id) }
 
     /**

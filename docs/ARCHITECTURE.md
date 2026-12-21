@@ -862,3 +862,16 @@ Status: built and JVM-tested (MailAttachmentCleanupTest, 6 tests). Not tested on
 - An outbox item that becomes SENT, or is discarded by the owner, loses its attachment folder under files/mail/outbox. QUEUED, FAILED and UNCERTAIN items keep theirs so the owner can retry or inspect.
 - At app start, after the mail repository opens, MailDb.sweepOrphanAttachments removes folders under files/mail/drafts and files/mail/outbox that no saved draft or unfinished outbox item references. It runs only when the mail database opened normally (encrypted, or plaintext still waiting to be migrated, or the JVM test database). When the database is locked or a temporary in-memory fallback, nothing is deleted.
 - Deletions are limited to files/mail/drafts and files/mail/outbox, checked with canonical paths. Quarantine folders in no_backup (unreadable_mail, unreadable_mail_attachments) are never touched. Nothing is logged.
+
+
+## Mail drafts list with resume and delete (20 December 2026)
+
+Status: built and JVM-tested (MailDraftsTest, 5 tests). Not tested on a phone.
+
+- Email accounts screen has a "Drafts" button, with the saved draft count when there is at least one. It opens the Drafts screen.
+- Drafts screen lists saved drafts newest first: recipients (or "(No recipients)"), subject (or "(No subject)"), a short body snippet, attachment count, last updated time. A draft whose attachment cannot be read is still listed, with the reason. Empty state: "No saved drafts."
+- Tapping a draft opens the composer with mode "draft" and the draft id, filled with account, to/cc/bcc, subject, body, reply headers and saved attachments. If an attachment cannot be read, the composer shows a warning, loads the draft without attachments, and disables Save draft and Send so the attachments are not silently lost.
+- Saving again keeps the same draft id (no duplicates), and the stale-attachment cleanup from #162 trims removed attachments.
+- Send on a resumed draft queues it in the outbox (which writes its own encrypted attachment copies) and then deletes the draft row and its draft attachment folder. Nothing is sent automatically.
+- Delete on a draft row, or "Delete draft" in the composer, asks for confirmation, then deletes the row and its files/mail/drafts folder.
+- Nothing about drafts is logged.
