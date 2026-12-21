@@ -721,3 +721,10 @@ If the phone's key store was reset, an attachment that can no longer be unlocked
 ## Cleaning up mail attachments
 
 Attachment files saved with mail drafts and outbox messages are removed when the draft is deleted, when a draft is saved again with fewer attachments, and when an outbox message is sent or discarded. Messages still waiting, failed or uncertain keep their attachments. When the app starts it also removes leftover attachment files that no draft or outbox message uses any more. If the mail store cannot be unlocked at that moment, nothing is removed.
+
+
+## Saved mail drafts
+
+Open Settings, Email accounts, then Drafts. The list shows your saved drafts, newest first. Tap one to continue editing it. Save draft updates the same draft. Send moves it to the Outbox and removes it from Drafts. Delete (on a draft, or Delete draft in the composer) asks first, then removes the draft and its attachments.
+
+If an attachment of a draft cannot be unlocked, the draft shows a note and Save and Send are turned off for it, so its attachments are not lost.
