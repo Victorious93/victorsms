@@ -44,7 +44,7 @@ import java.util.UUID
 
 /** Email accounts: manual IMAP/SMTP setup (TLS required), test connection, remove. OAuth providers appear only when this project has a client registration for them. */
 @Composable
-fun MailAccountsScreen(onBack: () -> Unit) {
+fun MailAccountsScreen(onDrafts: () -> Unit = {}, onBack: () -> Unit) {
     val ctx = LocalContext.current; val repo = remember { MailRepository.get(ctx) }; val scope = rememberCoroutineScope()
     var accounts by remember { mutableStateOf(repo.storedAccounts()) }
     var adding by remember { mutableStateOf(accounts.isEmpty()) }
@@ -56,6 +56,8 @@ fun MailAccountsScreen(onBack: () -> Unit) {
                     TextButton(onClick = { repo.removeAccount(a.id); accounts = repo.storedAccounts() }) { Text("Remove", color = Magenta) }
                 }
             }
+            val draftCount = remember(accounts) { runCatching { repo.db.draftCount() }.getOrDefault(0) }
+            TextButton(onClick = onDrafts) { Text(if (draftCount > 0) "Drafts (" + draftCount + ")" else "Drafts", color = Cyan) }
             if (!adding) TextButton(onClick = { adding = true }) { Text("Add account", color = Cyan) }
             else {
                 var addr by remember { mutableStateOf("") }; var name by remember { mutableStateOf("") }; var user by remember { mutableStateOf("") }; var pw by remember { mutableStateOf("") }
@@ -202,6 +204,33 @@ fun MailComposeScreen(accountId: String, mode: String, ref: String, sharedUris: 
     var loadingAttachments by remember { mutableStateOf(false) }
     var sharedReviewed by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
+    // Resuming a saved draft: mode "draft", ref = draft id. Saving again keeps this id; sending removes the draft.
+    val resumeId = if (mode == "draft") ref.takeIf { it.isNotBlank() } else null
+    var draftId by remember { mutableStateOf(resumeId) }
+    var resumeWarning by remember { mutableStateOf<String?>(null) }
+    var resumeIrt by remember { mutableStateOf<String?>(null) }
+    var resumeRefs by remember { mutableStateOf<List<String>>(emptyList()) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var attachmentsMissing by remember { mutableStateOf(false) }
+    LaunchedEffect(resumeId) {
+        if (resumeId != null) {
+            val loaded = withContext(Dispatchers.IO) {
+                try { Triple(repo.db.draft(resumeId), null as String?, false) }
+                catch (e: com.victorious.sms.mail.MailAttachmentUnreadableException) { Triple(repo.db.draftWithoutAttachments(resumeId), e.message ?: "An attachment cannot be read.", true) }
+                catch (e: Exception) { Triple(null, "This draft cannot be opened.", true) }
+            }
+            val d = loaded.first
+            if (d == null) { resumeWarning = loaded.second ?: "This draft no longer exists."; draftId = null }
+            else {
+                if (d.accountId.isNotBlank()) acctId = d.accountId
+                to = d.to.joinToString { it.address }; cc = d.cc.joinToString { it.address }; bcc = d.bcc.joinToString { it.address }
+                subject = d.subject; body = d.body; atts = d.attachments
+                resumeIrt = d.inReplyTo; resumeRefs = d.references
+                if (loaded.third) attachmentsMissing = true
+                if (loaded.third) resumeWarning = (loaded.second ?: "An attachment cannot be read.") + " Its attachments were not loaded; saving or sending now would leave them out."
+            }
+        }
+    }
     fun attach(uris: List<Uri>, fromShare: Boolean = false) {
         if (uris.isEmpty() || loadingAttachments || sending) return
         loadingAttachments = true
@@ -224,7 +253,7 @@ fun MailComposeScreen(accountId: String, mode: String, ref: String, sharedUris: 
     }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> attach(uris) }
     fun addrs(s: String) = s.split(',', ';', ' ').map { it.trim() }.filter { it.contains('@') }.map { Addr(it) }
-    fun build(): Draft = Draft(UUID.randomUUID().toString(), acctId, addrs(to), addrs(cc), addrs(bcc), subject.replace('\n', ' '), body, atts, seed?.inReplyTo, seed?.references.orEmpty())
+    fun build(): Draft = Draft(draftId ?: UUID.randomUUID().toString(), acctId, addrs(to), addrs(cc), addrs(bcc), subject.replace('\n', ' '), body, atts, if (resumeId != null) resumeIrt else seed?.inReplyTo, if (resumeId != null) resumeRefs else seed?.references.orEmpty())
     Page("Compose email", actions = { TextButton(onClick = onDone) { Text("Cancel", color = Cyan) } }) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("From:", color = Cyan, fontSize = 12.sp)
@@ -233,6 +262,7 @@ fun MailComposeScreen(accountId: String, mode: String, ref: String, sharedUris: 
             if (mode == "forward") OmittedAttachments.forwardWarning(mode, parent?.omittedAttachments.orEmpty())?.let { warning ->
                 Text(warning, color = Magenta, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().background(CharcoalSurface, RoundedCornerShape(8.dp)).padding(8.dp))
             }
+            resumeWarning?.let { Text(it, color = Magenta, fontSize = 12.sp, modifier = Modifier.fillMaxWidth().background(CharcoalSurface, RoundedCornerShape(8.dp)).padding(8.dp)) }
             OutlinedTextField(to, { to = it }, label = { Text("To") }, modifier = Modifier.fillMaxWidth()); OutlinedTextField(cc, { cc = it }, label = { Text("Cc") }, modifier = Modifier.fillMaxWidth()); OutlinedTextField(bcc, { bcc = it }, label = { Text("Bcc") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(subject, { subject = it }, label = { Text("Subject") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(body, { body = it }, label = { Text("Message") }, minLines = 6, modifier = Modifier.fillMaxWidth())
@@ -251,7 +281,7 @@ fun MailComposeScreen(accountId: String, mode: String, ref: String, sharedUris: 
             }
             Row {
                 TextButton(enabled = !loadingAttachments && !sending, onClick = { pick.launch(arrayOf("*/*")) }) { Text("Attach files", color = Cyan) }
-                TextButton(enabled = !loadingAttachments && !sending && acctId.isNotBlank(), onClick = {
+                TextButton(enabled = !attachmentsMissing && !loadingAttachments && !sending && acctId.isNotBlank(), onClick = {
                     val draft = build()
                     scope.launch {
                         val saved = withContext(Dispatchers.IO) { runCatching { repo.db.saveDraft(draft) }.isSuccess }
@@ -261,7 +291,7 @@ fun MailComposeScreen(accountId: String, mode: String, ref: String, sharedUris: 
             }
             if (loadingAttachments) Text("Reading selected files…", color = Cyan)
             status?.let { Text(it, color = Cyan) }
-            Button(enabled = !loadingAttachments && !sending && acctId.isNotBlank() && addrs(to + "," + cc + "," + bcc).isNotEmpty(), onClick = {
+            Button(enabled = !attachmentsMissing && !loadingAttachments && !sending && acctId.isNotBlank() && addrs(to + "," + cc + "," + bcc).isNotEmpty(), onClick = {
                 val d = build()
                 sending = true
                 status = "Sending…"
@@ -269,6 +299,8 @@ fun MailComposeScreen(accountId: String, mode: String, ref: String, sharedUris: 
                     try {
                         val result = withContext(Dispatchers.IO) {
                             val item = repo.outbox.enqueue(d)
+                            // The outbox item now holds its own encrypted copies of the attachments, so the saved draft can go.
+                            if (resumeId != null) runCatching { repo.db.deleteDraft(resumeId) }
                             repo.flushOutbox()
                             repo.db.SqlOutboxStore().get(item.draft.id)
                         }
@@ -289,7 +321,23 @@ fun MailComposeScreen(accountId: String, mode: String, ref: String, sharedUris: 
                     }
                 }
             }, modifier = Modifier.fillMaxWidth()) { Text("Send") }
+            if (draftId != null) TextButton(enabled = !sending, onClick = { confirmDelete = true }) { Text("Delete draft", color = Magenta) }
         }
+    }
+    if (confirmDelete && draftId != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete this draft?") },
+            text = { Text("The draft and its saved attachments will be removed from this phone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    val id = draftId!!
+                    scope.launch { withContext(Dispatchers.IO) { runCatching { repo.db.deleteDraft(id) } }; onDone() }
+                }) { Text("Delete", color = Magenta) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel", color = Cyan) } },
+        )
     }
 }
 
