@@ -201,14 +201,30 @@ class MainActivity : ComponentActivity() {
                             onHelp = { nav.navigate("help") },
                             onSettings = { nav.navigate("settings") },
                             onReminders = { nav.navigate("reminders") },
+                            onUnreadThreads = { nav.navigate("unread_threads") },
                             onAddAccount = { nav.navigate("add_account") },
                             onNoAccounts = { nav.navigate("login") { popUpTo(0) } },
                         )
                     }
                     composable("room/{acc}/{id}") { entry ->
+                        val acc = Uri.decode(entry.arguments?.getString("acc").orEmpty())
+                        val id = Uri.decode(entry.arguments?.getString("id").orEmpty())
+                        RoomScreen(
+                            acc,
+                            id,
+                            onOpenThread = { root -> nav.navigate("room/" + Uri.encode(acc) + "/" + Uri.encode(id) + "/thread/" + Uri.encode(root)) },
+                        ) { nav.popBackStack() }
+                    }
+                    composable("room/{acc}/{id}/thread/{root}") { entry ->
                         RoomScreen(
                             Uri.decode(entry.arguments?.getString("acc").orEmpty()),
                             Uri.decode(entry.arguments?.getString("id").orEmpty()),
+                            threadRoot = Uri.decode(entry.arguments?.getString("root").orEmpty()),
+                        ) { nav.popBackStack() }
+                    }
+                    composable("unread_threads") {
+                        com.victorious.sms.ui.screens.UnreadThreadsScreen(
+                            onOpen = { acc, id, root -> nav.navigate("room/" + Uri.encode(acc) + "/" + Uri.encode(id) + "/thread/" + Uri.encode(root)) },
                         ) { nav.popBackStack() }
                     }
                     composable("sms/{tid}/{addr}") { e ->
