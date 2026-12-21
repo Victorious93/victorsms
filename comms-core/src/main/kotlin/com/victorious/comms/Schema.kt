@@ -14,7 +14,7 @@ package com.victorious.comms
  *    unapproved bot text.
  */
 object Schema {
-    const val VERSION = 6
+    const val VERSION = 7
 
     fun migrate(db: SqlDb) {
         val current = db.one("PRAGMA user_version")?.get("user_version")?.toIntOrNull() ?: 0
@@ -31,6 +31,7 @@ object Schema {
         }
         if (current < 5) db.tx { v5().forEach(db::exec); db.exec("PRAGMA user_version = 5") }
         if (current < 6) db.tx { v6().forEach(db::exec); db.exec("PRAGMA user_version = 6") }
+        if (current < 7) db.tx { migrateV7(db); db.exec("PRAGMA user_version = 7") }
     }
 
     /**
@@ -217,4 +218,24 @@ object Schema {
         "CREATE INDEX outbox_conv ON outbox(conversation, created)",
         "CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)",
     )
+
+    /**
+     * v7: reminders on single messages (roadmap 7b). Adds a kind (NO_REPLY, the existing "remind me if nobody replied", or AT_TIME)
+     * and a nullable message reference. Existing follow-up rows keep their meaning: they read as NO_REPLY with no message. Additive only.
+     */
+    fun v7(): List<String> = listOf(
+        "ALTER TABLE followups ADD COLUMN kind TEXT NOT NULL DEFAULT 'NO_REPLY'",
+        "ALTER TABLE followups ADD COLUMN message_ref TEXT",
+    )
+
+    /**
+     * Runs the v7 step, adding only the columns that are missing (checked with PRAGMA table_info). A database whose version was set
+     * back but that already has the columns is left as it is instead of failing with "duplicate column name".
+     */
+    fun migrateV7(db: SqlDb) {
+        val cols = db.rows("PRAGMA table_info(followups)").map { it["name"] }.toSet()
+        val stmts = v7()
+        if ("kind" !in cols) db.exec(stmts[0])
+        if ("message_ref" !in cols) db.exec(stmts[1])
+    }
 }

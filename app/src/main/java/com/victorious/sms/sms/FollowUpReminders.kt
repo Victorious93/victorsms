@@ -8,6 +8,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
+import com.victorious.comms.FollowKind
 import com.victorious.comms.FollowUp
 import com.victorious.comms.FollowUps
 import com.victorious.sms.R
@@ -40,6 +41,20 @@ object FollowUpReminders {
         return created
     }
 
+    /** Sets a reminder on one saved message. Only reminds; nothing is sent. */
+    fun addAtTime(context: Context, conversation: Long, messageId: Long, dueAt: Long, note: String = ""): FollowUp {
+        val created = followUps(context).addAtTime(conversation, messageId, dueAt, note)
+        arm(context)
+        changes.update { it + 1 }
+        return created
+    }
+
+    fun list(context: Context): List<FollowUp> = followUps(context).list(200)
+
+    fun openForMessages(context: Context, conversation: Long): List<FollowUp> = followUps(context).openForMessages(conversation)
+
+    fun messagePresent(context: Context, f: FollowUp): Boolean = followUps(context).messagePresent(f)
+
     fun dismiss(context: Context, uid: String): Boolean =
         followUps(context).dismiss(uid).also { arm(context); changes.update { it + 1 } }
 
@@ -51,7 +66,12 @@ object FollowUpReminders {
     @Synchronized
     fun runDue(context: Context, followUps: FollowUps = followUps(context), titleOf: (Long) -> String = { titleFor(context, it) }): Int {
         val due = followUps.claimDue()
-        due.forEach { FollowUpNotifications.post(context, it, titleOf(it.conversation)) }
+        due.forEach { f ->
+            if (f.kind == FollowKind.AT_TIME) {
+                val snippet = runCatching { followUps.snippet(f) }.getOrNull()
+                FollowUpNotifications.postMessageReminder(context, f, titleOf(f.conversation), snippet, runCatching { followUps.messagePresent(f) }.getOrDefault(true))
+            } else FollowUpNotifications.post(context, f, titleOf(f.conversation))
+        }
         if (due.isNotEmpty()) changes.update { it + 1 }
         return due.size
     }
@@ -115,6 +135,48 @@ internal object FollowUpNotifications {
             .build()
         notifications.notify(tag(f.uid), NOTIFICATION_ID, alert)
     }
+
+    /**
+     * A reminder on one message. Names the conversation and, off the lock screen only, up to 60 characters of the message.
+     * Tapping opens the saved conversation scrolled to that message (or the conversation if the message is gone).
+     */
+    fun postMessageReminder(context: Context, f: FollowUp, title: String, snippet: String?, present: Boolean) {
+        val notifications = context.getSystemService(NotificationManager::class.java)
+        if (!notifications.areNotificationsEnabled()) return
+        notifications.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.follow_up_channel), NotificationManager.IMPORTANCE_DEFAULT))
+        if (notifications.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE) return
+        val heading = "Message reminder"
+        val who = title.ifBlank { context.getString(R.string.follow_up_unnamed) }
+        val text = messageReminderText(who, snippet, present, f.note)
+        val intent = Intent(context, com.victorious.sms.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .putExtra(com.victorious.sms.MainActivity.EXTRA_OPEN_SAVED_CONVERSATION, f.conversation)
+        if (present) f.archiveMessageId?.let { intent.putExtra(com.victorious.sms.MainActivity.EXTRA_OPEN_SAVED_MESSAGE, it) }
+        val open = PendingIntent.getActivity(context, ("msg:" + f.uid).hashCode(), intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val publicVersion = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_sms_alert).setContentTitle(heading).build()
+        val alert = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_sms_alert)
+            .setContentTitle(heading)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        notifications.notify(tag(f.uid), NOTIFICATION_ID, alert)
+    }
+}
+
+/** Text of a message reminder notification (shown only off the lock screen). */
+internal fun messageReminderText(who: String, snippet: String?, present: Boolean, note: String): String {
+    val base = "Reminder about a message in " + who + "."
+    val body = when {
+        !present -> " Message no longer on this phone."
+        !snippet.isNullOrBlank() -> " " + snippet
+        else -> ""
+    }
+    return base + body + if (note.isNotBlank()) " (" + note + ")" else ""
 }
 
 /** Fires when a follow-up reminder is due, and after a reboot or app update (alarms are lost then). Not exported. */
