@@ -34,7 +34,89 @@ detail lives in `docs/ARCHITECTURE.md`; the cross-repo communications tracker is
 | 4 | QR exchange for phone-to-phone relay pairing | done (not device-tested) | Don approved the camera permission on 14 Dec 2026. The waiting phone shows a QR, the other scans it, strict parsing, key pinned, same 6-digit confirm, all grants off. Never run on a phone. |
 | 5 | VictorLinux coordination: node discovery, draft queue status, PC inference/TTS | built (not device-tested) | 20 Dec 2026: PC shim GET /node (victorlinux_node_v1), owner-tapped "Check PC node" card with capability badges and owner-entered addresses, draft queue summary in the card and as an additive draft_queue domain in node.status.get. No VictorLinux or droidcommand-AI contract existed; VictorLinux-side wiring still open. See docs/ARCHITECTURE.md. |
 | 6 | P2 audit: semantic archive search, follow-up reminders, at-rest protection, translation | in progress | Follow-up reminders built 14 Dec 2026 (remind-only, schema v5, not device-tested). Archive search built 14 Dec 2026 (ranked FTS4 search with filters, snippets and open-at-message; schema v6; related-words list; the PC embedding provider is a disabled stub; not device-tested). At-rest protection built 14 Dec 2026 (SQLCipher archive with Keystore-wrapped key, safe migration, persona/voice/originals files encrypted; email DB, Matrix store and email attachments not yet); second part 15 Dec 2026: SMS/MMS send journals (SQLCipher), spam folder, MMS recovery copies and voice notes encrypted too; not device-tested). Translation built 19 Dec 2026 (owner-triggered translation of a message or draft through the PC LLM endpoint; JVM-tested, not device-tested, not tried against a live PC). Search by meaning on the PC built 20 Dec 2026 (opt-in, owner-triggered, PC shim /embed, in-memory vectors; JVM and Python tested, not device-tested, not tried against a live PC). Tracker P2. | Mail cache (victor_mail.db) encrypted with SQLCipher 20 Dec 2026 (JVM + emulator tested, not on a phone); mail attachment files and the Matrix store (needs Don's OK) remain. Draft and outbox mail attachment files encrypted 20 Dec 2026 (JVM + emulator tested, not on a phone); the Matrix store (needs Don's OK) and persona label file names remain.
+| 7a | Chat snooze (Beeper, Dec 2026) | queued | Plan below. Size M. Not built. |
+| 7b | Reminders on single messages, with a Reminders list (Beeper, Dec 2026) | queued | Plan below. Builds on follow-up reminders (schema v5). Size M. Not built. |
+| 7c | Threaded replies and Unread Threads for Matrix rooms (Beeper, Dec 2026) | queued | Plan below. Matrix only; SMS has no threads. Size L. Not built. |
 | R | Signed release with checksums | owner | Releases need the owner's OK. |
+
+## Rival feature plans (Beeper, 2026-12-21)
+
+Written before any code. Labels: **[Certain]** read in this repo or on Beeper's own changelog; **[Likely]** strong
+inference, not tested; **[Guessing]** assumption. Sizes: **S** about one PR, **M** two or three, **L** four or more
+or needs a homeserver/device. Clean-room: Beeper's changelog wording only, no source read or copied.
+
+Source, read 2026-12-20/21, `beeper.com/changelog`: Android 4.70.2 (2026-12-20) "reply in a thread in chats that
+support them, like Slack and Discord", "catch up from Unread Threads in your Inbox", "take a chat out of your Inbox
+and keep it quiet until the time you pick", "Set reminders on individual messages and find them in the new
+Reminders space". iOS 4.6.0 and Desktop 4.3.446 (2026-12-17) added snooze and threads; message reminders were listed
+for Android only. **[Certain]**
+
+### 7a. Chat snooze
+
+- **Beeper:** takes a chat out of the Inbox and keeps it quiet until a chosen time.
+- **VictorSMS today:** no snooze or mute of a chat anywhere in `app/` (searched for snooze, mute, low priority,
+  notification mode). The unified inbox keys every entry (`InboxEntry.key`, for example `sms:<threadId>`), so one
+  store can cover SMS, alias, mail and Matrix. Notifications come from `IncomingSmsNotifications`, `Mms.kt` and
+  `MatrixAlerts`. **[Certain]**
+- **Build approach:** a `Snoozes` table in `comms-core` (schema v7: inbox key, until-time, created-at; at most 200
+  rows), encrypted with the rest of the archive. The inbox filters out snoozed keys and shows a "Snoozed (n)" row at
+  the bottom that opens them. Long-press or the conversation menu offers 1 hour, tonight 6 PM, tomorrow 8 AM, next
+  week, or a picked time. While snoozed, the three notification paths stay silent for that key. Waking reuses
+  `FollowUpReminders`' pattern: one inexact `setAndAllowWhileIdle` alarm, re-armed at boot and app start; on wake
+  the chat returns to the Inbox with its unread count, and no separate "snooze ended" notification. Open question
+  for the owner: should a message from a starred contact break a snooze? Default no, matching Beeper's wording.
+  **[Guessing]** that Beeper does not break snooze on new messages.
+- **Files likely touched:** `comms-core/.../Schema.kt`, new `comms-core/.../Snoozes.kt`, new
+  `app/.../sms/SnoozeAlarms.kt`, `ui/screens/Screens.kt` (inbox filter and row), `SmsScreens.kt` and the Matrix room
+  screen (menu), `IncomingSmsNotifications.kt`, `Mms.kt`, `matrix/MatrixAlerts.kt`, `AndroidManifest.xml`
+  (receiver), plus `docs/ARCHITECTURE.md`, `docs/MANUAL.md`, `CHANGELOG.md`.
+- **Size:** M (core and tests; Android alarm and UI).
+
+### 7b. Reminders on single messages
+
+- **Beeper:** a reminder set on one message, all reminders in one Reminders space.
+- **VictorSMS today:** follow-up reminders are per conversation ("remind me if nobody has replied"), one open per
+  conversation, on saved archive conversations only, and `docs/ARCHITECTURE.md` lists as not built "a list of all
+  reminders" and "a reminder tied to one particular message". **[Certain]**
+- **Build approach:** extend `FollowUps` rather than add a second engine. Schema v7 (same migration as 7a) adds a
+  nullable `message_ref` (archive message id, SMS provider id or Matrix event id plus room id) and a `kind`
+  (`NO_REPLY` as today, `AT_TIME` new). `AT_TIME` reminders always fire, never auto-answer, and several may exist
+  per conversation (overall cap stays 100). Long-press a message bubble → "Remind me" with the same time choices.
+  The notification shows the conversation name and, only when unlocked, a 60-character snippet; tapping opens the
+  conversation scrolled to that message. A new Reminders screen (Inbox menu) lists upcoming and fired reminders of
+  both kinds, with Cancel and Dismiss. It still only reminds: it never sends, drafts or replies (rule 1). SMS
+  messages that are not in the archive need their provider id stored; a deleted message leaves the reminder with
+  "Message no longer on this phone". **[Likely]** the archive id is enough for saved conversations.
+- **Files likely touched:** `comms-core/.../FollowUps.kt`, `Schema.kt`, `sms/FollowUpReminders.kt`,
+  `ui/screens/FollowUpSection.kt`, `SmsScreens.kt`, `MmsThreadViews.kt`, the Matrix room screen, a new
+  `ui/screens/RemindersScreen.kt`, navigation in `Screens.kt`, docs as above.
+- **Size:** M.
+
+### 7c. Threaded replies and Unread Threads (Matrix)
+
+- **Beeper:** reply in a thread where the network supports threads (Slack, Discord) and catch up from an Unread
+  Threads view in the Inbox.
+- **VictorSMS today:** Matrix replies and reactions are built (`TimelineModel`, `Reactions`, `Timeline.sendReply`,
+  17 Dec 2026). Nothing reads or sends thread relations; no code mentions `threadRoot`, thread summaries or a
+  thread-focused timeline. SMS and MMS have no threads. **[Certain]**
+- **Build approach:** first, confirm what Matrix Rust SDK 26.10.15's Kotlin bindings expose for threads (a thread
+  root on `MsgLikeContent`, a thread summary, a thread-focused timeline, sending with a thread relation) and record
+  it in `docs/ARCHITECTURE.md`. **[Likely]** present, not checked against this version. Then: (1) in the room
+  timeline, show a "n replies" chip on thread roots and hide thread replies from the main timeline; (2) a thread
+  screen with its own timeline and composer that sends in-thread; (3) Unread Threads: per room, threads with unread
+  replies, aggregated into an Inbox row that lists them newest first; read receipts stay private by default
+  (`ReadPrivacy`). Bridged networks only show threads where the mautrix bridge maps them (for example Slack); a
+  bridge that does not is shown as flat replies. **[Likely]**
+- **Files likely touched:** `matrix/MatrixManager.kt`, `TimelineModel`, the Matrix room screen, a new thread
+  screen, `ui/screens/Screens.kt` (Unread Threads row), `UnreadCounts.kt`, `MatrixAlerts.kt` (one alert per thread
+  reply batch), docs as above.
+- **Size:** L. Needs a homeserver to verify, like every Matrix feature here.
+
+### Suggested order
+
+7b (extends tested code, clearest user value) → 7a (shares the v7 migration, so build them in the same schema
+bump) → 7c (largest, needs the SDK check and a homeserver). Nothing above is device-tested, and nothing is called
+done until the owner reports a phone result.
 
 ---
 _Victorious Framework · VictorSMS_
