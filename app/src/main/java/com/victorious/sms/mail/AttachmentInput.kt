@@ -86,6 +86,21 @@ object AttachmentInput {
         return (stem.trimEnd() + ext)
     }
 
+    /**
+     * Limits shared by picked files and attachments already in the composer (from Forward or a resumed draft).
+     * [canAdd] is false when the existing attachments already fill the 8-file or 10 MiB total limit.
+     * [overLimit] is true when the existing attachments alone exceed a limit; they are kept so the owner can remove some.
+     */
+    fun totalBytes(existing: List<AttachmentData>): Long = existing.sumOf { it.bytes.size.toLong() }
+    fun canAdd(existing: List<AttachmentData>): Boolean = existing.size < MAX_FILES && totalBytes(existing) < MAX_TOTAL_BYTES
+    fun overLimit(existing: List<AttachmentData>): Boolean = existing.size > MAX_FILES || totalBytes(existing) > MAX_TOTAL_BYTES
+    fun limitNotice(existing: List<AttachmentData>): String? = when {
+        overLimit(existing) -> "This email has " + existing.size + " attachments (" + mib(totalBytes(existing)) + " MiB). The limit is 8 attachments and 10 MiB in total. Remove some to attach more files, save the draft or send."
+        !canAdd(existing) -> "Attachment limit reached (8 attachments, 10 MiB in total). Remove an attachment to add more."
+        else -> null
+    }
+    private fun mib(b: Long) = String.format(java.util.Locale.US, "%.1f", b / (1024.0 * 1024.0))
+
     /** Call on an IO dispatcher, only after an owner action. A failed batch adds no attachments. */
     fun load(ctx: Context, selected: List<Uri>, existing: List<AttachmentData>): List<AttachmentData> {
         val uris = selected.distinct()

@@ -735,3 +735,10 @@ If an attachment of a draft cannot be unlocked, the draft shows a note and Save 
 When you forward a received email, its attachments are now included, and you can remove any of them before sending. Attachments up to 5 MiB are saved on this phone, encrypted. Larger attachments (up to 25 MiB) are not saved, and the forward screen says they are not included. Emails received before this feature was added have no saved attachments; the forward screen says so.
 
 While the saved attachments are loading, Send, Save draft and Attach files are turned off, and the screen says the attachments are loading.
+
+
+## Limits for saved attachments and for attachments in the email composer
+
+Saved attachments of received emails use at most 50 MiB on this phone. When that is full, the saved attachments of the oldest emails are removed first. If you forward one of those older emails, the forward screen says its attachments are no longer kept on this phone, so they are not included.
+
+The email composer allows up to 8 attachments and 10 MiB in total. Attachments that come from a forwarded email or a resumed draft count toward these limits. When the limit is reached, Attach files is turned off. If a forwarded email or draft already has more than 8 attachments or more than 10 MiB, nothing is removed for you: remove attachments until it is within the limit, then you can save or send.

@@ -157,6 +157,43 @@ internal class MailAttachmentFiles(
         return n
     }
 
+    private fun messagesBase(): File? {
+        val base = File(root, "messages")
+        if (!base.isDirectory) return null
+        // The messages folder itself must not be a symlink pointing elsewhere.
+        val c = runCatching { base.canonicalPath }.getOrNull() ?: return null
+        val r = runCatching { root.canonicalPath }.getOrNull() ?: return null
+        return if (c == r + File.separator + "messages") base else null
+    }
+
+    private fun insideMessages(f: File): Boolean {
+        val p = runCatching { f.canonicalPath }.getOrNull() ?: return false
+        val base = messagesBase()?.canonicalPath ?: return false
+        return p.startsWith(base + File.separator)
+    }
+
+    /** Message attachment folders under files/mail/messages with their total file bytes and newest file time. Only that folder is looked at. */
+    fun messageCacheEntries(): List<MessageCacheEntry> {
+        val base = messagesBase() ?: return emptyList()
+        return base.listFiles().orEmpty().filter { it.isDirectory && insideMessages(it) }.map { d ->
+            val files = d.listFiles().orEmpty().filter { it.isFile && insideMessages(it) }
+            MessageCacheEntry(d.name, files.sumOf { it.length() }, files.maxOfOrNull { it.lastModified() } ?: d.lastModified())
+        }
+    }
+
+    /** Total bytes of files under files/mail/messages. */
+    fun messageCacheBytes(): Long = messageCacheEntries().sumOf { it.bytes }
+
+    /** Removes one message's attachment folder, only if it is really inside files/mail/messages. */
+    fun removeMessageCache(key: String): Int {
+        val dir = dir("messages", key)
+        if (!insideMessages(dir) || !dir.isDirectory) return 0
+        var n = 0
+        dir.listFiles()?.forEach { f -> if (f.isFile && insideMessages(f) && f.delete()) n++ }
+        if (insideMessages(dir)) dir.delete()
+        return n
+    }
+
     fun folderName(id: String) = safeName(id)
 
     companion object {
@@ -170,3 +207,6 @@ internal class MailAttachmentFiles(
         const val UNREADABLE = "An attachment of this message cannot be unlocked (the phone's key store was reset). It is kept on this phone, unread."
     }
 }
+
+/** One folder under files/mail/messages: its (sanitized) name, total file bytes and newest file modification time. */
+internal data class MessageCacheEntry(val name: String, val bytes: Long, val modifiedMs: Long)
