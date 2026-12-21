@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added (chat snooze, roadmap 7a, 21 December 2026)
+
+- Long-press a chat in the Inbox to snooze it (1 hour, tonight 6 PM, tomorrow 8 AM, next week, or a picked time). Snoozed chats leave the Inbox and are listed under "Snoozed (n)". Long-press a snoozed chat to unsnooze it or change the time.
+- While snoozed, SMS/MMS alerts for that thread and Matrix alerts for that room are not posted. Messages still arrive and stay unread.
+- When the time comes the chat returns to the Inbox with its unread count, with no separate notification.
+- Archive schema v8 adds a snoozes table; existing data is kept.
+- Tests: SnoozesTest (6), SnoozeMigrationTest (2), SnoozeAlarmsTest (7), JVM. Not tested on a phone.
+
+
 ### Added (reminders on single messages, roadmap 7b, 21 December 2026)
 
 - Long-press a message in a saved conversation to set a reminder on it (1 hour, tonight 6 PM, tomorrow 8 AM, next week, or a picked time). It always fires at its time.

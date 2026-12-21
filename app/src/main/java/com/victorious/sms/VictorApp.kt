@@ -14,6 +14,7 @@ class VictorApp : Application() {
         // Alarms for owner-scheduled texts are lost on reboot/update; set the next one again (off the main thread: opens the archive).
         Thread { runCatching { com.victorious.sms.sms.ScheduledSms.arm(this) } }.start()
         Thread { runCatching { com.victorious.sms.sms.FollowUpReminders.arm(this) } }.start()
+        Thread { runCatching { com.victorious.sms.sms.SnoozeAlarms.arm(this) } }.start()
         // Encrypt persona files, the voice list and import originals that older versions saved in plaintext (once; idempotent).
         if (!com.victorious.sms.atrest.AtRest.isRobolectric) Thread { runCatching { com.victorious.sms.atrest.AtRest.protectLegacyFiles(this) } }.start()
         // Encrypt draft and outbox mail attachment files that older versions saved in plaintext (idempotent).
