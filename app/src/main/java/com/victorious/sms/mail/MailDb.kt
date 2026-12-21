@@ -176,14 +176,27 @@ class MailDb(private val context: Context) {
                     if (!sent && !discarded) liveOutbox.add(attFiles.folderName(c.getString(0)))
                 }
             }
-            attFiles.sweep(liveDrafts, liveOutbox)
+            val liveMessages = HashSet<String>()
+            readableDatabase.query("messages", arrayOf("account_id", "folder", "uid"), null, null, null, null, null).use { c ->
+                while (c.moveToNext()) liveMessages.add(messageKey(c.getString(0), c.getString(1), c.getLong(2)))
+            }
+            attFiles.sweep(liveDrafts, liveOutbox, liveMessages)
         } catch (_: Exception) { -1 }
     }
 
     // ---------------------------------------------------------------------------------------------------------------------- accounts
     fun saveAccount(a: StoredAccount) { writableDatabase.insertWithOnConflict("accounts", null, ContentValues().apply { put("id", a.id); put("json", a.toJson().toString()) }, MAIL_CONFLICT_REPLACE) }
     fun accounts(): List<StoredAccount> = readableDatabase.query("accounts", null, null, null, null, null, "id").use { c -> buildList { while (c.moveToNext()) runCatching { add(StoredAccount.fromJson(JSONObject(c.getString(c.getColumnIndexOrThrow("json"))))) } } }
-    fun deleteAccount(id: String) { writableDatabase.delete("accounts", "id=?", arrayOf(id)); writableDatabase.delete("messages", "account_id=?", arrayOf(id)); writableDatabase.delete("sync", "account_id=?", arrayOf(id)) }
+    fun deleteAccount(id: String) {
+        val keys = ArrayList<String>()
+        runCatching {
+            readableDatabase.query("messages", arrayOf("account_id", "folder", "uid"), "account_id=?", arrayOf(id), null, null, null).use { c ->
+                while (c.moveToNext()) keys.add(messageKey(c.getString(0), c.getString(1), c.getLong(2)))
+            }
+        }
+        writableDatabase.delete("accounts", "id=?", arrayOf(id)); writableDatabase.delete("messages", "account_id=?", arrayOf(id)); writableDatabase.delete("sync", "account_id=?", arrayOf(id))
+        keys.forEach { runCatching { attFiles.removeItem("messages", it) } }
+    }
 
     // ------------------------------------------------------------------------------------------------------------ cached messages + cursors
     fun syncState(accountId: String, folder: String): SyncState? = readableDatabase.query("sync", null, "account_id=? AND folder=?", arrayOf(accountId, folder), null, null, null).use {
@@ -192,13 +205,71 @@ class MailDb(private val context: Context) {
     /** Messages + cursor are written in ONE transaction: a crash never leaves a cursor ahead of its messages. */
     fun storeSync(state: SyncState, msgs: List<MailMessage>, resetFolder: Boolean) {
         val db = writableDatabase; db.beginTransaction()
+        val dropped = ArrayList<String>()
         try {
-            if (resetFolder) db.delete("messages", "account_id=? AND folder=?", arrayOf(state.accountId, state.folder))
+            if (resetFolder) {
+                db.query("messages", arrayOf("account_id", "folder", "uid"), "account_id=? AND folder=?", arrayOf(state.accountId, state.folder), null, null, null).use { c ->
+                    while (c.moveToNext()) dropped.add(messageKey(c.getString(0), c.getString(1), c.getLong(2)))
+                }
+                db.delete("messages", "account_id=? AND folder=?", arrayOf(state.accountId, state.folder))
+            }
             msgs.forEach { m -> db.insertWithOnConflict("messages", null, ContentValues().apply {
                 put("account_id", m.accountId); put("folder", m.folder); put("uid", m.uid); put("thread_key", m.threadKey); put("date_ms", m.dateMs); put("seen", if (m.seen) 1 else 0); put("json", msgToJson(m).toString()) }, MAIL_CONFLICT_REPLACE) }
             db.insertWithOnConflict("sync", null, ContentValues().apply { put("account_id", state.accountId); put("folder", state.folder); put("uidvalidity", state.uidValidity); put("lastuid", state.lastUid) }, MAIL_CONFLICT_REPLACE)
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
+        // Attachment files are written after the rows are committed. A failure only means the attachment is not cached.
+        dropped.forEach { runCatching { attFiles.removeItem("messages", it) } }
+        msgs.forEach { m -> runCatching { cacheAttachments(m) } }
+    }
+
+    /** Folder name for a cached message's attachments: a hash, so no account, folder or address appears in a path. */
+    internal fun messageKey(accountId: String, folder: String, uid: Long): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest((accountId + "\u0000" + folder + "\u0000" + uid).toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }.take(32)
+
+    /**
+     * Caches a received message's normal attachments (encrypted) under files/mail/messages/<key>. Only attachments up to 5 MiB are
+     * cached; bigger ones (up to the 25 MiB receive cap) stay uncached and forwarding says so. Returns nothing.
+     */
+    private fun cacheAttachments(m: MailMessage) {
+        val key = messageKey(m.accountId, m.folder, m.uid)
+        if (m.attachments.isEmpty()) { attFiles.removeItem("messages", key); return }
+        val dir = attFiles.dir("messages", key).also { it.mkdirs() }
+        var kept = 0
+        m.attachments.forEachIndexed { i, a ->
+            if (a.bytes.size <= MailAttachmentFiles.MAX_FILE_BYTES) {
+                try { attFiles.write(File(dir, i.toString() + ".bin"), a.bytes); kept = i + 1 } catch (_: Exception) { }
+            }
+        }
+        attFiles.trimItem("messages", key, m.attachments.size)
+        if (kept == 0 && dir.listFiles().isNullOrEmpty()) attFiles.removeItem("messages", key)
+    }
+
+    data class ForwardAttachments(val attachments: List<AttachmentData>, val notCached: List<String>, val unreadable: List<String>, val known: Boolean)
+
+    /**
+     * Attachments of a cached message for forwarding. [known] is false for messages synced before attachments were cached.
+     * Names only in the notice lists; never throws for a missing or unreadable file.
+     */
+    fun forwardAttachments(accountId: String, folder: String, uid: Long): ForwardAttachments {
+        val o = readableDatabase.query("messages", arrayOf("json"), "account_id=? AND folder=? AND uid=?", arrayOf(accountId, folder, uid.toString()), null, null, null).use { c ->
+            if (c.moveToFirst()) runCatching { JSONObject(c.getString(0)) }.getOrNull() else null
+        } ?: return ForwardAttachments(emptyList(), emptyList(), emptyList(), false)
+        val meta = o.optJSONArray("atts") ?: JSONArray()
+        val known = o.optBoolean("attcached", false)
+        val dir = attFiles.dir("messages", messageKey(accountId, folder, uid))
+        val out = ArrayList<AttachmentData>(); val notCached = ArrayList<String>(); val bad = ArrayList<String>()
+        for (i in 0 until meta.length()) {
+            val a = meta.optJSONObject(i) ?: continue
+            val name = a.optString("name"); val mime = a.optString("mime")
+            if (!known) { notCached.add(name); continue }
+            if (a.optLong("size") > MailAttachmentFiles.MAX_FILE_BYTES) { notCached.add(name); continue }
+            val f = File(dir, i.toString() + ".bin")
+            if (!f.isFile) { bad.add(name); continue }
+            try { out.add(AttachmentData(name, mime, attFiles.readCachedMessage(f))) } catch (e: Exception) { bad.add(name) }
+        }
+        return ForwardAttachments(out, notCached, bad, known)
     }
 
     fun messages(accountId: String? = null, threadKey: String? = null): List<MailMessage> {
@@ -215,7 +286,7 @@ class MailDb(private val context: Context) {
         return JSONObject().put("mid", m.messageId ?: JSONObject.NULL).put("irt", m.inReplyTo ?: JSONObject.NULL).put("refs", JSONArray(m.references)).put("from", addrs(m.from)).put("rt", addrs(m.replyTo))
             .put("to", addrs(m.to)).put("cc", addrs(m.cc)).put("subject", m.subject).put("text", m.text ?: JSONObject.NULL).put("html", m.html ?: JSONObject.NULL)
             .put("atts", JSONArray(m.attachments.map { JSONObject().put("name", it.filename).put("mime", it.mime).put("size", it.bytes.size) }))
-            .put("omitted", JSONArray(OmittedAttachments.clean(m.omittedAttachments))).put("date", m.dateMs).put("account", m.accountId).put("folder", m.folder).put("uid", m.uid)
+            .put("attcached", true).put("omitted", JSONArray(OmittedAttachments.clean(m.omittedAttachments))).put("date", m.dateMs).put("account", m.accountId).put("folder", m.folder).put("uid", m.uid)
     }
 
     private fun msgFromJson(o: JSONObject, seen: Boolean): MailMessage {

@@ -875,3 +875,16 @@ Status: built and JVM-tested (MailDraftsTest, 5 tests). Not tested on a phone.
 - Send on a resumed draft queues it in the outbox (which writes its own encrypted attachment copies) and then deletes the draft row and its draft attachment folder. Nothing is sent automatically.
 - Delete on a draft row, or "Delete draft" in the composer, asks for confirmation, then deletes the row and its files/mail/drafts folder.
 - Nothing about drafts is logged.
+
+
+## Attachments kept when forwarding a cached email (20 December 2026)
+
+Status: built and JVM-tested (MailForwardAttachmentsTest, 7 tests). Not tested on a phone.
+
+- Before this, the mail cache stored only attachment names, types and sizes, so forwarding a cached email dropped its normal attachments.
+- When mail syncs, each received attachment up to 5 MiB is now written encrypted (Keystore-wrapped AES-GCM, same helper as draft and outbox attachments) under files/mail/messages/<key>/<n>.bin. The key is a hash of account, folder and uid, so no address or folder name is in the path. The message JSON gets "attcached": true. No schema version change.
+- Size limits: attachments over 5 MiB and up to the 25 MiB receive cap are received but not cached, and forwarding says they are not included. Attachments over 25 MiB are still left out at receive time and listed by #157's warning. Storage grows by the cached attachments, each at most 5 MiB.
+- Forwarding loads the cached attachments into the composer, where the owner can remove any of them before sending. Nothing is sent automatically. Notices are shown when attachments were not saved (message received before this change), are over 5 MiB, or are missing or cannot be unlocked. #157's warning for omitted attachments stays.
+- Saving or sending the forward writes its own encrypted copies under drafts or outbox, so deleting the original message does not break the draft or outbox item.
+- Cleanup: a folder reset (UIDVALIDITY change) and removing an account delete the attachment folders of the removed messages. The startup orphan sweep now also covers files/mail/messages, with the same rules: only when the mail database opened normally, canonical-path checks, never the no_backup quarantine folders.
+- files/mail/ is already excluded from backup and device transfer.

@@ -728,3 +728,10 @@ Attachment files saved with mail drafts and outbox messages are removed when the
 Open Settings, Email accounts, then Drafts. The list shows your saved drafts, newest first. Tap one to continue editing it. Save draft updates the same draft. Send moves it to the Outbox and removes it from Drafts. Delete (on a draft, or Delete draft in the composer) asks first, then removes the draft and its attachments.
 
 If an attachment of a draft cannot be unlocked, the draft shows a note and Save and Send are turned off for it, so its attachments are not lost.
+
+
+## Forwarding email with attachments
+
+When you forward a received email, its attachments are now included, and you can remove any of them before sending. Attachments up to 5 MiB are saved on this phone, encrypted. Larger attachments (up to 25 MiB) are not saved, and the forward screen says they are not included. Emails received before this feature was added have no saved attachments; the forward screen says so.
+
+While the saved attachments are loading, Send, Save draft and Attach files are turned off, and the screen says the attachments are loading.

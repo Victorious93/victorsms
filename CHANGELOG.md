@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added (attachments kept when forwarding cached email, 20 December 2026)
+
+- Received attachments up to 5 MiB are saved encrypted under files/mail/messages and included when the owner forwards the email. Larger attachments and emails received before this change are reported as not included.
+- Folder resets, account removal and the startup sweep clean up attachment folders of removed messages.
+- While the saved attachments load, Send, Save draft and Attach files are disabled.
+- Tests: MailForwardAttachmentsTest (7, JVM). Not tested on a phone.
+
 ### Added (mail drafts list with resume and delete, 20 December 2026)
 
 - Email accounts gets a Drafts button with the saved draft count. The Drafts screen lists saved drafts newest first.
