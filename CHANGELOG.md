@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added (Matrix threads and Unread Threads, roadmap 7c, 21 December 2026)
+
+- Thread replies no longer crowd the main chat. A message that started a thread shows "n replies" (marked "· new" when someone replied since you last opened it) and opens the thread, where you can read and reply.
+- "Reply in thread" on a message starts a thread.
+- Inbox menu → Unread threads lists threads with new replies across your Matrix chats (the 30 most recent).
+- Which threads you opened is kept on this phone only (ids and times, at most 500); no receipt is sent.
+- Tests: ThreadReadsTest (4), JVM. Not tested against a homeserver or on a phone.
+
 ### Added (chat snooze, roadmap 7a, 21 December 2026)
 
 - Long-press a chat in the Inbox to snooze it (1 hour, tonight 6 PM, tomorrow 8 AM, next week, or a picked time). Snoozed chats leave the Inbox and are listed under "Snoozed (n)". Long-press a snoozed chat to unsnooze it or change the time.
