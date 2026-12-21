@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added (storage cap for cached mail attachments, composer limits, 20 December 2026)
+
+- Cached received attachments under files/mail/messages are capped at 50 MiB in total. Over the cap, unreferenced folders and then the oldest messages' attachment folders are removed. Evicted messages are marked so forwarding says their attachments are no longer kept, not that they are damaged.
+- Eviction runs only when the mail database opened normally and only touches files/mail/messages.
+- The email composer counts attachments from a forward or resumed draft toward the 8-file and 10 MiB limits, turns off Attach files at the limit, and turns off Save draft and Send while a forward or draft is over the limit.
+- Tests: MailAttachmentCacheCapTest (5, JVM). Not tested on a phone.
+
+
 ### Added (attachments kept when forwarding cached email, 20 December 2026)
 
 - Received attachments up to 5 MiB are saved encrypted under files/mail/messages and included when the owner forwards the email. Larger attachments and emails received before this change are reported as not included.

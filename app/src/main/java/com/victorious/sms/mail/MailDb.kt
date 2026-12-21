@@ -28,6 +28,8 @@ class MailDb(private val context: Context) {
 
     companion object {
         const val VERSION = 2
+        /** Default total cap for cached received attachments under files/mail/messages. */
+        const val MESSAGE_CACHE_CAP_BYTES = 50L * 1024 * 1024
 
         internal fun createSchema(db: MailSql) {
             db.execSQL("CREATE TABLE accounts(id TEXT PRIMARY KEY, json TEXT NOT NULL)")
@@ -180,7 +182,9 @@ class MailDb(private val context: Context) {
             readableDatabase.query("messages", arrayOf("account_id", "folder", "uid"), null, null, null, null, null).use { c ->
                 while (c.moveToNext()) liveMessages.add(messageKey(c.getString(0), c.getString(1), c.getLong(2)))
             }
-            attFiles.sweep(liveDrafts, liveOutbox, liveMessages)
+            val n = attFiles.sweep(liveDrafts, liveOutbox, liveMessages)
+            runCatching { enforceMessageCacheCap() }
+            n
         } catch (_: Exception) { -1 }
     }
 
@@ -221,9 +225,59 @@ class MailDb(private val context: Context) {
         // Attachment files are written after the rows are committed. A failure only means the attachment is not cached.
         dropped.forEach { runCatching { attFiles.removeItem("messages", it) } }
         msgs.forEach { m -> runCatching { cacheAttachments(m) } }
+        runCatching { enforceMessageCacheCap() }
     }
 
     /** Folder name for a cached message's attachments: a hash, so no account, folder or address appears in a path. */
+    /** Total storage cap for cached received attachments under files/mail/messages. Tests may lower it. */
+    @Volatile internal var messageCacheCapBytes: Long = MESSAGE_CACHE_CAP_BYTES
+
+    private fun openedNormally(): Boolean {
+        val p = status.protection
+        return p == ArchiveRuntime.Protection.ENCRYPTED || p == ArchiveRuntime.Protection.NOT_YET_ENCRYPTED || p == ArchiveRuntime.Protection.TEST_PLAINTEXT
+    }
+
+    /**
+     * Keeps files/mail/messages at or under [messageCacheCapBytes]. When over, folders of messages nothing references go first,
+     * then the attachment folders of the oldest cached messages (by message date), until the total fits. An evicted message gets
+     * "attcached": false and "attevicted": true, so forwarding it says the attachments were not kept instead of reporting damage.
+     * Does nothing unless the mail database opened normally (never when locked or on the temporary in-memory fallback). Only
+     * files/mail/messages is touched: drafts, outbox and the no_backup quarantine folders are never looked at. Returns the number
+     * of folders removed, or -1 when skipped.
+     */
+    @Synchronized fun enforceMessageCacheCap(): Int {
+        if (!openedNormally()) return -1
+        val cap = messageCacheCapBytes
+        var entries = attFiles.messageCacheEntries()
+        var total = entries.sumOf { it.bytes }
+        if (total <= cap) return 0
+        data class Row(val account: String, val folder: String, val uid: Long, val date: Long, val json: String)
+        val rows = HashMap<String, Row>()
+        readableDatabase.query("messages", arrayOf("account_id", "folder", "uid", "date_ms", "json"), null, null, null, null, null).use { c ->
+            while (c.moveToNext()) rows[messageKey(c.getString(0), c.getString(1), c.getLong(2))] = Row(c.getString(0), c.getString(1), c.getLong(2), c.getLong(3), c.getString(4))
+        }
+        // Unreferenced folders first (oldest file first), then referenced ones oldest message first.
+        val orphans = entries.filter { it.name !in rows }.sortedBy { it.modifiedMs }
+        val referenced = entries.filter { it.name in rows }.sortedWith(compareBy({ rows[it.name]!!.date }, { rows[it.name]!!.account }, { rows[it.name]!!.folder }, { rows[it.name]!!.uid }))
+        var removed = 0
+        for (e in orphans + referenced) {
+            if (total <= cap) break
+            if (e.bytes == 0L && e.name in rows) { attFiles.removeMessageCache(e.name); continue }
+            attFiles.removeMessageCache(e.name)
+            val after = attFiles.messageCacheEntries().firstOrNull { it.name == e.name }
+            if (after != null) continue // could not be removed; do not clear its flag
+            removed++
+            total -= e.bytes
+            val r = rows[e.name] ?: continue
+            runCatching {
+                val o = JSONObject(r.json)
+                o.put("attcached", false).put("attevicted", true)
+                writableDatabase.execSQL("UPDATE messages SET json=? WHERE account_id=? AND folder=? AND uid=?", arrayOf<Any?>(o.toString(), r.account, r.folder, r.uid))
+            }
+        }
+        return removed
+    }
+
     internal fun messageKey(accountId: String, folder: String, uid: Long): String =
         java.security.MessageDigest.getInstance("SHA-256").digest((accountId + "\u0000" + folder + "\u0000" + uid).toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }.take(32)
@@ -246,7 +300,7 @@ class MailDb(private val context: Context) {
         if (kept == 0 && dir.listFiles().isNullOrEmpty()) attFiles.removeItem("messages", key)
     }
 
-    data class ForwardAttachments(val attachments: List<AttachmentData>, val notCached: List<String>, val unreadable: List<String>, val known: Boolean)
+    data class ForwardAttachments(val attachments: List<AttachmentData>, val notCached: List<String>, val unreadable: List<String>, val known: Boolean, val evicted: Boolean = false)
 
     /**
      * Attachments of a cached message for forwarding. [known] is false for messages synced before attachments were cached.
@@ -269,7 +323,7 @@ class MailDb(private val context: Context) {
             if (!f.isFile) { bad.add(name); continue }
             try { out.add(AttachmentData(name, mime, attFiles.readCachedMessage(f))) } catch (e: Exception) { bad.add(name) }
         }
-        return ForwardAttachments(out, notCached, bad, known)
+        return ForwardAttachments(out, notCached, bad, known, o.optBoolean("attevicted", false))
     }
 
     fun messages(accountId: String? = null, threadKey: String? = null): List<MailMessage> {
