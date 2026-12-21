@@ -58,6 +58,7 @@ class ArchiveSearchAndroidTest {
         db.exec("DROP TABLE message_fts")
         db.exec("CREATE VIRTUAL TABLE message_fts USING fts4(body, tokenize=unicode61)")
         db.exec("DROP INDEX messages_ts")
+        // The v7 reminder columns stay: Android's SQLite here cannot DROP COLUMN, and the v7 step skips columns that exist.
         db.exec("PRAGMA user_version = 5")
         val a = Archive(db) { t0 }
         assertEquals(Schema.VERSION.toString(), db.rows("PRAGMA user_version")[0]["user_version"])

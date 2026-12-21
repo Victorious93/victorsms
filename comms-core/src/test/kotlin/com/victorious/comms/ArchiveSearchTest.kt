@@ -34,12 +34,15 @@ class ArchiveSearchTest {
         w.db.exec("DROP TABLE message_fts")
         w.db.exec("CREATE VIRTUAL TABLE message_fts USING fts4(body, tokenize=unicode61)")
         w.db.exec("DROP INDEX messages_ts")
+        // ...and without the v7 reminder columns, which a real v5 install does not have.
+        w.db.exec("ALTER TABLE followups DROP COLUMN kind")
+        w.db.exec("ALTER TABLE followups DROP COLUMN message_ref")
         w.db.exec("PRAGMA user_version = 5")
         assertEquals("the old index is empty, as if never filled", 0L, w.db.count("SELECT COUNT(*) AS n FROM message_fts"))
 
         val reopened = Archive(w.db)
-        assertEquals(6, Schema.VERSION)
-        assertEquals("6", w.db.rows("PRAGMA user_version")[0]["user_version"])
+        assertEquals(7, Schema.VERSION)
+        assertEquals("7", w.db.rows("PRAGMA user_version")[0]["user_version"])
         assertEquals(2L, w.db.count("SELECT COUNT(*) AS n FROM message_fts"))
         assertEquals(2L, w.db.count("SELECT COUNT(*) AS n FROM messages"))
         assertEquals(listOf("Lovely, bring the waffles"), ArchiveSearch(reopened).search("waffles").hits.map { reopened.message(it.messageId)!!.body })
@@ -51,6 +54,8 @@ class ArchiveSearchTest {
         val w = world()
         val c = w.conv("sms", "Alex")
         w.peer(c, "Pickles for dinner tonight", t0)
+        w.db.exec("ALTER TABLE followups DROP COLUMN kind")
+        w.db.exec("ALTER TABLE followups DROP COLUMN message_ref")
         w.db.exec("PRAGMA user_version = 5")
         val crashing = object : SqlDb by w.db {
             override fun exec(sql: String) {
@@ -62,7 +67,7 @@ class ArchiveSearchTest {
         assertEquals("5", w.db.rows("PRAGMA user_version")[0]["user_version"])
         assertEquals("old index untouched", 1L, w.db.count("SELECT COUNT(*) AS n FROM message_fts WHERE message_fts MATCH 'pickles'"))
         Schema.migrate(w.db)
-        assertEquals("6", w.db.rows("PRAGMA user_version")[0]["user_version"])
+        assertEquals("7", w.db.rows("PRAGMA user_version")[0]["user_version"])
         assertEquals(1L, w.db.count("SELECT COUNT(*) AS n FROM message_fts WHERE message_fts MATCH 'pickles'"))
     }
 

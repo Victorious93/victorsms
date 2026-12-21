@@ -150,6 +150,7 @@ fun RoomListScreen(
     onCompose: () -> Unit = {},
     onHelp: () -> Unit,
     onSettings: () -> Unit,
+    onReminders: () -> Unit = {},
     onAddAccount: () -> Unit,
     onNoAccounts: () -> Unit,
 ) {
@@ -240,6 +241,7 @@ fun RoomListScreen(
                         }
                     })
                 }
+                DropdownMenuItem(text = { Text("Reminders") }, onClick = { menu = false; onReminders() })
                 DropdownMenuItem(text = { Text("Settings") }, onClick = { menu = false; onSettings() })
                 DropdownMenuItem(text = { Text("Help") }, onClick = { menu = false; onHelp() })
             }

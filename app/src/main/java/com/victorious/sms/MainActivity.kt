@@ -63,6 +63,11 @@ class MainActivity : ComponentActivity() {
                             if (ok && !alertAcc.isNullOrBlank() && !alertRoom.isNullOrBlank()) {
                                 nav.navigate("room/" + Uri.encode(alertAcc) + "/" + Uri.encode(alertRoom))
                             }
+                            val remConv = intent?.getLongExtra(EXTRA_OPEN_SAVED_CONVERSATION, -1L) ?: -1L
+                            if (remConv > 0) {
+                                val remMsg = intent?.getLongExtra(EXTRA_OPEN_SAVED_MESSAGE, -1L) ?: -1L
+                                nav.navigate(if (remMsg > 0) "saved/" + remConv + "/at/" + remMsg else "saved/" + remConv)
+                            }
                             if (!sharedMedia && (composeTo.isNotEmpty() || composeBody.isNotEmpty())) nav.navigate("sms_new")
                             if (sharedFile) nav.navigate("import/-1")
                             if (sharedMedia) nav.navigate("mail_shared")
@@ -195,6 +200,7 @@ class MainActivity : ComponentActivity() {
                             onCompose = { nav.navigate("mail_compose/-/new/-") },
                             onHelp = { nav.navigate("help") },
                             onSettings = { nav.navigate("settings") },
+                            onReminders = { nav.navigate("reminders") },
                             onAddAccount = { nav.navigate("add_account") },
                             onNoAccounts = { nav.navigate("login") { popUpTo(0) } },
                         )
@@ -236,6 +242,12 @@ class MainActivity : ComponentActivity() {
                         val acc = Uri.decode(e.arguments?.getString("acc").orEmpty()).takeIf { it != "-" }.orEmpty()
                         com.victorious.sms.ui.screens.MailComposeScreen(acc, e.arguments?.getString("mode").orEmpty(), Uri.decode(e.arguments?.getString("ref").orEmpty()).takeIf { it != "-" }.orEmpty()) { nav.popBackStack() }
                     }
+                    composable("reminders") {
+                        com.victorious.sms.ui.screens.RemindersScreen(
+                            onOpen = { conv, msg -> nav.navigate(if (msg != null) "saved/" + conv + "/at/" + msg else "saved/" + conv) },
+                            onBack = { nav.popBackStack() },
+                        )
+                    }
                     composable("help") { HelpScreen { nav.popBackStack() } }
                     composable("bridge_setup") {
                         com.victorious.sms.ui.screens.BridgeSetupScreen(
@@ -262,6 +274,8 @@ class MainActivity : ComponentActivity() {
         /** Set only by VictorSMS's own Matrix chat alerts: open that chat after start. */
         const val EXTRA_OPEN_ROOM_ACCOUNT = "open_room_account"
         const val EXTRA_OPEN_ROOM_ID = "open_room_id"
+        const val EXTRA_OPEN_SAVED_CONVERSATION = "open_saved_conversation"
+        const val EXTRA_OPEN_SAVED_MESSAGE = "open_saved_message"
         const val EXTRA_COMPOSE_BODY = "compose_body"
     }
 }
