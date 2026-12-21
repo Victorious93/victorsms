@@ -852,3 +852,13 @@ Status: built, JVM-tested (MailAttachmentFilesTest, 8 tests) and covered by an e
 - Keystore temporarily unavailable: the file stays where it is, the read fails with "did not answer", and a later try works.
 - files/mail/ is excluded in backup_rules.xml and data_extraction_rules.xml.
 - Still not encrypted: the Matrix store (needs Don's OK) and saved persona label file names.
+
+
+## Cleanup of orphaned mail attachment files (20 December 2026)
+
+Status: built and JVM-tested (MailAttachmentCleanupTest, 6 tests). Not tested on a phone.
+
+- Deleting a draft removes its attachment folder under files/mail/drafts. Saving a draft again with fewer attachments removes the higher-numbered files of that draft.
+- An outbox item that becomes SENT, or is discarded by the owner, loses its attachment folder under files/mail/outbox. QUEUED, FAILED and UNCERTAIN items keep theirs so the owner can retry or inspect.
+- At app start, after the mail repository opens, MailDb.sweepOrphanAttachments removes folders under files/mail/drafts and files/mail/outbox that no saved draft or unfinished outbox item references. It runs only when the mail database opened normally (encrypted, or plaintext still waiting to be migrated, or the JVM test database). When the database is locked or a temporary in-memory fallback, nothing is deleted.
+- Deletions are limited to files/mail/drafts and files/mail/outbox, checked with canonical paths. Quarantine folders in no_backup (unreadable_mail, unreadable_mail_attachments) are never touched. Nothing is logged.
