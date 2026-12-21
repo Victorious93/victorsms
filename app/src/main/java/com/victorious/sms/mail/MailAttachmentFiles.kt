@@ -88,6 +88,69 @@ internal class MailAttachmentFiles(
         return n
     }
 
+
+    // ------------------------------------------------------------------------------------------------ cleanup of attachment files
+
+    private fun safeName(id: String) = id.replace(Regex("[^A-Za-z0-9._-]"), "_")
+
+    /** True when [f] really is inside files/mail/drafts or files/mail/outbox (canonical paths, so no ".." or symlink escape). */
+    private fun insideMail(f: File): Boolean {
+        val p = runCatching { f.canonicalPath }.getOrNull() ?: return false
+        return listOf("drafts", "outbox").any { k ->
+            val base = runCatching { File(root, k).canonicalPath }.getOrNull() ?: return@any false
+            p.startsWith(base + File.separator)
+        }
+    }
+
+    private fun deleteInside(f: File): Boolean = insideMail(f) && f.delete()
+
+    /** Removes the whole attachment folder of one draft or outbox item. Returns the number of files removed. */
+    fun removeItem(kind: String, id: String): Int {
+        if (kind != "drafts" && kind != "outbox") return 0
+        val dir = dir(kind, id)
+        if (!insideMail(dir) || !dir.isDirectory) return 0
+        var n = 0
+        dir.listFiles()?.forEach { f -> if (f.isFile && deleteInside(f)) n++ }
+        if (insideMail(dir)) dir.delete()
+        return n
+    }
+
+    /** After a draft or outbox item is saved with [keep] attachments, removes its files numbered [keep] and higher (and leftover temp files). */
+    fun trimItem(kind: String, id: String, keep: Int): Int {
+        if (kind != "drafts" && kind != "outbox") return 0
+        val dir = dir(kind, id)
+        if (!insideMail(dir) || !dir.isDirectory) return 0
+        var n = 0
+        dir.listFiles()?.forEach { f ->
+            if (!f.isFile) return@forEach
+            val m = Regex("^(\\d+)\\.bin$").find(f.name)
+            val stale = if (m != null) (m.groupValues[1].toLongOrNull() ?: 0L) >= keep else f.name.startsWith(".") && f.name.endsWith(".tmp")
+            if (stale && deleteInside(f)) n++
+        }
+        return n
+    }
+
+    /**
+     * Startup sweep. [liveDrafts] and [liveOutbox] are the sanitized folder names still referenced. Removes folders under
+     * files/mail/drafts and files/mail/outbox that nothing references. Only those two folders are looked at; quarantine folders
+     * live elsewhere (no_backup) and are never touched. The caller must only call this when the mail database opened normally.
+     */
+    fun sweep(liveDrafts: Set<String>, liveOutbox: Set<String>): Int {
+        var n = 0
+        for ((kind, live) in listOf("drafts" to liveDrafts, "outbox" to liveOutbox)) {
+            val base = File(root, kind)
+            base.listFiles()?.forEach { d ->
+                if (d.isDirectory && insideMail(d) && d.name !in live) {
+                    d.listFiles()?.forEach { f -> if (f.isFile && deleteInside(f)) n++ }
+                    if (insideMail(d)) d.delete()
+                }
+            }
+        }
+        return n
+    }
+
+    fun folderName(id: String) = safeName(id)
+
     companion object {
         const val PURPOSE = "mail-attachment"
         const val QUARANTINE_DIR = "unreadable_mail_attachments"
