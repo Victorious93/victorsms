@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed (cleanup of orphaned mail attachment files, 20 December 2026)
+
+- Deleting a draft, or saving it again with fewer attachments, removes the attachment files no longer needed.
+- Outbox items that are SENT or discarded lose their attachment files; queued, failed and uncertain items keep theirs.
+- App start sweeps files/mail/drafts and files/mail/outbox for folders nothing references, only when the mail database opened normally. Quarantined files are never touched.
+- Tests: MailAttachmentCleanupTest (6, JVM). Not tested on a phone.
+
 ### Changed (encrypted mail attachment files, 20 December 2026)
 
 - Draft and outbox attachment files under files/mail are encrypted at rest with the Keystore-wrapped AES-GCM file encryption. They are decrypted in memory when read; nothing decrypted is written to disk.

@@ -716,3 +716,8 @@ Mail attachment files saved for drafts and the outbox are not encrypted yet.
 Attachments saved with mail drafts and outbox messages are encrypted on this phone. Attachments saved by older versions are converted when the app starts or when the draft is opened.
 
 If the phone's key store was reset, an attachment that can no longer be unlocked is kept on the phone, moved aside, not deleted. The message is not sent without it: a waiting outbox message is marked failed with a note, and you can discard it. If the key store does not answer for a moment, nothing is changed and you can try again later.
+
+
+## Cleaning up mail attachments
+
+Attachment files saved with mail drafts and outbox messages are removed when the draft is deleted, when a draft is saved again with fewer attachments, and when an outbox message is sent or discarded. Messages still waiting, failed or uncertain keep their attachments. When the app starts it also removes leftover attachment files that no draft or outbox message uses any more. If the mail store cannot be unlocked at that moment, nothing is removed.

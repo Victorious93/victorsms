@@ -3,6 +3,7 @@ package com.victorious.sms.mail
 import android.content.ContentValues
 import android.content.Context
 import com.victorious.mail.*
+import com.victorious.sms.archive.ArchiveRuntime
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -73,6 +74,11 @@ class MailDb(private val context: Context) {
                 put("updated_ms", item.updatedMs); put("json", draftToJson("outbox", item.draft).toString())
             }
             writableDatabase.insertWithOnConflict("outbox", null, v, MAIL_CONFLICT_REPLACE)      // one atomic statement: no half-written state
+            // Attachment files of a finished item are no longer needed. QUEUED, FAILED and UNCERTAIN items keep theirs (retry / inspect).
+            runCatching {
+                if (item.state == OutState.SENT || item.isDiscarded) attFiles.removeItem("outbox", item.draft.id)
+                else attFiles.trimItem("outbox", item.draft.id, item.draft.attachments.size)
+            }
         }
         override fun get(draftId: String): OutboxItem? = readableDatabase.query("outbox", null, "draft_id=?", arrayOf(draftId), null, null, null).use { if (it.moveToFirst()) row(it) else null }
         override fun all(): List<OutboxItem> = readableDatabase.query("outbox", null, null, null, null, null, "updated_ms ASC").use { c -> buildList { while (c.moveToNext()) add(row(c)) } }
@@ -99,14 +105,42 @@ class MailDb(private val context: Context) {
             c.getString(c.getColumnIndexOrThrow("detail")), c.getInt(c.getColumnIndexOrThrow("attempts")), c.getLong(c.getColumnIndexOrThrow("updated_ms")))
     }
 
-    fun saveDraft(d: Draft) { writableDatabase.insertWithOnConflict("drafts", null, ContentValues().apply { put("draft_id", d.id); put("account_id", d.accountId); put("updated_ms", System.currentTimeMillis()); put("json", draftToJson("drafts", d).toString()) }, MAIL_CONFLICT_REPLACE) }
+    fun saveDraft(d: Draft) {
+        writableDatabase.insertWithOnConflict("drafts", null, ContentValues().apply { put("draft_id", d.id); put("account_id", d.accountId); put("updated_ms", System.currentTimeMillis()); put("json", draftToJson("drafts", d).toString()) }, MAIL_CONFLICT_REPLACE)
+        // A re-save with fewer attachments leaves the higher-numbered files behind; remove them now that the row no longer names them.
+        runCatching { attFiles.trimItem("drafts", d.id, d.attachments.size) }
+    }
     fun drafts(): List<Draft> = readableDatabase.query("drafts", null, null, null, null, null, "updated_ms DESC").use { c -> buildList { while (c.moveToNext()) add(draftFromJson("drafts", JSONObject(c.getString(c.getColumnIndexOrThrow("json"))))) } }
 
     /** Why a saved draft cannot be opened right now (an attachment that cannot be unlocked), or null. Reads only. */
     fun draftProblem(id: String): String? = readableDatabase.query("drafts", arrayOf("json"), "draft_id=?", arrayOf(id), null, null, null).use { c ->
         if (!c.moveToFirst()) null else try { draftFromJson("drafts", JSONObject(c.getString(0))); null } catch (e: MailAttachmentUnreadableException) { e.message }
     }
-    fun deleteDraft(id: String) { writableDatabase.delete("drafts", "draft_id=?", arrayOf(id)); attDir("drafts", id).deleteRecursively() }
+    fun deleteDraft(id: String) { writableDatabase.delete("drafts", "draft_id=?", arrayOf(id)); attFiles.removeItem("drafts", id) }
+
+    /**
+     * Startup sweep of attachment folders nothing references any more. Does nothing unless the mail database opened normally
+     * (encrypted, or a plaintext one still waiting to be migrated, or the JVM test database): when it is locked or a temporary
+     * in-memory fallback, its rows cannot be trusted, so no file is touched. Never touches quarantined files (they live in no_backup).
+     * Returns the number of files removed, or -1 when skipped.
+     */
+    fun sweepOrphanAttachments(): Int {
+        val p = status.protection
+        if (p != ArchiveRuntime.Protection.ENCRYPTED && p != ArchiveRuntime.Protection.NOT_YET_ENCRYPTED && p != ArchiveRuntime.Protection.TEST_PLAINTEXT) return -1
+        return try {
+            val liveDrafts = HashSet<String>()
+            readableDatabase.query("drafts", arrayOf("draft_id"), null, null, null, null, null).use { c -> while (c.moveToNext()) liveDrafts.add(attFiles.folderName(c.getString(0))) }
+            val liveOutbox = HashSet<String>()
+            readableDatabase.query("outbox", arrayOf("draft_id", "state", "detail"), null, null, null, null, null).use { c ->
+                while (c.moveToNext()) {
+                    val sent = c.getString(1) == OutState.SENT.name
+                    val discarded = c.getString(1) == OutState.FAILED.name && c.getString(2) == OutboxItem.DISCARDED_DETAIL
+                    if (!sent && !discarded) liveOutbox.add(attFiles.folderName(c.getString(0)))
+                }
+            }
+            attFiles.sweep(liveDrafts, liveOutbox)
+        } catch (_: Exception) { -1 }
+    }
 
     // ---------------------------------------------------------------------------------------------------------------------- accounts
     fun saveAccount(a: StoredAccount) { writableDatabase.insertWithOnConflict("accounts", null, ContentValues().apply { put("id", a.id); put("json", a.toJson().toString()) }, MAIL_CONFLICT_REPLACE) }
