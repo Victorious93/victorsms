@@ -852,7 +852,17 @@ Status: built, JVM-tested (MailAttachmentFilesTest, 8 tests) and covered by an e
 - Keystore reset (stored files key replaced): an attachment that cannot be decrypted is moved, never deleted, to no_backup/unreadable_mail_attachments. A listed attachment file that is missing is treated the same way, so a message is never sent without its attachment: a QUEUED outbox item becomes FAILED with a plain reason, and an UNCERTAIN one is shown as FAILED so "Send again anyway" is not offered.
 - Keystore temporarily unavailable: the file stays where it is, the read fails with "did not answer", and a later try works.
 - files/mail/ is excluded in backup_rules.xml and data_extraction_rules.xml.
-- Still not encrypted: the Matrix store (needs Victorious's OK) and saved persona label file names.
+- Still not encrypted: the Matrix store (needs Victorious's OK). Saved persona label file names: done, see "Saved persona names hidden from file names" below.
+
+
+## Saved persona names hidden from file names (22 December 2026)
+
+Status: built, JVM-tested under Robolectric (PersonaStoreTest). Not compiled locally; not tested on a phone.
+
+- Each saved persona is files/personas/<32 hex>.p, encrypted with the existing persona-library purpose. Its content is a small JSON record {v:1, label, text}, so neither the name nor the text is readable from storage.
+- Older copies named base64url(label).txt are moved on first use of the library: new file written with create-only semantics, read back and compared, then the old file deleted. A copy that cannot be read, or whose label already has a new-form copy, is left on disk; it is still listed (by its file name) so the owner can delete it, and saving that label again removes it.
+- A new-form file that cannot be decrypted or is not a valid record is skipped and left untouched (its name cannot be shown, since the name is inside it).
+- One lock covers all PersonaStore instances, so the free-autosave-slot check and the write that follows cannot interleave.
 
 
 ## Cleanup of orphaned mail attachment files (20 December 2026)

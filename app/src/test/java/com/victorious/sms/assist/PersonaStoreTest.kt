@@ -182,4 +182,71 @@ class PersonaStoreTest {
         assertNull(result.autosavedAs)
         assertFalse(store.listSaved().contains(PersonaStore.AUTOSAVE_NAME))
     }
+
+    private val library get() = File(ctx.filesDir, "personas")
+
+    @Test
+    fun savedFileNamesDoNotRevealTheLabel() {
+        File(ctx.filesDir, "persona.txt").writeText("text")
+        store.saveAs("Divorce lawyer")
+        store.saveAs(PersonaStore.AUTOSAVE_NAME)
+        val names = library.listFiles()!!.map { it.name }
+        assertEquals(2, names.size)
+        assertTrue(names.all { it.endsWith(".p") && it.removeSuffix(".p").matches(Regex("[0-9a-f]{32}")) })
+        assertFalse(names.any { it.contains(PersonaStore.encodeName("Divorce lawyer").removeSuffix(".txt")) })
+        assertEquals(listOf(PersonaStore.AUTOSAVE_NAME, "Divorce lawyer"), store.listSaved())
+        assertEquals("text", store.savedText("Divorce lawyer"))
+    }
+
+    @Test
+    fun olderBase64NamedCopiesAreMovedAndTheOldFileRemoved() {
+        library.mkdirs()
+        File(library, PersonaStore.encodeName("Old plain")).writeText("plaintext copy from an old version")
+        assertEquals(listOf("Old plain"), store.listSaved())
+        assertEquals("plaintext copy from an old version", store.savedText("Old plain"))
+        val names = library.listFiles()!!.map { it.name }
+        assertEquals(1, names.size)
+        assertTrue(names.single().endsWith(".p"))
+        assertFalse(File(library, PersonaStore.encodeName("Old plain")).exists())
+        // The moved copy is encrypted: its bytes do not contain the text or the label.
+        val raw = library.listFiles()!!.single().readBytes().toString(Charsets.ISO_8859_1)
+        assertFalse(raw.contains("plaintext copy"))
+        assertFalse(raw.contains("Old plain"))
+    }
+
+    @Test
+    fun anOlderCopyWithALabelThatAlreadyHasANewCopyIsLeftAndTheNewCopyWins() {
+        File(ctx.filesDir, "persona.txt").writeText("new text")
+        store.saveAs("Same")
+        File(library, PersonaStore.encodeName("Same")).writeText("old text")
+        assertEquals(listOf("Same"), store.listSaved())
+        assertEquals("new text", store.savedText("Same"))
+        assertTrue(File(library, PersonaStore.encodeName("Same")).exists()) // not overwritten, not lost
+        store.saveAs("Same") // saving again replaces the new copy and removes the older duplicate
+        assertFalse(File(library, PersonaStore.encodeName("Same")).exists())
+        assertEquals(1, library.listFiles()!!.size)
+    }
+
+    @Test
+    fun deleteAlsoRemovesAnOlderCopyThatCouldNotBeMoved() {
+        File(ctx.filesDir, "persona.txt").writeText("x")
+        store.saveAs("Keep")
+        File(library, PersonaStore.encodeName("Keep")).writeText("older")
+        store.deleteSaved("Keep")
+        assertTrue(store.listSaved().isEmpty())
+        assertEquals(0, library.listFiles()!!.size)
+    }
+
+    @Test
+    fun aNewFormFileThatIsNotAValidRecordIsSkippedAndLeftOnDisk() {
+        library.mkdirs()
+        val odd = File(library, "0123456789abcdef0123456789abcdef.p")
+        odd.writeText("not a record")
+        assertTrue(store.listSaved().isEmpty())
+        assertTrue(odd.exists())
+        assertNull(PersonaStore.parseRecord("""{"v":2,"label":"A","text":"t"}"""))
+        assertNull(PersonaStore.parseRecord("""{"v":1,"label":"../x","text":"t"}"""))
+        assertNull(PersonaStore.parseRecord("""{"v":1,"text":"t"}"""))
+        assertEquals("A" to "t", PersonaStore.parseRecord(PersonaStore.record("A", "t")))
+    }
 }
