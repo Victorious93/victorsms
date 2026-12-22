@@ -378,7 +378,11 @@ fun RoomScreen(
         }
     }
     val roomName = room?.displayName() ?: roomId
-    Page(if (threadRoot == null) roomName else "Thread · $roomName", actions = { TextButton(onClick = onBack) { Text("Back", color = Cyan) } }) {
+    Page(if (threadRoot == null) roomName else "Thread · $roomName", actions = {
+        // Snooze belongs to the room, not to one thread (roadmap 7a).
+        if (threadRoot == null) SnoozeHeaderButton(matrixInboxKey(accountId, roomId), roomName)
+        TextButton(onClick = onBack) { Text("Back", color = Cyan) }
+    }) {
         if (model == null) {
             Text("Room not available.", color = Magenta, modifier = Modifier.padding(24.dp)); return@Page
         }
@@ -558,7 +562,7 @@ sealed class InboxEntry {
         override val dateMs get() = m.dateMs
     }
     data class Matrix(val r: RoomSummary) : InboxEntry() {
-        override val key get() = "mx:${r.accountId}:${r.id}"
+        override val key get() = matrixInboxKey(r.accountId, r.id)
         override val title get() = r.name
         override val subtitle get() = if (r.unreadCount > 0) "${r.unreadCount} new · ${r.accountId}" else r.accountId
         override val source get() = r.source
@@ -568,7 +572,7 @@ sealed class InboxEntry {
     }
     /** An email conversation (thread) in one account. Replies always use this account. */
     data class Mail(val r: com.victorious.mail.InboxRow) : InboxEntry() {
-        override val key get() = "mail:" + r.key.encode()
+        override val key get() = "mail:" + r.key.encode() // = mailInboxKey for EMAIL rows
         override val title get() = r.title
         override val subtitle get() = r.snippet
         override val source get() = MessageSource.MATRIX
