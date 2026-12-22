@@ -11,6 +11,8 @@ import androidx.core.app.NotificationCompat
 import com.victorious.comms.FollowKind
 import com.victorious.comms.FollowUp
 import com.victorious.comms.FollowUps
+import com.victorious.comms.MessageRef
+import com.victorious.comms.ReminderPlace
 import com.victorious.sms.R
 import com.victorious.sms.archive.ArchiveRuntime
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,6 +51,23 @@ object FollowUpReminders {
         return created
     }
 
+    /**
+     * Sets a reminder on one message in an SMS thread or a Matrix room (roadmap 7b). It is kept in the archive database with the chat's
+     * title and a one-line preview; refused while the saved conversations are locked, because a reminder written then would be lost.
+     * Only reminds; nothing is sent.
+     */
+    fun addForLiveMessage(context: Context, ref: MessageRef, place: ReminderPlace, title: String, preview: String, dueAt: Long): FollowUp {
+        check(!ArchiveRuntime.isLocked()) { "Reminders cannot be saved while the saved conversations are locked. Unlock them and try again." }
+        val created = followUps(context).addForLiveMessage(ref, place, title, preview, dueAt)
+        arm(context)
+        changes.update { it + 1 }
+        return created
+    }
+
+    /** Open reminders set from one SMS thread or Matrix room; empty while the saved conversations are locked or absent. */
+    fun openForPlace(context: Context, place: ReminderPlace): List<FollowUp> =
+        if (ArchiveRuntime.isLocked() || !ArchiveRuntime.exists(context.applicationContext)) emptyList() else followUps(context).openForPlace(place)
+
     fun list(context: Context): List<FollowUp> = followUps(context).list(200)
 
     fun openForMessages(context: Context, conversation: Long): List<FollowUp> = followUps(context).openForMessages(conversation)
@@ -69,7 +88,8 @@ object FollowUpReminders {
         due.forEach { f ->
             if (f.kind == FollowKind.AT_TIME) {
                 val snippet = runCatching { followUps.snippet(f) }.getOrNull()
-                FollowUpNotifications.postMessageReminder(context, f, titleOf(f.conversation), snippet, runCatching { followUps.messagePresent(f) }.getOrDefault(true))
+                val title = if (f.outsideArchive) f.title else titleOf(f.conversation)
+                FollowUpNotifications.postMessageReminder(context, f, title, snippet, runCatching { followUps.messagePresent(f) }.getOrDefault(true))
             } else FollowUpNotifications.post(context, f, titleOf(f.conversation))
         }
         if (due.isNotEmpty()) changes.update { it + 1 }
@@ -149,8 +169,14 @@ internal object FollowUpNotifications {
         val who = title.ifBlank { context.getString(R.string.follow_up_unnamed) }
         val text = messageReminderText(who, snippet, present, f.note)
         val intent = Intent(context, com.victorious.sms.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            .putExtra(com.victorious.sms.MainActivity.EXTRA_OPEN_SAVED_CONVERSATION, f.conversation)
-        if (present) f.archiveMessageId?.let { intent.putExtra(com.victorious.sms.MainActivity.EXTRA_OPEN_SAVED_MESSAGE, it) }
+        val place = f.place
+        if (place != null) {
+            // Set from the SMS thread or a Matrix room: open that chat.
+            intent.putExtra(com.victorious.sms.MainActivity.EXTRA_OPEN_REMINDER_PLACE, place)
+        } else {
+            intent.putExtra(com.victorious.sms.MainActivity.EXTRA_OPEN_SAVED_CONVERSATION, f.conversation)
+            if (present) f.archiveMessageId?.let { intent.putExtra(com.victorious.sms.MainActivity.EXTRA_OPEN_SAVED_MESSAGE, it) }
+        }
         val open = PendingIntent.getActivity(context, ("msg:" + f.uid).hashCode(), intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val publicVersion = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_sms_alert).setContentTitle(heading).build()
         val alert = NotificationCompat.Builder(context, CHANNEL)

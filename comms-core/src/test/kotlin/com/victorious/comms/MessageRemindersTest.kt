@@ -132,7 +132,7 @@ class MessageReminderMigrationTest {
         db.exec("INSERT INTO followups(uid,conversation,note,due_at,state,created,updated) VALUES('old1'," + c + ",'keep me'," + (Fx.BASE + 3_600_000L) + ",'WAITING'," + Fx.BASE + "," + Fx.BASE + ")")
         db.exec("INSERT INTO followups(uid,conversation,note,due_at,state,created,updated) VALUES('old2'," + c + ",''," + (Fx.BASE - 3_600_000L) + ",'NOTIFIED'," + (Fx.BASE - 7_200_000L) + "," + Fx.BASE + ")")
         Schema.migrate(db)
-        assertEquals(8, version(db))
+        assertEquals(9, version(db))
         assertEquals(Schema.VERSION, version(db))
         val f = FollowUps(a)
         val old1 = f.get("old1")!!
@@ -168,6 +168,6 @@ class MessageReminderMigrationTest {
         assertTrue("the first ALTER was rolled back with the step", db.rows("PRAGMA table_info(followups)").none { it["name"] == "kind" })
         db.armed = false
         Schema.migrate(db)
-        assertEquals(8, version(db))
+        assertEquals(9, version(db))
     }
 }

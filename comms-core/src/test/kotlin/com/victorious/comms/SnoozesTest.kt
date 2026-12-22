@@ -93,7 +93,7 @@ class SnoozeMigrationTest {
         val c = a.conversations().first().id
         db.exec("INSERT INTO followups(uid,conversation,note,due_at,state,created,updated) VALUES('old1'," + c + ",'keep'," + (Fx.BASE + 3_600_000L) + ",'WAITING'," + Fx.BASE + "," + Fx.BASE + ")")
         Schema.migrate(db)
-        assertEquals(8, version(db))
+        assertEquals(9, version(db))
         assertEquals("old1", FollowUps(a).get("old1")!!.uid)
         Snoozes(a).snooze("sms:1", Fx.BASE + 3_600_000L)
         assertTrue(Snoozes(a).isSnoozed("sms:1"))
@@ -105,7 +105,7 @@ class SnoozeMigrationTest {
         Snoozes(Archive(db, clock = { Fx.BASE })).snooze("sms:2", Fx.BASE + 3_600_000L)
         db.exec("PRAGMA user_version = 7")
         Schema.migrate(db)
-        assertEquals(8, version(db))
+        assertEquals(9, version(db))
         assertEquals(1L, db.count("SELECT COUNT(*) n FROM snoozes"))
     }
 }

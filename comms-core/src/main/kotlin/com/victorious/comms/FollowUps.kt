@@ -28,9 +28,18 @@ data class FollowUp(
     val uid: String, val conversation: Long, val note: String, val dueAt: Long,
     val state: FollowState, val created: Long, val updated: Long,
     val kind: FollowKind = FollowKind.NO_REPLY,
-    /** For AT_TIME reminders: "archive:<archive message id>". */
+    /** For AT_TIME reminders: a [MessageRef] (`archive:<id>`, or `sms:`/`mms:`/`matrix:` for a message outside the archive). */
     val messageRef: String? = null,
+    /** For a reminder on a message outside the archive: where to open it ([ReminderPlace]). Null for saved conversations. */
+    val place: String? = null,
+    /** The chat's title when [place] is set (saved conversations take their title from the archive). */
+    val title: String = "",
+    /** Up to 60 characters of the message, on one line, when [place] is set. */
+    val preview: String = "",
 ) {
+    /** True for a reminder set from the SMS thread or a Matrix room rather than a saved conversation. */
+    val outsideArchive: Boolean get() = place != null
+
     /** The archive message id this reminder is tied to, or null. */
     val archiveMessageId: Long? get() = messageRef?.takeIf { it.startsWith(MESSAGE_PREFIX) }?.removePrefix(MESSAGE_PREFIX)?.toLongOrNull()
 
@@ -97,6 +106,41 @@ class FollowUps(private val archive: Archive) {
         get(uid)!!
     }
 
+    /**
+     * Sets a reminder on one message that is not in the saved conversations: an SMS or MMS of the Android provider, or a Matrix event.
+     * The chat's [title] and a one-line [preview] of the message (at most 60 characters) are kept with the reminder, because the
+     * archive does not hold the message. The reminder is stored with conversation 0. Same time limits and open cap as
+     * [addAtTime]. Only reminds: nothing is sent, drafted or replied.
+     */
+    fun addForLiveMessage(ref: MessageRef, place: ReminderPlace, title: String, preview: String, dueAt: Long, note: String = ""): FollowUp = db.tx {
+        when (ref) {
+            is MessageRef.SmsProviderMessage, is MessageRef.MmsProviderMessage ->
+                require(place is ReminderPlace.SmsThread) { "A text message reminder needs its SMS thread." }
+            is MessageRef.MatrixEvent ->
+                require(place is ReminderPlace.MatrixRoom && place.roomId == ref.roomId) { "A Matrix message reminder needs its own room." }
+            is MessageRef.ArchiveMessage -> throw IllegalArgumentException("Saved messages use addAtTime.")
+        }
+        val encoded = place.encode()
+        require(ReminderPlace.parse(encoded) == place) { "That chat cannot be stored." }
+        val now = archive.clock()
+        require(dueAt >= now + MIN_LEAD_MS) { "Pick a time at least " + (MIN_LEAD_MS / 1000) + " seconds from now." }
+        require(dueAt <= now + MAX_AHEAD_MS) { "Reminders are limited to one year ahead." }
+        require(db.count("SELECT COUNT(*) n FROM followups WHERE state IN ('WAITING','NOTIFIED')") < MAX_OPEN) { "Too many open reminders (" + MAX_OPEN + "). Cancel some first." }
+        val uid = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
+        db.insert(
+            "INSERT INTO followups(uid,conversation,note,due_at,state,created,updated,kind,message_ref,place,title,preview) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            uid, OUTSIDE_ARCHIVE, note.trim().take(MAX_NOTE), dueAt, FollowState.WAITING.name, now, now, FollowKind.AT_TIME.name, ref.encode(),
+            encoded, oneLine(title, MAX_TITLE), oneLine(preview, MAX_PREVIEW),
+        )
+        prune()
+        get(uid)!!
+    }
+
+    /** Open reminders set from one SMS thread or Matrix room, soonest first. */
+    fun openForPlace(place: ReminderPlace): List<FollowUp> = db.rows(
+        "SELECT * FROM followups WHERE place=? AND kind='AT_TIME' AND state IN ('WAITING','NOTIFIED') ORDER BY due_at, id", place.encode(),
+    ).map(::toFollowUp)
+
     /** Open message reminders of one conversation, soonest first. */
     fun openForMessages(conversation: Long): List<FollowUp> = db.rows(
         "SELECT * FROM followups WHERE conversation=? AND kind='AT_TIME' AND state IN ('WAITING','NOTIFIED') ORDER BY due_at, id", conversation,
@@ -104,12 +148,15 @@ class FollowUps(private val archive: Archive) {
 
     /** True while the message a reminder is tied to is still saved. Always true for reminders not tied to a message. */
     fun messagePresent(f: FollowUp): Boolean {
+        // A message outside the archive cannot be checked here; the reminder keeps its own preview instead.
+        if (f.outsideArchive) return true
         val id = f.archiveMessageId ?: return f.kind != FollowKind.AT_TIME
         return db.count("SELECT COUNT(*) n FROM messages WHERE id=? AND conversation=?", id, f.conversation) > 0
     }
 
     /** The first [max] characters of the tied message, on one line, or null if it is gone or the reminder has no message. */
     fun snippet(f: FollowUp, max: Int = 60): String? {
+        if (f.outsideArchive) return f.preview.take(max).ifBlank { null }
         val id = f.archiveMessageId ?: return null
         val m = archive.message(id)?.takeIf { it.conversation == f.conversation } ?: return null
         return m.body.replace(Regex("\\s+"), " ").trim().take(max)
@@ -158,7 +205,12 @@ class FollowUps(private val archive: Archive) {
         FollowState.valueOf(r.str("state")), r.long("created"), r.long("updated"),
         r["kind"]?.let { k -> runCatching { FollowKind.valueOf(k) }.getOrNull() } ?: FollowKind.NO_REPLY,
         r["message_ref"],
+        r["place"],
+        r["title"].orEmpty(),
+        r["preview"].orEmpty(),
     )
+
+    private fun oneLine(s: String, max: Int) = s.replace(Regex("\\s+"), " ").trim().filterNot { it.isISOControl() }.take(max)
 
     companion object {
         const val MIN_LEAD_MS = 10_000L
@@ -166,5 +218,9 @@ class FollowUps(private val archive: Archive) {
         const val MAX_OPEN = 100L
         const val MAX_NOTE = 200
         const val KEEP_FINISHED = 50
+        const val MAX_TITLE = 80
+        const val MAX_PREVIEW = 60
+        /** The conversation number stored for reminders on messages outside the archive (archive ids start at 1). */
+        const val OUTSIDE_ARCHIVE = 0L
     }
 }
