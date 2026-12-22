@@ -89,6 +89,10 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
     }
     var translateText by remember { mutableStateOf<String?>(null) }
     var translateActionsFor by remember { mutableStateOf<String?>(null) }
+    // Reminders on single messages (roadmap 7b): the thread is where tapping the reminder brings you back.
+    val reminderPlace = remember(threadId, to) { if (threadId > 0 && to.isNotBlank()) com.victorious.comms.ReminderPlace.SmsThread(threadId, to.trim()) else null }
+    val reminders = rememberPlaceReminders(reminderPlace)
+    var remindFor by remember { mutableStateOf<Pair<com.victorious.comms.MessageRef, String>?>(null) }
     var mmsInitial by remember { mutableStateOf(emptyList<com.victorious.mail.AttachmentData>()) }
     var mmsItems by remember(threadId) { mutableStateOf(emptyList<com.victorious.sms.sms.MmsThreadItem>()) }
     val mmsReader = remember { com.victorious.sms.sms.MmsThreadReader(ctx) }
@@ -178,11 +182,19 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
             items(shown.asReversed(), key = { it.key }) { entry ->
                 val mmsItem = entry.mms
                 if (mmsItem != null) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                    Column(Modifier.fillMaxWidth().clickable { translateActionsFor = if (translateActionsFor == entry.key) null else entry.key }
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
                         horizontalAlignment = if (mmsItem.outgoing) Alignment.End else Alignment.Start) {
                         MmsBubble(mmsItem, mmsReader)
                         val mmsText = mmsItem.parts.filter { it.kind == com.victorious.sms.sms.MmsPartKind.TEXT }.mapNotNull { it.text }.filter { it.isNotBlank() }.joinToString("\n")
                         if (mmsText.isNotBlank()) TextButton(onClick = { translateText = mmsText }) { Text("Translate", color = Cyan, fontSize = 12.sp) }
+                        if (translateActionsFor == entry.key && reminderPlace != null && mmsItem.id > 0) {
+                            TextButton(onClick = {
+                                remindFor = com.victorious.comms.MessageRef.MmsProviderMessage(mmsItem.id) to mmsText.ifBlank { "Picture message" }
+                                translateActionsFor = null
+                            }) { Text("Remind me", color = Cyan, fontSize = 12.sp) }
+                        }
+                        reminders["mms:" + mmsItem.id]?.let { Text("Reminder: " + reminderWhen(it), color = Cyan, fontSize = 12.sp) }
                     }
                     return@items
                 }
@@ -193,9 +205,18 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
                     Text(m.body, color = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.background(CharcoalSurface, RoundedCornerShape(12.dp))
                             .clickable { translateActionsFor = if (translateActionsFor == entry.key) null else entry.key }.padding(10.dp))
-                    if (translateActionsFor == entry.key && m.body.isNotBlank()) {
-                        TextButton(onClick = { translateText = m.body; translateActionsFor = null }) { Text("Translate", color = Cyan, fontSize = 12.sp) }
+                    if (translateActionsFor == entry.key) Row {
+                        if (m.body.isNotBlank()) {
+                            TextButton(onClick = { translateText = m.body; translateActionsFor = null }) { Text("Translate", color = Cyan, fontSize = 12.sp) }
+                        }
+                        // Only rows of the phone's SMS store (positive ids) can be reminded about; pending sends and alias texts cannot.
+                        if (reminderPlace != null && m.id > 0) {
+                            TextButton(onClick = { remindFor = com.victorious.comms.MessageRef.SmsProviderMessage(m.id) to m.body; translateActionsFor = null }) {
+                                Text("Remind me", color = Cyan, fontSize = 12.sp)
+                            }
+                        }
                     }
+                    reminders["sms:" + m.id]?.let { Text("Reminder: " + reminderWhen(it), color = Cyan, fontSize = 12.sp) }
                     m.receipt?.let { receipt ->
                         Text("${receipt.statusLabel(now)} · ${receipt.sim.label}", color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 3.dp), fontSize = 12.sp)
@@ -320,6 +341,10 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
     }
 
     translateText?.let { t -> TranslateDialog(t, draftMode = false, onUse = null, onDismiss = { translateText = null }) }
+    val remind = remindFor
+    if (remind != null && reminderPlace != null) {
+        LiveMessageReminderDialog(remind.first, reminderPlace, to, remind.second, onClose = { remindFor = null }, onSet = { status = it })
+    }
 
     if (showMms) MmsComposeDialog(to, selectedSim, onDismiss = { showMms = false; mmsInitial = emptyList() }, onStatus = { status = it }, initial = mmsInitial)
 
