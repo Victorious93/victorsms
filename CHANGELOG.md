@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (snooze from inside Matrix room and email conversation screens, roadmap 7a follow-up, 22 December 2026)
+
+- The Matrix room screen (main timeline, not a thread view) and the email conversation screen have a Snooze button (shows "Snoozed" while snoozed) that opens the same dialog as the Inbox long-press, using the same inbox key (`mx:<account>:<room>`, `mail:<key>`). A short message confirms the time. Nothing is sent.
+- Not built yet: snooze inside MMS conversation screens.
+- Tests: SmsInboxKeyTest (3) checks the screens and Inbox use the same keys. See the PR for what was run; not tested on a phone.
+
 ### Added (snooze from inside an SMS thread, roadmap 7a follow-up, 22 December 2026)
 
 - The SMS thread screen has a Snooze button (shows "Snoozed" while snoozed) that opens the same dialog as the Inbox long-press, so you no longer need to go back to the Inbox. Nothing is sent.
