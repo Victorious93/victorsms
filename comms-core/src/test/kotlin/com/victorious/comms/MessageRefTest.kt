@@ -8,7 +8,7 @@ import org.junit.Test
 class MessageRefTest {
     @Test fun archiveSmsAndMatrixRoundTrip() {
         for (ref in listOf(
-            MessageRef.ArchiveMessage(7), MessageRef.SmsProviderMessage(123456789012L),
+            MessageRef.ArchiveMessage(7), MessageRef.SmsProviderMessage(123456789012L), MessageRef.MmsProviderMessage(42),
             MessageRef.MatrixEvent("!abc:example.org", "\$ev1:example.org"), MessageRef.MatrixEvent("!room", "\$Zm9vYmFyLV8"),
         )) assertEquals(ref, MessageRef.parse(ref.encode()))
     }
@@ -21,6 +21,8 @@ class MessageRefTest {
     }
 
     @Test fun badIdsAreRefused() {
+        assertEquals("sms and mms rows are told apart", MessageRef.MmsProviderMessage(5), MessageRef.parse("mms:5"))
+        for (text in listOf("mms:0", "mms:", "mms:5x", "Mms:5")) assertNull(text, MessageRef.parse(text))
         for (text in listOf("sms:0", "sms:-1", "sms:", "sms:12a", "sms: 12", "sms:1 2", "sms:+5", "sms:1234567890123456789", "archive:١٢")) {
             assertNull(text, MessageRef.parse(text))
         }
