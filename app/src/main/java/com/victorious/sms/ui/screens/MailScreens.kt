@@ -142,7 +142,10 @@ fun MailThreadScreen(accountId: String, threadKey: String, onReply: (mode: Strin
 
     val acct = remember { repo.storedAccounts().firstOrNull { it.id == accountId } }
     LaunchedEffect(Unit) { msgs.filter { !it.seen }.forEach { m -> repo.db.markSeen(m.accountId, m.folder, m.uid); scope.launch(Dispatchers.IO) { runCatching { repo.account(accountId)?.let { ImapClient(it).setSeen(m.folder, m.uid, true) } } } } }
-    Page(msgs.firstOrNull()?.subject ?: "Email", actions = { TextButton(onClick = onBack) { Text("Back", color = Cyan) } }) {
+    Page(msgs.firstOrNull()?.subject ?: "Email", actions = {
+        SnoozeHeaderButton(mailInboxKey(accountId, threadKey), msgs.firstOrNull()?.subject ?: "Email")
+        TextButton(onClick = onBack) { Text("Back", color = Cyan) }
+    }) {
         Column(Modifier.fillMaxSize()) {
             Text("Account: ${acct?.address ?: accountId} (replies go out from this account)", color = Cyan, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             attachmentStatus?.let { Text(it, color = Cyan, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp)) }

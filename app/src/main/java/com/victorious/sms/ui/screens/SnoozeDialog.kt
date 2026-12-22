@@ -11,6 +11,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,4 +95,31 @@ fun SnoozeDialog(inboxKey: String, title: String, snoozedUntil: Long?, onClose: 
         confirmButton = {},
         dismissButton = { TextButton(onClick = onClose) { Text("Cancel", color = Cyan) } },
     )
+}
+
+/** Inbox key of a Matrix room; the Inbox and the room screen must agree on it so a snooze applies to both. */
+internal fun matrixInboxKey(accountId: String, roomId: String): String = "mx:$accountId:$roomId"
+
+/** Inbox key of an email conversation; same key as `InboxEntry.Mail`. */
+internal fun mailInboxKey(accountId: String, threadKey: String): String =
+    "mail:" + com.victorious.mail.ConversationKey(com.victorious.mail.Transport.EMAIL, accountId, threadKey).encode()
+
+/**
+ * Header button (and its dialog) that snoozes the chat with [inboxKey] from inside its own screen. Same store and dialog as the
+ * Inbox long-press; snoozing only hides and silences the chat, nothing is sent.
+ */
+@Composable
+fun SnoozeHeaderButton(inboxKey: String, title: String) {
+    val ctx = LocalContext.current
+    var show by remember { mutableStateOf(false) }
+    var until by remember { mutableStateOf<Long?>(null) }
+    val rev by SnoozeAlarms.revisions.collectAsState()
+    LaunchedEffect(inboxKey, rev) {
+        until = withContext(Dispatchers.IO) { SnoozeAlarms.active(ctx).firstOrNull { it.key == inboxKey }?.untilMs }
+    }
+    TextButton(onClick = { show = true }) { Text(if (until != null) "Snoozed" else "Snooze", color = Cyan) }
+    if (show) {
+        SnoozeDialog(inboxKey, title, until, onClose = { show = false },
+            onChanged = { android.widget.Toast.makeText(ctx, it, android.widget.Toast.LENGTH_SHORT).show() })
+    }
 }
