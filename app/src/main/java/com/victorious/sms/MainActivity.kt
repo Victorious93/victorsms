@@ -68,6 +68,7 @@ class MainActivity : ComponentActivity() {
                                 val remMsg = intent?.getLongExtra(EXTRA_OPEN_SAVED_MESSAGE, -1L) ?: -1L
                                 nav.navigate(if (remMsg > 0) "saved/" + remConv + "/at/" + remMsg else "saved/" + remConv)
                             }
+                            reminderRoute(intent?.getStringExtra(EXTRA_OPEN_REMINDER_PLACE), matrixReady = ok)?.let { nav.navigate(it) }
                             if (!sharedMedia && (composeTo.isNotEmpty() || composeBody.isNotEmpty())) nav.navigate("sms_new")
                             if (sharedFile) nav.navigate("import/-1")
                             if (sharedMedia) nav.navigate("mail_shared")
@@ -261,6 +262,7 @@ class MainActivity : ComponentActivity() {
                     composable("reminders") {
                         com.victorious.sms.ui.screens.RemindersScreen(
                             onOpen = { conv, msg -> nav.navigate(if (msg != null) "saved/" + conv + "/at/" + msg else "saved/" + conv) },
+                            onOpenPlace = { place -> reminderRoute(place, matrixReady = true)?.let { nav.navigate(it) } },
                             onBack = { nav.popBackStack() },
                         )
                     }
@@ -292,6 +294,18 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN_ROOM_ID = "open_room_id"
         const val EXTRA_OPEN_SAVED_CONVERSATION = "open_saved_conversation"
         const val EXTRA_OPEN_SAVED_MESSAGE = "open_saved_message"
+        /** Set only by VictorSMS's own message reminders from the SMS thread or a Matrix room: a [com.victorious.comms.ReminderPlace]. */
+        const val EXTRA_OPEN_REMINDER_PLACE = "open_reminder_place"
+
+        /**
+         * The screen for a reminder's chat, or null when the stored text is not a valid place (it is parsed strictly) or a Matrix
+         * room is asked for before Matrix is ready.
+         */
+        internal fun reminderRoute(place: String?, matrixReady: Boolean): String? = when (val p = com.victorious.comms.ReminderPlace.parse(place)) {
+            is com.victorious.comms.ReminderPlace.SmsThread -> "sms/" + p.threadId + "/" + Uri.encode(p.address)
+            is com.victorious.comms.ReminderPlace.MatrixRoom -> if (matrixReady) "room/" + Uri.encode(p.accountId) + "/" + Uri.encode(p.roomId) else null
+            null -> null
+        }
         const val EXTRA_COMPOSE_BODY = "compose_body"
     }
 }
