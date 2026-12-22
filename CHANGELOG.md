@@ -9,6 +9,12 @@
 - Only reminds; nothing is sent. Refused while the saved conversations are locked.
 - Tests: LiveMessageRemindersTest (5), ReminderPlaceTest (2), MessageRefTest (extended), LiveMessageRemindersAndroidTest (4, Robolectric). comms-core suite run locally (276 tests, 0 failures); the app module was not built locally (Google Maven unreachable), CI builds and tests it. Not tested on a phone.
 
+### Changed (saved persona names hidden from file names, roadmap 6 at-rest protection, 22 December 2026)
+
+- Saved personas are now stored as random-named files whose encrypted content holds both the name and the text, so the file names in app storage no longer reveal a persona's name. Copies saved by older versions (files named after the persona) are moved to the new form the first time the persona list is used: the new file is written, read back and compared, and only then is the old file removed. An older copy that cannot be read is left as it is and stays in the list so it can be deleted. Nothing changes on screen.
+- A new-form file that cannot be decrypted (for example after a Keystore reset) is skipped and left on disk untouched.
+- Tests: PersonaStoreTest (+5). Not compiled or run locally (this session cannot reach Google's Maven repository); CI is the first run. Not tested on a phone.
+
 ### Added (message reference parser for reminders, roadmap 7b groundwork, 22 December 2026)
 
 - `MessageRef` (comms-core) reads a reminder's `message_ref` strictly: `archive:<id>` (the existing form), `sms:<provider id>` and `matrix:<room id>|<event id>`. Anything else (unknown prefix, zero or negative id, spaces or control characters, a missing half, over 512 characters) reads as no reference. It is not used by any screen yet, so nothing visible changes and existing reminders behave as before.
