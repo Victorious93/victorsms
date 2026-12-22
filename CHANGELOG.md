@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (message reference parser for reminders, roadmap 7b groundwork, 22 December 2026)
+
+- `MessageRef` (comms-core) reads a reminder's `message_ref` strictly: `archive:<id>` (the existing form), `sms:<provider id>` and `matrix:<room id>|<event id>`. Anything else (unknown prefix, zero or negative id, spaces or control characters, a missing half, over 512 characters) reads as no reference. It is not used by any screen yet, so nothing visible changes and existing reminders behave as before.
+- Not built yet: reminders from SMS thread, MMS and Matrix screens (they need the stored reference to be written and read).
+- Tests: MessageRefTest (4). comms-core suite run locally (269 tests, 0 failures). The app module was not built (no Android SDK in that session); not tested on a phone.
+
 ### Added (snooze from inside Matrix room and email conversation screens, roadmap 7a follow-up, 22 December 2026)
 
 - The Matrix room screen (main timeline, not a thread view) and the email conversation screen have a Snooze button (shows "Snoozed" while snoozed) that opens the same dialog as the Inbox long-press, using the same inbox key (`mx:<account>:<room>`, `mail:<key>`). A short message confirms the time. Nothing is sent.
