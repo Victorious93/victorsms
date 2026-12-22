@@ -10,11 +10,15 @@ import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.nio.file.FileAlreadyExistsException
+import java.util.UUID
 import java.util.zip.ZipInputStream
 
 /**
  * Active persona text lives in app-private `persona.txt` (unchanged for Drafter and other
- * readers of [text]). Named copies live under `files/personas/` as Base64url-named files.
+ * readers of [text]). Named copies live under `files/personas/` as `<random>.p` files whose
+ * encrypted content holds both the label and the text, so file names reveal no label.
+ * Copies saved by older versions (Base64url-named `.txt` files, label readable from the name)
+ * are moved to the new form on first use and kept as they are if they cannot be read.
  *
  * Switch safety: before replacing the active file, if the current text is non-blank and is not
  * already identical to any saved persona, it is written to a fresh autosave slot.
@@ -71,23 +75,18 @@ class PersonaStore(private val context: Context) {
     /** Saves the current active persona under [name], overwriting any prior save with that label. */
     fun saveAs(name: String) {
         val label = validateName(name)
-        writeSaved(label, text())
+        val content = text()
+        synchronized(LIBRARY_LOCK) { writeSaved(label, content) }
     }
 
     /** Saved persona labels, sorted case-insensitively. Does not invent an entry for `persona.txt`. */
-    fun listSaved(): List<String> {
-        if (!libraryDir.isDirectory) return emptyList()
-        return libraryDir.listFiles()
-            ?.mapNotNull { decodeName(it.name) }
-            ?.sortedWith(String.CASE_INSENSITIVE_ORDER)
-            ?: emptyList()
+    fun listSaved(): List<String> = synchronized(LIBRARY_LOCK) {
+        entries().map { it.label }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
     }
 
     /** True when some saved persona already has exactly this content. */
-    fun isContentAlreadySaved(content: String): Boolean {
-        if (!libraryDir.isDirectory) return false
-        return libraryDir.listFiles()?.filter { it.isFile && !it.name.startsWith(".") }
-            ?.any { runCatching { pf.readText(it, AtRest.Purpose.PERSONA_LIBRARY) }.getOrNull() == content } == true
+    fun isContentAlreadySaved(content: String): Boolean = synchronized(LIBRARY_LOCK) {
+        entries().any { runCatching { it.text() }.getOrNull() == content }
     }
 
     /**
@@ -96,28 +95,32 @@ class PersonaStore(private val context: Context) {
      */
     fun switchTo(name: String): SwitchResult {
         val label = validateName(name)
-        val target = readSaved(label) ?: throw IllegalArgumentException("No saved persona with that name")
-        val active = text()
-        var autosavedAs: String? = null
-        if (active.isNotBlank() && !isContentAlreadySaved(active)) {
-            autosavedAs = preserveBeforeSwitch(label, active)
+        return synchronized(LIBRARY_LOCK) {
+            val target = readSaved(label) ?: throw IllegalArgumentException("No saved persona with that name")
+            val active = text()
+            var autosavedAs: String? = null
+            if (active.isNotBlank() && entries().none { runCatching { it.text() }.getOrNull() == active }) {
+                autosavedAs = preserveBeforeSwitch(label, active)
+            }
+            pf.writeText(file, AtRest.Purpose.PERSONA, target.takeLast(max))
+            SwitchResult(autosavedAs)
         }
-        pf.writeText(file, AtRest.Purpose.PERSONA, target.takeLast(max))
-        return SwitchResult(autosavedAs)
     }
 
     /** Removes a named saved persona. Does not change the active `persona.txt`. */
     fun deleteSaved(name: String) {
         val label = validateName(name)
-        val f = libraryFile(label)
-        if (!f.isFile) throw IllegalArgumentException("No saved persona with that name")
-        f.delete()
+        synchronized(LIBRARY_LOCK) {
+            val found = entries().filter { it.label == label }
+            if (found.isEmpty()) throw IllegalArgumentException("No saved persona with that name")
+            found.forEach { it.file.delete() }
+        }
     }
 
     /** Test/helper: read one saved persona, or null when missing. */
     fun savedText(name: String): String? {
         val label = validateName(name)
-        return readSaved(label)
+        return synchronized(LIBRARY_LOCK) { readSaved(label) }
     }
 
     private fun displayName(uri: Uri): String = runCatching {
@@ -126,41 +129,120 @@ class PersonaStore(private val context: Context) {
         }
     }.getOrNull() ?: uri.lastPathSegment.orEmpty()
 
-    private fun readSaved(label: String): String? {
-        val f = libraryFile(label)
-        if (!f.isFile) return null
-        return runCatching { pf.readText(f, AtRest.Purpose.PERSONA_LIBRARY) }.getOrNull()
+    /** One saved copy: a new-form `.p` file (label read from its content) or an older `.txt` file that could not be moved yet. */
+    private inner class Entry(val file: File, val label: String, private val cached: String?) {
+        fun text(): String? = cached ?: pf.readText(file, AtRest.Purpose.PERSONA_LIBRARY)
     }
 
+    /**
+     * Every saved copy, after moving older Base64url-named files to the new form.
+     * A new-form file that cannot be decrypted (for example after a Keystore reset) is skipped and left on disk untouched.
+     */
+    private fun entries(): List<Entry> {
+        migrateLegacy()
+        val files = libraryDir.listFiles()?.filter { it.isFile && !it.name.startsWith(".") } ?: return emptyList()
+        val out = ArrayList<Entry>()
+        for (f in files) {
+            if (f.name.endsWith(NEW_SUFFIX)) {
+                val record = runCatching { pf.readText(f, AtRest.Purpose.PERSONA_LIBRARY) }.getOrNull()?.let(::parseRecord) ?: continue
+                out += Entry(f, record.first, record.second)
+            } else {
+                // An older copy that could not be moved (unreadable now): still listed so the owner can delete it.
+                val label = decodeName(f.name) ?: continue
+                out += Entry(f, label, null)
+            }
+        }
+        return out.sortedBy { !it.file.name.endsWith(NEW_SUFFIX) } // a new-form copy wins over an unmoved older one
+    }
+
+    /**
+     * Moves each older `<base64url(label)>.txt` copy to a random-named `.p` file: write the new file, read it back and
+     * compare, then delete the old one. A copy that cannot be read, or whose label already has a new-form copy, is left as it is.
+     */
+    private fun migrateLegacy() {
+        val legacy = libraryDir.listFiles()?.filter { it.isFile && it.name.endsWith(LEGACY_SUFFIX) && !it.name.startsWith(".") } ?: return
+        if (legacy.isEmpty()) return
+        val newLabels = libraryDir.listFiles()?.filter { it.isFile && it.name.endsWith(NEW_SUFFIX) }
+            ?.mapNotNull { f -> runCatching { pf.readText(f, AtRest.Purpose.PERSONA_LIBRARY) }.getOrNull()?.let(::parseRecord)?.first }
+            ?.toMutableSet() ?: mutableSetOf()
+        for (old in legacy) {
+            val label = decodeName(old.name)?.let { runCatching { validateName(it) }.getOrNull() } ?: continue
+            if (label in newLabels) continue
+            val content = runCatching { pf.readText(old, AtRest.Purpose.PERSONA_LIBRARY) }.getOrNull() ?: continue
+            val moved = runCatching { createNew(label, content) }.getOrNull() ?: continue
+            val check = runCatching { pf.readText(moved, AtRest.Purpose.PERSONA_LIBRARY) }.getOrNull()?.let(::parseRecord)
+            if (check == label to content.takeLast(max)) {
+                old.delete()
+                newLabels += label
+            } else {
+                moved.delete()
+            }
+        }
+    }
+
+    private fun readSaved(label: String): String? =
+        entries().firstOrNull { it.label == label }?.let { runCatching { it.text() }.getOrNull() }
+
+    /** Overwrites the copy with this label in place, or creates a new random-named file for it. Older duplicates are removed. */
     private fun writeSaved(label: String, content: String) {
+        val existing = entries().filter { it.label == label }
+        val keep = existing.firstOrNull { it.file.name.endsWith(NEW_SUFFIX) }
+        if (keep != null) {
+            pf.writeText(keep.file, AtRest.Purpose.PERSONA_LIBRARY, record(label, content.takeLast(max)))
+        } else {
+            createNew(label, content)
+        }
+        existing.filter { it.file != keep?.file }.forEach { it.file.delete() }
+    }
+
+    /** Writes a new random-named file; never truncates an existing one. */
+    private fun createNew(label: String, content: String): File {
         libraryDir.mkdirs()
-        pf.writeText(libraryFile(label), AtRest.Purpose.PERSONA_LIBRARY, content.takeLast(max))
+        val data = record(label, content.takeLast(max)).toByteArray(Charsets.UTF_8)
+        repeat(8) {
+            val f = File(libraryDir, UUID.randomUUID().toString().replace("-", "") + NEW_SUFFIX)
+            try {
+                pf.writeNew(f, AtRest.Purpose.PERSONA_LIBRARY, data)
+                return f
+            } catch (_: FileAlreadyExistsException) {
+                // Practically impossible with a random name; try another.
+            }
+        }
+        throw IOException("Could not create a saved persona file.")
     }
 
     private fun preserveBeforeSwitch(target: String, content: String): String {
-        libraryDir.mkdirs()
+        val taken = entries().map { it.label }.toSet()
         val first = if (target == AUTOSAVE_NAME) AUTOSAVE_PREVIOUS_NAME else AUTOSAVE_NAME
-        val bytes = content.takeLast(max).toByteArray(Charsets.UTF_8)
         for (number in 1..1000) {
             val label = if (number == 1) first else "$AUTOSAVE_NAME ($number)"
-            if (label == target) continue
-            try {
-                // Check and create in one filesystem operation, never truncate an occupied slot.
-                pf.writeNew(libraryFile(label), AtRest.Purpose.PERSONA_LIBRARY, bytes)
-                return label
-            } catch (_: FileAlreadyExistsException) {
-                // Preserve it and try another label. Other I/O failures stop the switch.
-            }
+            if (label == target || label in taken) continue // never replace an occupied slot
+            createNew(label, content)
+            return label
         }
         throw IOException("No unused autosave slot. Delete an old copy before switching.")
     }
-
-    private fun libraryFile(label: String): File = File(libraryDir, encodeName(label))
 
     companion object {
         const val AUTOSAVE_NAME = "Autosaved before switch"
         const val AUTOSAVE_PREVIOUS_NAME = "Autosaved before switch (previous)"
         private const val NAME_MAX = 64
+        private const val NEW_SUFFIX = ".p"
+        private const val LEGACY_SUFFIX = ".txt"
+
+        /** One lock for every PersonaStore instance, so a check for a free label and the write that follows cannot interleave. */
+        private val LIBRARY_LOCK = Any()
+
+        internal fun record(label: String, text: String): String =
+            JSONObject().put("v", 1).put("label", label).put("text", text).toString()
+
+        /** Reads a new-form record; null when it is not one (wrong version, missing or invalid label). */
+        internal fun parseRecord(raw: String): Pair<String, String>? = runCatching {
+            val o = JSONObject(raw)
+            if (o.optInt("v") != 1) return@runCatching null
+            val label = validateName(o.getString("label"))
+            label to o.getString("text")
+        }.getOrNull()
 
         /**
          * Rejects blank names, path separators, `..`, control characters, and overly long labels.
