@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed (docs: snooze and MMS, roadmap 7a, 22 December 2026)
+
+- The roadmap and architecture notes said snooze was "not yet inside MMS screens". VictorSMS has no separate MMS screen: picture messages show inside the SMS thread, which already has the Snooze button (22 December 2026), and snoozing the thread also silences its MMS alerts. Alias (Twilio) chats can be snoozed from the Inbox only. Docs only; no code changed.
+
 ### Added (reminders on texts, MMS and Matrix messages, roadmap 7b, 22 December 2026)
 
 - In an SMS thread, tap a text or an MMS and choose Remind me; in a Matrix room or thread, tap a message and choose Remind me. Same times as saved conversations (In 1 hour, Tonight 6 PM, Tomorrow 8 AM, Next week, Pick a time). The message then shows "Reminder: <time>". At that time a notification names the chat, shows up to 60 characters of the message off the lock screen only, and opens the SMS thread or the Matrix room. The Reminders list shows them too, marked text or Matrix.
