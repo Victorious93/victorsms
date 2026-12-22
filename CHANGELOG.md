@@ -8,6 +8,7 @@
 - Archive schema v9: followups gains place, title and preview (additive, safe to repeat). `MessageRef` gains `mms:<id>`; new `ReminderPlace` (comms-core) reads the stored chat strictly.
 - Only reminds; nothing is sent. Refused while the saved conversations are locked.
 - Tests: LiveMessageRemindersTest (5), ReminderPlaceTest (2), MessageRefTest (extended), LiveMessageRemindersAndroidTest (4, Robolectric). comms-core suite run locally (276 tests, 0 failures); the app module was not built locally (Google Maven unreachable), CI builds and tests it. Not tested on a phone.
+
 ### Changed (saved persona names hidden from file names, roadmap 6 at-rest protection, 22 December 2026)
 
 - Saved personas are now stored as random-named files whose encrypted content holds both the name and the text, so the file names in app storage no longer reveal a persona's name. Copies saved by older versions (files named after the persona) are moved to the new form the first time the persona list is used: the new file is written, read back and compared, and only then is the old file removed. An older copy that cannot be read is left as it is and stays in the list so it can be deleted. Nothing changes on screen.
