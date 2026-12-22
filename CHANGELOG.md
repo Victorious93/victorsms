@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (snooze from inside an SMS thread, roadmap 7a follow-up, 22 December 2026)
+
+- The SMS thread screen has a Snooze button (shows "Snoozed" while snoozed) that opens the same dialog as the Inbox long-press, so you no longer need to go back to the Inbox. Nothing is sent.
+- Not built yet: snooze entries inside MMS, mail and Matrix conversation screens.
+- Tests: SmsInboxKeyTest (1) checks the thread and Inbox use the same key. Not compiled or run locally (no JDK 17 in the build environment); not tested on a phone.
+
 ### Added (Matrix threads and Unread Threads, roadmap 7c, 21 December 2026)
 
 - Thread replies no longer crowd the main chat. A message that started a thread shows "n replies" (marked "· new" when someone replied since you last opened it) and opens the thread, where you can read and reply.
