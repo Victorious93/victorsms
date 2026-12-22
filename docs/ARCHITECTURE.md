@@ -913,6 +913,7 @@ Status: built for saved conversations and JVM-tested (MessageRemindersTest 8, Me
 - Reminders screen: Inbox menu, Reminders. Lists upcoming and fired reminders and earlier ones, of both kinds, with Cancel (waiting) or Dismiss (fired). Tapping a row opens the conversation, scrolled to the message when it is still saved. If the archive is locked or unavailable, the screen says so and changes nothing.
 - Only reminds: nothing is sent, drafted or replied to. No new permission. Nothing about reminders is logged.
 - Not built in this step: reminders on messages in the SMS thread screen, MMS views and Matrix rooms (messages not saved in the archive would need their provider or event id stored), and a Reminders entry in Settings.
+- Groundwork (22 December 2026): `MessageRef` in comms-core parses `archive:<id>`, `sms:<provider id>` and `matrix:<room id>|<event id>` strictly (MessageRefTest 4). No screen or table uses the SMS and Matrix forms yet; JVM-tested only.
 
 
 ## Chat snooze (roadmap 7a, 21 December 2026)
