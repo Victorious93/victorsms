@@ -38,7 +38,7 @@ object Timestamps {
     data class Parsed(val ms: Long, val precisionMs: Long, val zoneAssumed: Boolean)
 
     private val DATE_TIME = Regex(
-        """^(\d{1,4})[/.\-](\d{1,2})[/.\-](\d{1,4})(?:,?\s+|T)(\d{1,2}):(\d{2})(?::(\d{2}))?(?:[.,](\d{1,3}))?\s*([AaPp]\.?[Mm]\.?)?\s*(Z|[+-]\d{2}:?\d{2})?$""",
+        """^(\d{1,4})[/.\-](\d{1,2})[/.\-](\d{1,4})(?:,?\s+|T)(\d{1,2}):(\d{2})(?::(\d{2}))?(?:[.,](\d{1,3}))?\s*([AaPp]\.?\s?[Mm]\.?)?\s*(Z|[+-]\d{2}:?\d{2})?$""",
     )
     private val DATE_ONLY = Regex("""^(\d{4})-(\d{2})-(\d{2})$""")
     private val DATE_PREFIX = Regex("""^(\d{1,4})[/.\-](\d{1,2})[/.\-](\d{1,4})""")
@@ -426,8 +426,8 @@ class SmsBackupXmlImporter : Importer {
  * `[31/12/2023, 21:41:05] Name: text`) and pasted conversations that use the same shape.
  */
 open class ChatLogImporter(override val id: String, override val label: String, private val provider: String, private val baseScore: Int) : Importer {
-    private val android = Regex("""^[‎‏]*(\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s?[AaPp]\.?[Mm]\.?)?)\s+-\s+(.*)$""")
-    private val ios = Regex("""^[‎‏]*\[(\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s?[AaPp]\.?[Mm]\.?)?)]\s+(.*)$""")
+    private val android = Regex("""^[‎‏]*(\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?(?:[\s\u00A0\u202F]?[AaPp]\.?[\s\u00A0\u202F]?[Mm]\.?)?)\s+-\s+(.*)$""")
+    private val ios = Regex("""^[‎‏]*\[(\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?(?:[\s\u00A0\u202F]?[AaPp]\.?[\s\u00A0\u202F]?[Mm]\.?)?)]\s+(.*)$""")
     private val iso = Regex("""^[‎‏]*\[?(\d{4}-\d{2}-\d{2})[ T](\d{1,2}:\d{2}(?::\d{2})?)]?\s+-?\s*(.*)$""")
     private val attached = Regex("""<attached:\s*([^>]+)>""")
     // A phrase can belong to a system notice or to an actual display name.

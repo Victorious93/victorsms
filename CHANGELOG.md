@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed (WhatsApp exports with a special space before AM/PM, 22 December 2026)
+
+- A WhatsApp "Export chat" file whose times read `9:41 PM` with a narrow no-break space (U+202F) or a no-break space (U+00A0) before AM/PM, or with a dotted meridiem such as `9:41 p. m.` (Spanish), was not recognised as a chat log at all, so the import wizard could not read it. The header patterns in `ChatLogImporter` and the timestamp pattern in `Timestamps` now accept those spacings. [Likely] newer phones produce the narrow no-break space; no real export was checked, only synthetic lines. Plain `9:41 PM` and 24-hour times behave as before.
+- Tests: `WhatsAppTimeSpacingTest` (5, synthetic). The `comms-core` and `mail-core` suites were run locally (368 tests, 0 failures; the new tests failed before the change). The app module was not built locally (Google Maven unreachable); CI builds it. Not tried on a phone or with a real export.
+
 ### Fixed (docs: snooze and MMS, roadmap 7a, 22 December 2026)
 
 - The roadmap and architecture notes said snooze was "not yet inside MMS screens". VictorSMS has no separate MMS screen: picture messages show inside the SMS thread, which already has the Snooze button (22 December 2026), and snoozing the thread also silences its MMS alerts. Alias (Twilio) chats can be snoozed from the Inbox only. Docs only; no code changed.
