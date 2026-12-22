@@ -348,6 +348,11 @@ fun RoomScreen(
     var actionsFor by remember(roomId) { mutableStateOf<String?>(null) }
     var replyingTo by remember(roomId) { mutableStateOf<com.victorious.sms.matrix.UiMessage?>(null) }
     var translateText by remember(roomId) { mutableStateOf<String?>(null) }
+    // Reminders on single messages (roadmap 7b). Tapping one opens this room's main timeline.
+    val reminderPlace = remember(accountId, roomId) { com.victorious.comms.ReminderPlace.MatrixRoom(accountId, roomId) }
+    val reminders = rememberPlaceReminders(reminderPlace)
+    var remindFor by remember(roomId) { mutableStateOf<com.victorious.sms.matrix.UiMessage?>(null) }
+    var reminderNote by remember(roomId) { mutableStateOf<String?>(null) }
     val shares = remember { com.victorious.sms.matrix.ReadPrivacy.shares(ctx) }
     // While this chat is on screen it never alerts, and its alert (if any) is cleared.
     DisposableEffect(accountId, roomId) {
@@ -476,6 +481,10 @@ fun RoomScreen(
                                 Text("Reply in thread", color = Cyan)
                             }
                             if (m.body.isNotBlank()) TextButton(onClick = { translateText = m.body; actionsFor = null }) { Text("Translate", color = Cyan) }
+                            if (m.eventId != null) TextButton(onClick = { remindFor = m; actionsFor = null }) { Text("Remind me", color = Cyan) }
+                        }
+                        m.eventId?.let { ev -> reminders["matrix:$roomId|$ev"] }?.let {
+                            Text("Reminder: " + reminderWhen(it), color = Cyan, fontSize = 11.sp)
                         }
                     }
                 }
@@ -486,6 +495,7 @@ fun RoomScreen(
                 VoiceTarget.Matrix(room?.displayName() ?: roomId) { bytes -> model.sendAudio(ctx.cacheDir, bytes) },
             ) { draft = it }
             typingLine?.let { Text(it, fontSize = 11.sp, color = Cyan, modifier = Modifier.padding(horizontal = 16.dp)) }
+            reminderNote?.let { Text(it, fontSize = 11.sp, color = Magenta, modifier = Modifier.padding(horizontal = 16.dp)) }
             replyingTo?.let { r ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -516,6 +526,14 @@ fun RoomScreen(
         }
     }
     translateText?.let { t -> TranslateDialog(t, draftMode = false, onUse = null, onDismiss = { translateText = null }) }
+    remindFor?.let { m ->
+        val ev = m.eventId
+        if (ev != null) LiveMessageReminderDialog(
+            com.victorious.comms.MessageRef.MatrixEvent(roomId, ev), reminderPlace, room?.displayName() ?: roomId,
+            m.body.ifBlank { if (m.image != null) "Photo" else if (m.audio != null) "Audio" else "" },
+            onClose = { remindFor = null }, onSet = { reminderNote = it },
+        )
+    }
 }
 
 @Composable
