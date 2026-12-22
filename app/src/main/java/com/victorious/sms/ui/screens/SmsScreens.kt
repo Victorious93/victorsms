@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +56,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
+/** Inbox key of an SMS thread; the Inbox and the thread screen must agree on it so a snooze applies to both. */
+internal fun smsInboxKey(threadId: Long): String = "sms:$threadId"
+
 /** One SMS thread (threadId >= 0) or a new message to [address] (threadId < 0). */
 @Composable
 fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", onBack: () -> Unit) {
@@ -74,6 +78,15 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
     var selectedSim by remember(to) { mutableStateOf(subscriptions.preferred(to)) }
     var status by remember { mutableStateOf<String?>(null) }
     var showMms by remember { mutableStateOf(false) }
+    // Snooze from inside the thread (roadmap 7a): same inbox key and dialog as the Inbox long-press.
+    var showSnooze by remember { mutableStateOf(false) }
+    var snoozedUntil by remember { mutableStateOf<Long?>(null) }
+    val snoozeRev by com.victorious.sms.sms.SnoozeAlarms.revisions.collectAsState()
+    LaunchedEffect(threadId, snoozeRev) {
+        snoozedUntil = if (threadId < 0) null else withContext(Dispatchers.IO) {
+            com.victorious.sms.sms.SnoozeAlarms.active(ctx).firstOrNull { it.key == smsInboxKey(threadId) }?.untilMs
+        }
+    }
     var translateText by remember { mutableStateOf<String?>(null) }
     var translateActionsFor by remember { mutableStateOf<String?>(null) }
     var mmsInitial by remember { mutableStateOf(emptyList<com.victorious.mail.AttachmentData>()) }
@@ -148,7 +161,13 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
                     status = "Blocked $to. Manage in Settings → Blocking & spam."
                 }) { Text("Block", color = Magenta) }
             }
+            if (threadId >= 0) {
+                TextButton(onClick = { showSnooze = true }) { Text(if (snoozedUntil != null) "Snoozed" else "Snooze", color = Cyan) }
+            }
             TextButton(onClick = onBack) { Text("Back", color = Cyan) }
+        }
+        if (showSnooze && threadId >= 0) {
+            SnoozeDialog(smsInboxKey(threadId), to, snoozedUntil, onClose = { showSnooze = false }, onChanged = { status = it })
         }
         if (threadId < 0) {
             OutlinedTextField(to, { to = it; requestKey = UUID.randomUUID().toString() },
