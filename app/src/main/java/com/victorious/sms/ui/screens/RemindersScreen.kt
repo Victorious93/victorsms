@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +43,8 @@ import androidx.compose.ui.unit.sp
 import com.victorious.comms.FollowKind
 import com.victorious.comms.FollowState
 import com.victorious.comms.FollowUp
+import com.victorious.comms.MessageRef
+import com.victorious.comms.ReminderPlace
 import com.victorious.comms.StoredMessage
 import com.victorious.sms.archive.ArchiveRuntime
 import com.victorious.sms.sms.FollowUpReminders
@@ -92,16 +95,27 @@ fun SavedMessageRow(conversation: Long, m: StoredMessage, focus: Boolean, onFocu
         Text(m.body, color = MaterialTheme.colorScheme.onBackground)
         note?.let { Text(it, color = Cyan, fontSize = 12.sp) }
     }
-    if (ask) MessageReminderDialog(conversation, m.id, onClose = { ask = false }, onSet = { text -> note = text; onChanged() })
+    if (ask) {
+        val ctx = LocalContext.current
+        MessageReminderDialog(
+            setAt = { dueAt -> FollowUpReminders.addAtTime(ctx, conversation, m.id, dueAt) },
+            onClose = { ask = false },
+            onSet = { text -> note = text; onChanged() },
+        )
+    }
 }
 
+/**
+ * "Remind me about this message at…" with quick choices and a date/time picker. [setAt] stores the reminder (it runs off the main
+ * thread and may throw; its message is shown). Used by saved conversations, the SMS thread and Matrix rooms (roadmap 7b).
+ */
 @Composable
-private fun MessageReminderDialog(conversation: Long, messageId: Long, onClose: () -> Unit, onSet: (String) -> Unit) {
+internal fun MessageReminderDialog(setAt: (Long) -> FollowUp, onClose: () -> Unit, onSet: (String) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var error by remember { mutableStateOf<String?>(null) }
     fun set(dueAt: Long) = scope.launch {
-        val r = withContext(Dispatchers.IO) { runCatching { FollowUpReminders.addAtTime(ctx, conversation, messageId, dueAt) } }
+        val r = withContext(Dispatchers.IO) { runCatching { setAt(dueAt) } }
         r.fold({ onSet("Reminder set for " + reminderWhen(it.dueAt) + "."); onClose() }, { error = it.message ?: "The reminder could not be set." })
     }
     fun pick() {
@@ -133,11 +147,43 @@ private fun MessageReminderDialog(conversation: Long, messageId: Long, onClose: 
     )
 }
 
+/**
+ * Open reminders of one SMS thread or Matrix room, as message reference (`sms:12`, `matrix:!r|$e`) to the earliest due time.
+ * Refreshed when reminders change; empty for a null [place] or while the saved conversations are locked.
+ */
+@Composable
+internal fun rememberPlaceReminders(place: ReminderPlace?): Map<String, Long> {
+    val ctx = LocalContext.current
+    val rev by FollowUpReminders.revisions.collectAsState()
+    var map by remember(place) { mutableStateOf(emptyMap<String, Long>()) }
+    LaunchedEffect(place, rev) {
+        map = if (place == null) emptyMap() else withContext(Dispatchers.IO) {
+            runCatching { reminderMarks(FollowUpReminders.openForPlace(ctx, place)) }.getOrDefault(emptyMap())
+        }
+    }
+    return map
+}
+
+/** Message reference to the earliest due time among [open] reminders (pure, for tests). */
+internal fun reminderMarks(open: List<FollowUp>): Map<String, Long> =
+    open.mapNotNull { f -> f.messageRef?.let { it to f.dueAt } }.groupBy({ it.first }, { it.second }).mapValues { (_, v) -> v.min() }
+
+/** The "Remind me" dialog for a message in an SMS thread or a Matrix room. */
+@Composable
+internal fun LiveMessageReminderDialog(ref: MessageRef, place: ReminderPlace, title: String, preview: String, onClose: () -> Unit, onSet: (String) -> Unit) {
+    val ctx = LocalContext.current
+    MessageReminderDialog(
+        setAt = { dueAt -> FollowUpReminders.addForLiveMessage(ctx, ref, place, title, preview, dueAt) },
+        onClose = onClose,
+        onSet = onSet,
+    )
+}
+
 private data class ReminderRow(val f: FollowUp, val title: String, val snippet: String?, val present: Boolean)
 
 /** All reminders: upcoming and fired, both "if nobody replied" and message reminders, with Cancel / Dismiss. Read-only otherwise. */
 @Composable
-fun RemindersScreen(onOpen: (Long, Long?) -> Unit, onBack: () -> Unit) {
+fun RemindersScreen(onOpen: (Long, Long?) -> Unit, onOpenPlace: (String) -> Unit = {}, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var rev by remember { mutableIntStateOf(0) }
@@ -150,7 +196,8 @@ fun RemindersScreen(onOpen: (Long, Long?) -> Unit, onBack: () -> Unit) {
                 val a = ArchiveRuntime.get(ctx).archive
                 val fu = com.victorious.comms.FollowUps(a)
                 fu.list(200).map { f ->
-                    ReminderRow(f, a.conversation(f.conversation)?.title.orEmpty(), if (f.kind == FollowKind.AT_TIME) fu.snippet(f) else null, fu.messagePresent(f))
+                    val title = if (f.outsideArchive) f.title else a.conversation(f.conversation)?.title.orEmpty()
+                    ReminderRow(f, title, if (f.kind == FollowKind.AT_TIME) fu.snippet(f) else null, fu.messagePresent(f))
                 }
             }
         }
@@ -168,15 +215,15 @@ fun RemindersScreen(onOpen: (Long, Long?) -> Unit, onBack: () -> Unit) {
         val list = rows
         when {
             list == null -> Text("Loading…", color = body)
-            list.isEmpty() && problem == null -> Text("No reminders. Long-press a message in a saved conversation to be reminded about it, or set a follow-up reminder on the conversation.", color = body, modifier = Modifier.padding(top = 8.dp))
+            list.isEmpty() && problem == null -> Text("No reminders. Tap a text or a Matrix message and choose Remind me, long-press a message in a saved conversation, or set a follow-up reminder on a conversation.", color = body, modifier = Modifier.padding(top = 8.dp))
             else -> {
                 val upcoming = list.filter { it.f.state.open }
                 val finished = list.filter { !it.f.state.open }
                 LazyColumn {
                     if (upcoming.isNotEmpty()) item { Text("Upcoming and fired", color = Magenta, modifier = Modifier.padding(top = 8.dp)) }
-                    items(upcoming, key = { it.f.uid }) { r -> ReminderItem(r, body, onOpen) { finish(r.f.uid) } }
+                    items(upcoming, key = { it.f.uid }) { r -> ReminderItem(r, body, onOpen, onOpenPlace) { finish(r.f.uid) } }
                     if (finished.isNotEmpty()) item { Text("Earlier", color = Magenta, modifier = Modifier.padding(top = 12.dp)) }
-                    items(finished, key = { it.f.uid }) { r -> ReminderItem(r, body, onOpen, null) }
+                    items(finished, key = { it.f.uid }) { r -> ReminderItem(r, body, onOpen, onOpenPlace, null) }
                 }
             }
         }
@@ -184,14 +231,28 @@ fun RemindersScreen(onOpen: (Long, Long?) -> Unit, onBack: () -> Unit) {
 }
 
 @Composable
-private fun ReminderItem(r: ReminderRow, body: androidx.compose.ui.graphics.Color, onOpen: (Long, Long?) -> Unit, onFinish: (() -> Unit)?) {
+private fun ReminderItem(
+    r: ReminderRow,
+    body: androidx.compose.ui.graphics.Color,
+    onOpen: (Long, Long?) -> Unit,
+    onOpenPlace: (String) -> Unit,
+    onFinish: (() -> Unit)?,
+) {
     val f = r.f
     Column(
         Modifier.fillMaxWidth().padding(vertical = 4.dp).background(CharcoalSurface, RoundedCornerShape(8.dp))
-            .clickable { onOpen(f.conversation, if (r.present) f.archiveMessageId else null) }.padding(8.dp),
+            .clickable {
+                val place = f.place
+                if (place != null) onOpenPlace(place) else onOpen(f.conversation, if (r.present) f.archiveMessageId else null)
+            }.padding(8.dp),
     ) {
         Text(r.title.ifBlank { "Conversation" }, color = Cyan, fontWeight = FontWeight.SemiBold)
-        val kind = if (f.kind == FollowKind.AT_TIME) "Message reminder" else "Follow-up reminder (if nobody replied)"
+        val kind = when {
+            f.kind != FollowKind.AT_TIME -> "Follow-up reminder (if nobody replied)"
+            f.place?.startsWith("matrixroom:") == true -> "Message reminder · Matrix"
+            f.outsideArchive -> "Message reminder · text"
+            else -> "Message reminder"
+        }
         val state = when (f.state) {
             FollowState.WAITING -> "set for " + reminderWhen(f.dueAt)
             FollowState.NOTIFIED -> "reminded " + reminderWhen(f.updated)

@@ -14,7 +14,7 @@ package com.victorious.comms
  *    unapproved bot text.
  */
 object Schema {
-    const val VERSION = 8
+    const val VERSION = 9
 
     fun migrate(db: SqlDb) {
         val current = db.one("PRAGMA user_version")?.get("user_version")?.toIntOrNull() ?: 0
@@ -33,6 +33,7 @@ object Schema {
         if (current < 6) db.tx { v6().forEach(db::exec); db.exec("PRAGMA user_version = 6") }
         if (current < 7) db.tx { migrateV7(db); db.exec("PRAGMA user_version = 7") }
         if (current < 8) db.tx { v8().forEach(db::exec); db.exec("PRAGMA user_version = 8") }
+        if (current < 9) db.tx { migrateV9(db); db.exec("PRAGMA user_version = 9") }
     }
 
     /**
@@ -251,4 +252,24 @@ object Schema {
             created_ms INTEGER NOT NULL)""",
         "CREATE INDEX IF NOT EXISTS snoozes_until ON snoozes(until_ms)",
     )
+
+    /**
+     * v9: reminders on messages outside the saved conversations (roadmap 7b, SMS thread and Matrix room screens). Three additive
+     * columns on `followups`: where to open the chat ([ReminderPlace]), its title, and up to 60 characters of the message, shown in
+     * the reminder because the message itself is not in the archive. Existing rows keep their meaning (no place).
+     */
+    fun v9(): List<String> = listOf(
+        "ALTER TABLE followups ADD COLUMN place TEXT",
+        "ALTER TABLE followups ADD COLUMN title TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE followups ADD COLUMN preview TEXT NOT NULL DEFAULT ''",
+    )
+
+    /** Runs the v9 step, adding only the columns that are missing, like [migrateV7]. */
+    fun migrateV9(db: SqlDb) {
+        val cols = db.rows("PRAGMA table_info(followups)").map { it["name"] }.toSet()
+        val stmts = v9()
+        if ("place" !in cols) db.exec(stmts[0])
+        if ("title" !in cols) db.exec(stmts[1])
+        if ("preview" !in cols) db.exec(stmts[2])
+    }
 }

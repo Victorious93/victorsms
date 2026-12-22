@@ -751,6 +751,8 @@ The email composer allows up to 8 attachments and 10 MiB in total. Attachments t
 
 Long-press a message in a saved conversation and choose Remind me. Pick In 1 hour, Tonight 6 PM, Tomorrow 8 AM, Next week, or a time of your own. At that time VictorSMS shows a reminder. Unlike a follow-up reminder, a message reminder always appears, even if someone replied.
 
+You can do the same in a text conversation (tap a text or a picture message, then Remind me) and in a Matrix chat (tap a message, then Remind me). The message then shows "Reminder:" and the time. Tapping the reminder opens that conversation or Matrix chat. Messages still being sent cannot have a reminder. While the saved conversations are locked, new reminders cannot be set.
+
 To see all reminders, open the Inbox menu (Accounts) and choose Reminders. The list shows upcoming and fired reminders, both message reminders and follow-up reminders. Use Cancel to stop a waiting reminder, or Dismiss for one that already fired. Tap a reminder to open its conversation at that message. If the message was deleted, the reminder says "Message no longer on this phone".
 
 Reminders only remind you. Nothing is sent.

@@ -1,11 +1,13 @@
 package com.victorious.comms
 
 /**
- * What a reminder's `message_ref` points at (roadmap 7b). Only the archive form is used by the app today; the SMS and Matrix forms
- * are the groundwork for reminders from the SMS thread and Matrix room screens, so the stored text has one strict reading.
+ * What a reminder's `message_ref` points at (roadmap 7b), so the stored text has one strict reading. Saved conversations use the
+ * archive form; the SMS thread and Matrix room screens use the others (see [FollowUps.addForLiveMessage]).
  *
  *  - `archive:<id>`: a saved archive message (the existing form, read the same way as [FollowUp.archiveMessageId]).
- *  - `sms:<id>`: a row id of the Android SMS/MMS provider.
+ *  - `sms:<id>`: a row id of the Android SMS provider (`content://sms`).
+ *  - `mms:<id>`: a row id of the Android MMS provider (`content://mms`). Kept apart from `sms:` because the two tables number
+ *    their rows separately, so the same number can name two different messages.
  *  - `matrix:<room id>|<event id>`: a Matrix room (`!...`) and event (`$...`). A `|` cannot occur in either id.
  *
  * [parse] returns null for anything else (blank, unknown prefix, zero or negative id, non-digits, spaces or control characters,
@@ -16,6 +18,7 @@ sealed class MessageRef {
 
     data class ArchiveMessage(val id: Long) : MessageRef() { override fun encode() = "archive:$id" }
     data class SmsProviderMessage(val id: Long) : MessageRef() { override fun encode() = "sms:$id" }
+    data class MmsProviderMessage(val id: Long) : MessageRef() { override fun encode() = "mms:$id" }
     data class MatrixEvent(val roomId: String, val eventId: String) : MessageRef() { override fun encode() = "matrix:$roomId|$eventId" }
 
     companion object {
@@ -27,6 +30,7 @@ sealed class MessageRef {
             return when {
                 text.startsWith("archive:") -> positiveId(text.removePrefix("archive:"))?.let(::ArchiveMessage)
                 text.startsWith("sms:") -> positiveId(text.removePrefix("sms:"))?.let(::SmsProviderMessage)
+                text.startsWith("mms:") -> positiveId(text.removePrefix("mms:"))?.let(::MmsProviderMessage)
                 text.startsWith("matrix:") -> matrix(text.removePrefix("matrix:"))
                 else -> null
             }
