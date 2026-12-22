@@ -540,7 +540,7 @@ sealed class InboxEntry {
     /** SIM / mail account / Matrix account / alias, shown under the title so two people with one name stay distinguishable. */
     open val accountLabel: String get() = ""
     data class Sms(val t: SmsThread) : InboxEntry() {
-        override val key get() = "sms:${t.threadId}"
+        override val key get() = smsInboxKey(t.threadId)
         override val title get() = t.address
         override val subtitle get() = t.snippet
         override val source get() = MessageSource.SMS
