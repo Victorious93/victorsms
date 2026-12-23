@@ -184,6 +184,16 @@ fun SettingsScreen(onConnectedApps: () -> Unit, onPairedPhones: () -> Unit = {},
             }
             Switch(checked = sharesRead, onCheckedChange = { sharesRead = it; com.victorious.sms.matrix.ReadPrivacy.setShares(ctx, it) })
         }
+        // Incognito keyboard (roadmap 9c). Off by default.
+        var incognito by remember { mutableStateOf(com.victorious.sms.lock.IncognitoKeyboard.enabled(ctx)) }
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Incognito keyboard", color = MaterialTheme.colorScheme.onBackground)
+                Text("Off by default. On: VictorSMS asks your keyboard not to learn from or remember what you type here. Most keyboards honour this; VictorSMS cannot check. Replies typed inside a notification are not covered.",
+                    color = Cyan.copy(alpha = 0.6f), fontSize = 12.sp)
+            }
+            Switch(checked = incognito, onCheckedChange = { incognito = it; com.victorious.sms.lock.IncognitoKeyboard.setEnabled(ctx, it) })
+        }
         Text("Connected apps", color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.fillMaxWidth().clickable(onClick = onConnectedApps).padding(vertical = 12.dp))
         Text("Paired phones", color = MaterialTheme.colorScheme.onBackground,

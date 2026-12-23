@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added (incognito keyboard, roadmap 9c, 23 December 2026)
+
+- Settings, **Incognito keyboard**, off by default. On: every VictorSMS text box asks the keyboard not to learn from what is typed (`IME_FLAG_NO_PERSONALIZED_LEARNING`). The keyboard decides whether to honour it. Notification reply boxes are not covered.
+- Tests: `IncognitoKeyboardRulesTest` (2, JVM). The app module was not built locally (no Android SDK here); CI builds and tests it. Not tried on a phone.
+
 ### Added (open pictures, videos and files people send in Matrix chats, roadmap 8b follow-up, 23 December 2026)
 
 - Files and videos someone sends in a Matrix chat show their name and size with **Open** and **Save**. Open downloads (and in encrypted chats decrypts) the file into memory and hands one copy to the app you pick; Save writes it where you choose. The full-screen picture viewer, and pictures that cannot be shown in the chat, have the same buttons.
