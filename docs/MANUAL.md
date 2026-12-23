@@ -168,8 +168,18 @@ conversation to try again.
 
 Tap **Attach** beside the text box and pick a picture or file (up to 5 MB). VictorSMS shows it first, with
 its name and size; tap **Send** to send it to everyone in the chat, or **Cancel**. JPEG, PNG, GIF and WebP
-pictures show inside the chat; other files, including HEIC photos, arrive as files. Files you receive show
-as "📎" and their name; opening them from VictorSMS is not built yet.
+pictures show inside the chat; other files, including HEIC photos, arrive as files.
+
+### Opening pictures, videos and files people send you in Matrix chats (built, not tested against a homeserver or on a phone)
+
+A file someone sends shows its name and size ("📎 report.pdf · 1.2 MB"; videos show 🎬) with **Open** and
+**Save**. Nothing is downloaded until you tap one. **Open** downloads it (in encrypted chats VictorSMS decrypts
+it) and asks which app on your phone should open it; that app can read only this one file. **Save** asks where
+to keep it, for example Downloads. Pictures still show inside the chat; tap one to see it full screen, where
+**Open** and **Save** are at the bottom. Files over 25 MB cannot be downloaded here. Apps and programs (for
+example .apk, .exe or .sh files) can only be saved, never opened from a chat, so nothing installs from a chat
+by accident. Web pages and SVG drawings open as plain text, so no script in them runs. The copy handed to the
+other app is removed after an hour, and every time VictorSMS starts.
 
 ### Editing and deleting your own Matrix messages (built, not tested against a homeserver or on a phone)
 

@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -75,9 +76,13 @@ private suspend fun loadImage(manager: MatrixManager, accountId: String, source:
     return bitmap
 }
 
-/** An image in a Matrix chat. Tap to see it full screen, for example to scan a bridge's QR code from another phone. */
+/**
+ * An image in a Matrix chat. Tap to see it full screen, for example to scan a bridge's QR code from another phone. The
+ * full-screen view (and an image that cannot be shown here) offers Open in another app and Save; [name] and [mime] are
+ * the sender's stated file name and type.
+ */
 @Composable
-fun MatrixImageView(accountId: String, source: MediaSource, statedBytes: Long?, modifier: Modifier = Modifier) {
+fun MatrixImageView(accountId: String, source: MediaSource, statedBytes: Long?, modifier: Modifier = Modifier, name: String = "", mime: String? = null) {
     val ctx = LocalContext.current
     val manager = remember { MatrixManager.get(ctx) }
     var bitmap by remember(source) { mutableStateOf<Bitmap?>(null) }
@@ -94,7 +99,10 @@ fun MatrixImageView(accountId: String, source: MediaSource, statedBytes: Long?, 
             contentScale = ContentScale.Fit, filterQuality = FilterQuality.None,
             modifier = modifier.widthIn(max = 280.dp).heightIn(max = 320.dp).clip(RoundedCornerShape(12.dp)).clickable { open = true },
         )
-        failed -> Text("Image could not be shown", fontSize = 12.sp, color = Color.Gray, modifier = modifier.padding(8.dp))
+        failed -> Column(modifier.padding(8.dp)) {
+            Text("Image could not be shown here", fontSize = 12.sp, color = Color.Gray)
+            ReceivedFileActions(accountId, source, name.ifBlank { "image" }, mime, statedBytes)
+        }
         else -> Text("Loading image…", fontSize = 12.sp, color = Color.Gray, modifier = modifier.padding(8.dp))
     }
     if (open) {
@@ -106,6 +114,9 @@ fun MatrixImageView(accountId: String, source: MediaSource, statedBytes: Long?, 
                     // No smoothing: a QR code stays sharp when it is scaled up.
                     Image(it.asImageBitmap(), "Image", contentScale = ContentScale.Fit, filterQuality = FilterQuality.None,
                         modifier = Modifier.fillMaxWidth().padding(16.dp))
+                }
+                Column(Modifier.align(Alignment.BottomCenter).padding(16.dp).background(Color(0xCC000000), RoundedCornerShape(12.dp)).padding(4.dp)) {
+                    ReceivedFileActions(accountId, source, name.ifBlank { "image" }, mime, statedBytes)
                 }
             }
         }

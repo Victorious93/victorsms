@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <cache-path name="received_attachment_shares" path="received_attachment_shares/" />
+    <!-- One staged copy of a file from a Matrix chat, opened by the owner's tap (ReceivedFileOpener). -->
+    <cache-path name="matrix_received" path="matrix_received/" />
 </paths>
