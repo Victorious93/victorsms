@@ -467,14 +467,13 @@ You can deny any optional permission; the related feature simply stays off.
 
 ## Privacy & data handling
 
-<<<<<<< HEAD
 ### Incognito keyboard (built, not tried on a phone)
 
 Settings, **Incognito keyboard** (off by default). On: every VictorSMS text box asks your keyboard not to learn
 from or remember what you type, so words from your chats are not suggested elsewhere. The keyboard decides whether
 to honour this; most major keyboards do, and VictorSMS cannot check. Replies typed inside a notification are drawn
 by Android, not VictorSMS, and are not covered. Close and reopen a text box after switching it for it to take effect.
-=======
+
 ### Lock VictorSMS (built, not tried on a phone)
 
 Settings, **Lock VictorSMS** (off by default). On: VictorSMS asks for your phone's own screen lock (fingerprint,
@@ -485,7 +484,12 @@ turned off and says to set one first. If you cancel, VictorSMS stays covered and
 the main app. Notifications follow their own settings, and the share-to-text screen and the phone keypad, which
 open on their own, are not locked. Leaving VictorSMS to pick or open a file counts as time away, which is why the
 shortest choice is 1 minute.
->>>>>>> dbcac1f (feat(lock): lock VictorSMS with the phone's screen lock (roadmap 9a))
+
+### Screen security (built, not tried on a phone)
+
+Settings, **Screen security** (off by default). On: screenshots and screen recordings of VictorSMS come out black,
+and the Recent apps view shows a blank card instead of your chats. It covers every VictorSMS screen, including the
+phone keypad, call screen and approval screens. Some phones also block casting VictorSMS to a TV while it is on.
 
 - The SMS trigger code word and sender whitelist are stored encrypted, never logged, and refused
   by config export.
