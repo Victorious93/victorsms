@@ -463,7 +463,8 @@ fun RoomScreen(
                                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
                             )
                         }
-                        m.image?.let { MatrixImageView(accountId, it, m.imageBytes) }
+                        m.image?.let { MatrixImageView(accountId, it, m.imageBytes, name = m.imageName, mime = m.imageMime) }
+                        m.file?.let { MatrixFileView(accountId, it, m.fileName, m.fileMime, m.fileBytes, m.video) }
                         m.audio?.let { MatrixAudioView(accountId, it, m.audioBytes, m.voice, m.audioMillis) }
                         // A deleted message shows a muted line and offers no actions.
                         if (m.deleted) Text(
@@ -473,7 +474,7 @@ fun RoomScreen(
                             modifier = Modifier.background(CharcoalSurface, RoundedCornerShape(12.dp)).padding(10.dp),
                         )
                         // Tapping the text opens the reaction and reply row for this message; tapping again closes it.
-                        else if ((m.image == null && m.audio == null) || m.body.isNotBlank()) Text(
+                        else if ((m.image == null && m.audio == null && m.file == null) || m.body.isNotBlank()) Text(
                             m.body, color = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier.background(CharcoalSurface, RoundedCornerShape(12.dp))
                                 .clickable { actionsFor = if (actionsFor == m.key) null else m.key }.padding(10.dp),
