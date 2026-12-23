@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added (Slack export files, roadmap 2, 23 December 2026)
+
+- Import accepts the per-channel, per-day JSON files of a Slack workspace export (or the ZIP). Sender (profile display name, else real name, else Slack user ID), text (link markup reduced to its label, `&amp;` decoded), times (whole seconds) and file names and sizes are read; joins, leaves, topic changes and bot notices are skipped and counted. Slack does not say which person is you, so the wizard asks.
+- Tests: `SlackJsonImporterTest` (3, JVM, synthetic fixture shaped like Slack's documented export). `:comms-core:test` passes. Not checked against a real Slack export; the app module was not built locally.
+
 ### Added (Discord chat exports, roadmap 2, 23 December 2026)
 
 - Import accepts a Discord channel exported with the third-party DiscordChatExporter tool in **JSON** format (one channel per file, or the ZIP). Senders (server nickname, else account name), text, times (with their own offset; the tool's seven-digit fractions are cut to milliseconds) and attachment names and sizes are read; joins, pins and other service entries are skipped and counted; messages with embeds keep only their plain text. Discord does not say which person is you, so the wizard asks.
