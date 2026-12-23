@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (pinned chats in the Inbox, roadmap 8d, 23 December 2026)
+
+- Long-press a chat in the Inbox (text, email, Matrix or alias) and choose **Pin to top**; the same dialog offers **Unpin**. Pinned chats show 📌 and sit above everything else, the most recently pinned first, in every filter and search. Up to 10 chats can be pinned. A snoozed chat leaves the Inbox as before, pinned or not.
+- Pins are kept on this phone only (inbox keys and pin times, no names or text) and are not sent anywhere.
+- Tests: `PinnedChatsTest` (3, JVM). The app module was not built locally (no Android SDK here); CI builds and tests it. Not tried on a phone.
+
 ### Added (reply to a text from its notification, roadmap 8c, 23 December 2026)
 
 - New switch in Settings, **Show sender and text in SMS alerts**, off by default. While it is off, alerts stay as before ("New SMS", no sender, no text). While it is on, the alert names the sender's number, shows up to 300 characters of the text ("Picture message" for MMS), and has **Reply**: type in the notification and send. The lock screen still shows only "New SMS", and Reply and Mark read only work with the phone unlocked.
