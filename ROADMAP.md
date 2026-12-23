@@ -45,7 +45,7 @@ detail lives in `docs/ARCHITECTURE.md`; the cross-repo communications tracker is
 | 9b | Screen security: no screenshots, blank in Recents (Signal) | built (not device-tested) | Built 23 Dec 2026, off by default: Settings, Screen security; FLAG_SECURE on every activity. Plan below. |
 | 9c | Incognito keyboard (Signal) | built (not device-tested) | Built 23 Dec 2026, off by default: Settings, Incognito keyboard; asks the keyboard not to learn (IME_FLAG_NO_PERSONALIZED_LEARNING). Plan below. |
 | 9d | Copy a one-time code from its alert (Google Messages) | built (not device-tested) | Built 23 Dec 2026: with the opt-in alert details on, a text holding one verification code gets Copy code (unlocked phone only; clip marked sensitive on Android 13+). Plan below. |
-| 9e | Archive chats (Google Messages, Signal, Beeper) | queued | Plan below. |
+| 9e | Archive chats (Google Messages, Signal, Beeper) | built (not device-tested) | Built 23 Dec 2026: long-press a chat, Archive; Archived (n) row; a new message brings it back; kept on this phone. Plan below. |
 | R | Signed release with checksums | owner | Releases need the owner's OK. |
 
 ## Rival feature plans (Beeper, 2026-12-21)

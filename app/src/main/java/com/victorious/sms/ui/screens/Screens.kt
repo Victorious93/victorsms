@@ -234,16 +234,30 @@ fun RoomListScreen(
     val pinRev by PinnedChats.revisions.collectAsState()
     var pinned by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
     LaunchedEffect(pinRev) { pinned = withContext(Dispatchers.IO) { PinnedChats.all(ctx) } }
+    // Archived chats (roadmap 9e): out of the Inbox until a new message arrives; the "Archived (n)" row lists them.
+    val archiveRev by ArchivedChats.revisions.collectAsState()
+    var archived by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
+    var showArchived by remember { mutableStateOf(false) }
+    LaunchedEffect(archiveRev) { archived = withContext(Dispatchers.IO) { ArchivedChats.all(ctx) } }
+    // A chat with a newer message than when it was archived is back in the Inbox; its mark is dropped.
+    val returnedKeys = ArchivedChats.returned(archived, allEntries.associate { it.key to it.dateMs })
+    LaunchedEffect(returnedKeys) { if (returnedKeys.isNotEmpty()) withContext(Dispatchers.IO) { ArchivedChats.forget(ctx, returnedKeys) } }
+    val isArchived: (InboxEntry) -> Boolean = { ArchivedChats.isArchived(archived, it.key, it.dateMs) }
+    val archivedEntries = allEntries.filter { isArchived(it) && it.key !in snoozed }
     val snoozedEntries = allEntries.filter { it.key in snoozed }
-    val visibleEntries = if (showSnoozed) snoozedEntries else allEntries.filter { it.key !in snoozed }
+    val visibleEntries = when {
+        showSnoozed -> snoozedEntries
+        showArchived -> archivedEntries
+        else -> allEntries.filter { it.key !in snoozed && !isArchived(it) }
+    }
     val sortedEntries = PinnedChats.order(visibleEntries.filter { e ->
-        showSnoozed || when (filter) {
+        showSnoozed || showArchived || when (filter) {
             "sim" -> e is InboxEntry.Sms; "alias" -> e is InboxEntry.Alias; "mail" -> e is InboxEntry.Mail; "matrix" -> e is InboxEntry.Matrix; "unread" -> e.unread; else -> true
         } && (q.isEmpty() || listOf(e.title, e.subtitle, e.accountLabel, e.badge).any { it.lowercase().contains(q) })
-    }, { it.key }, { it.dateMs }, if (showSnoozed) emptyMap() else pinned)
-    val pinnedShown = sortedEntries.count { it.key in pinned && !showSnoozed }
+    }, { it.key }, { it.dateMs }, if (showSnoozed || showArchived) emptyMap() else pinned)
+    val pinnedShown = sortedEntries.count { it.key in pinned && !showSnoozed && !showArchived }
     val entries: List<InboxEntry> = sortedEntries.take(pinnedShown) +
-        bots.filter { filter == "all" && q.isEmpty() && !showSnoozed } + sortedEntries.drop(pinnedShown)
+        bots.filter { filter == "all" && q.isEmpty() && !showSnoozed && !showArchived } + sortedEntries.drop(pinnedShown)
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
     Page("Inbox", actions = {
@@ -321,7 +335,17 @@ fun RoomListScreen(
                     )
                 }
             }
-            if (!showSnoozed && snoozedEntries.isNotEmpty()) {
+            if (!showSnoozed && !showArchived && archivedEntries.isNotEmpty()) {
+                item(key = "archived_row") {
+                    Text("Archived (" + archivedEntries.size + ")", color = Cyan, modifier = Modifier.fillMaxWidth().clickable { showArchived = true }.padding(16.dp))
+                }
+            }
+            if (showArchived) {
+                item(key = "archived_back") {
+                    Text("‹ Back to Inbox", color = Cyan, modifier = Modifier.fillMaxWidth().clickable { showArchived = false }.padding(16.dp))
+                }
+            }
+            if (!showSnoozed && !showArchived && snoozedEntries.isNotEmpty()) {
                 item(key = "snoozed_row") {
                     Text("Snoozed (" + snoozedEntries.size + ")", color = Cyan, modifier = Modifier.fillMaxWidth().clickable { showSnoozed = true }.padding(16.dp))
                 }
@@ -338,6 +362,22 @@ fun RoomListScreen(
         SnoozeDialog(
             t.key, t.title, snoozed[t.key], onClose = { snoozeTarget = null }, onChanged = { snoozeNote = it },
             pinned = t.key in pinned,
+            archived = isArchived(t),
+            onToggleArchive = {
+                scope.launch {
+                    val was = isArchived(t)
+                    withContext(Dispatchers.IO) {
+                        if (was) ArchivedChats.unarchive(ctx, t.key)
+                        else {
+                            // An archived chat is not pinned: it would otherwise sit at the top of a list it is not in.
+                            if (t.key in pinned) PinnedChats.unpin(ctx, t.key)
+                            ArchivedChats.archive(ctx, t.key, t.dateMs)
+                        }
+                    }
+                    snoozeNote = if (was) "Back in the Inbox." else "Archived. A new message brings it back."
+                    snoozeTarget = null
+                }
+            },
             onTogglePin = {
                 scope.launch {
                     val wasPinned = t.key in pinned
