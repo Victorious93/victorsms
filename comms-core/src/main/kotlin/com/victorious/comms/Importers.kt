@@ -659,7 +659,7 @@ class ZipImporter(private val maxEntries: Int = MAX_ENTRIES, private val maxByte
 
 object Importers {
     val all: List<Importer> = listOf(
-        ZipImporter(), SmsBackupXmlImporter(), TelegramJsonImporter(), MessengerJsonImporter(), SignalTextImporter(), GoogleVoiceHtmlImporter(), TelegramHtmlImporter(), DiscordJsonImporter(), SlackJsonImporter(), LineTextImporter(), WhatsAppTextImporter(), JsonImporter(), CsvImporter(), PlainTextImporter(),
+        ZipImporter(), SmsBackupXmlImporter(), TelegramJsonImporter(), MessengerJsonImporter(), SignalTextImporter(), GoogleVoiceHtmlImporter(), TelegramHtmlImporter(), DiscordJsonImporter(), SlackJsonImporter(), LineTextImporter(), SkypeJsonImporter(), WhatsAppTextImporter(), JsonImporter(), CsvImporter(), PlainTextImporter(),
     )
 
     /** Importers that recognise the input, best first. Empty means unsupported (for example most HTML exports). */
