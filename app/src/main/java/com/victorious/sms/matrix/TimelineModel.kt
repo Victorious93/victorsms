@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
 import org.matrix.rustcomponents.sdk.AudioInfo
+import org.matrix.rustcomponents.sdk.EditedContent
 import org.matrix.rustcomponents.sdk.EmbeddedEventDetails
 import org.matrix.rustcomponents.sdk.EventOrTransactionId
 import org.matrix.rustcomponents.sdk.MediaSource
@@ -36,6 +37,8 @@ import org.matrix.rustcomponents.sdk.messageEventContentFromMarkdown
  * [itemId] lets the owner react to it; [eventId] is set once the server has it, and only then can it be replied to.
  * [replyTo] is the message this one answers, when it is a reply. [threadReplies] counts the replies in the thread this
  * message starts (0 when none); [threadLatestMs] and [threadLatestMine] describe its newest reply, for "new" marks.
+ * [edited] marks a message changed after sending, [deleted] one removed (shown as "Message deleted"), and [editable]
+ * one the owner may still edit (roadmap 8a).
  */
 data class UiMessage(
     val key: String, val sender: String, val body: String, val mine: Boolean,
@@ -44,6 +47,7 @@ data class UiMessage(
     val itemId: EventOrTransactionId? = null, val eventId: String? = null,
     val reactions: List<ReactionChip> = emptyList(), val replyTo: ReplyQuote? = null,
     val threadReplies: Int = 0, val threadLatestMs: Long = 0L, val threadLatestMine: Boolean = false,
+    val edited: Boolean = false, val deleted: Boolean = false, val editable: Boolean = false,
 )
 
 /**
@@ -106,9 +110,13 @@ class TimelineModel(private val room: Room, private val threadRoot: String? = nu
     private fun toUi(i: Int, item: TimelineItem): UiMessage? {
         val ev = item.asEvent() ?: return null
         val msgLike = ev.content as? TimelineItemContent.MsgLike ?: return null
-        val msg = msgLike.content.kind as? MsgLikeKind.Message ?: return null
         // The main timeline leaves thread replies out; the thread's own screen shows them.
         if (threadRoot == null && msgLike.content.threadRoot != null) return null
+        if (msgLike.content.kind is MsgLikeKind.Redacted) {
+            val who = (ev.senderProfile as? ProfileDetails.Ready)?.displayName ?: ev.sender
+            return UiMessage("$i:${ev.sender}:${ev.timestamp}", who, MessageEdits.DELETED, ev.sender == me, deleted = true)
+        }
+        val msg = msgLike.content.kind as? MsgLikeKind.Message ?: return null
         val summary = msgLike.content.threadSummary
         val latest = runCatching { summary?.latestEvent() }.getOrNull() as? EmbeddedEventDetails.Ready
         val name = (ev.senderProfile as? ProfileDetails.Ready)?.displayName ?: ev.sender
@@ -123,6 +131,8 @@ class TimelineModel(private val room: Room, private val threadRoot: String? = nu
             threadReplies = if (threadRoot == null) runCatching { summary?.numReplies()?.toInt() }.getOrNull() ?: 0 else 0,
             threadLatestMs = latest?.timestamp?.toLong() ?: 0L,
             threadLatestMine = latest?.sender == me,
+            edited = msg.content.isEdited,
+            editable = MessageEdits.canEdit(ev.sender == me, ev.isEditable, msg.content.msgType is MessageType.Text, deleted = false),
         )
         val shown = when (val t = msg.content.msgType) {
             is MessageType.Text -> base.copy(body = t.content.body)
@@ -190,6 +200,18 @@ class TimelineModel(private val room: Room, private val threadRoot: String? = nu
     /** Sends [text] as a reply to [eventId] in this room. Only called from the owner's Send. */
     suspend fun reply(text: String, eventId: String) {
         timeline?.sendReply(messageEventContentFromMarkdown(text), eventId)
+    }
+
+    /** Replaces the text of one of the owner's own messages. Only called from the owner's Save after tapping Edit. */
+    suspend fun edit(itemId: EventOrTransactionId, text: String) {
+        val t = timeline ?: throw IllegalStateException("The room is not open.")
+        t.edit(itemId, EditedContent.RoomMessage(messageEventContentFromMarkdown(text)))
+    }
+
+    /** Deletes (redacts) one of the owner's own messages for everyone in the room. Only called after the owner confirmed. */
+    suspend fun delete(itemId: EventOrTransactionId) {
+        val t = timeline ?: throw IllegalStateException("The room is not open.")
+        t.redactEvent(itemId, null)
     }
 
     suspend fun loadMore() { runCatching { timeline?.paginateBackwards(30u) } }
