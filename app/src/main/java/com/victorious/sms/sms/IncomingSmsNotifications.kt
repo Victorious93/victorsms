@@ -35,6 +35,8 @@ internal object IncomingSmsNotifications {
     private const val CHANNEL = "incoming_sms"
     private const val NOTIFICATION_ID = 1
     internal const val MARK_READ = "com.victorious.sms.action.MARK_INCOMING_SMS_READ"
+    internal const val REPLY = "com.victorious.sms.action.REPLY_INCOMING_SMS"
+    internal const val REPLY_KEY = "reply_text"
 
     private fun manager(context: Context): NotificationManager = context.getSystemService(NotificationManager::class.java)
 
@@ -150,6 +152,12 @@ internal object IncomingSmsNotifications {
 
     private const val QUICK_REPLY_TAG = "quick_reply_problem"
 
+    /** Puts the alert back (without its typing spinner) after a notification reply that did not go out. */
+    @Synchronized
+    fun repost(context: Context, entry: SmsInboxEntry) {
+        if (manager(context).areNotificationsEnabled()) post(context, entry)
+    }
+
     private fun post(context: Context, entry: SmsInboxEntry) {
         val notifications = manager(context)
         // A snoozed chat stays quiet; the message is still stored and counted as unread.
@@ -175,7 +183,7 @@ internal object IncomingSmsNotifications {
             .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ)
             .setAuthenticationRequired(true)
             .build()
-        val alert = NotificationCompat.Builder(context, CHANNEL)
+        val builder = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_sms_alert)
             .setContentTitle(label)
             .setContentText(context.getString(R.string.incoming_sms_open))
@@ -185,8 +193,28 @@ internal object IncomingSmsNotifications {
             .setWhen(entry.dateMs)
             .setContentIntent(open)
             .addAction(action)
-            .build()
-        notifications.notify(tag(entry.threadId), NOTIFICATION_ID, alert)
+        // Opt-in (Settings, off by default): sender, text and a Reply box. The lock screen still shows only "New SMS",
+        // and Reply needs the phone unlocked. Android's suggested replies stay off: only the owner's own words go out.
+        if (SmsAlertDetails.enabled(context)) {
+            val preview = SmsAlertDetails.preview(entry.body, entry.mms)
+            val reply = PendingIntent.getBroadcast(context, entry.threadId.toInt(),
+                Intent(context, IncomingSmsReplyReceiver::class.java).setAction(REPLY).setData(target),
+                PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val input = androidx.core.app.RemoteInput.Builder(REPLY_KEY)
+                .setLabel(context.getString(R.string.incoming_sms_reply_hint))
+                .build()
+            val replyAction = NotificationCompat.Action.Builder(0, context.getString(R.string.incoming_sms_reply), reply)
+                .addRemoteInput(input)
+                .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
+                .setAllowGeneratedReplies(false)
+                .setAuthenticationRequired(true)
+                .build()
+            builder.setContentTitle(entry.address)
+                .setContentText(preview)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(preview))
+                .addAction(replyAction)
+        }
+        notifications.notify(tag(entry.threadId), NOTIFICATION_ID, builder.build())
     }
 
     // Serialize posting and clearing so a newly delivered text cannot lose its alert to an older read action.
@@ -239,6 +267,37 @@ class IncomingSmsReadReceiver : BroadcastReceiver() {
                     val entry = IncomingSmsNotifications.resolveTarget(context, intent.data) ?: return@runCatching
                     IncomingSmsNotifications.markRead(context, entry)
                 }
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+}
+
+/**
+ * The alert's Reply (roadmap 8c, opt-in). Sends only the text the owner typed into the notification, to the sender of the
+ * text the alert points at, on the SIM last chosen for that number. Refused while the phone is locked. A refused send or an
+ * unknown outcome raises the same generic notice as quick replies; nothing is retried. On success the thread is marked
+ * read up to that text and its alert is cleared.
+ */
+class IncomingSmsReplyReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != IncomingSmsNotifications.REPLY) return
+        if (context.getSystemService(KeyguardManager::class.java).isDeviceLocked) return
+        if (!SmsAlertDetails.enabled(context)) return
+        val text = SmsAlertDetails.replyText(
+            androidx.core.app.RemoteInput.getResultsFromIntent(intent)?.getCharSequence(IncomingSmsNotifications.REPLY_KEY)) ?: return
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val entry = IncomingSmsNotifications.resolveTarget(context, intent.data) ?: return@launch
+                val sim = SmsSubscriptions(context).preferred(entry.address)
+                val result = runCatching { SmsRepository(context).send(entry.address, text, com.victorious.comms.Author.OWNER, sim) }
+                val problem = QuickReplyProblem.of(result)
+                if (problem != null) {
+                    runCatching { IncomingSmsNotifications.postQuickReplyProblem(context, problem) }
+                    runCatching { IncomingSmsNotifications.repost(context, entry) }
+                } else runCatching { IncomingSmsNotifications.markRead(context, entry) }
             } finally {
                 pending.finish()
             }

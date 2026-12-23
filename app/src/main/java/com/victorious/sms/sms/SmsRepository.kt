@@ -32,6 +32,8 @@ data class SmsMessage(
 
 internal data class SmsInboxEntry(
     val id: Long, val threadId: Long, val address: String, val dateMs: Long, val unread: Boolean, val mms: Boolean = false,
+    /** The text, for alerts that show it (opt-in, roadmap 8c). Empty for MMS. */
+    val body: String = "",
 )
 
 /** Reads SMS threads from the Telephony provider and sends via SmsManager (user-initiated only). */
@@ -104,10 +106,11 @@ class SmsRepository(private val context: Context) {
         if (id <= 0 || !isDefaultSmsApp() || !canRead()) return null
         return context.contentResolver.query(
             Telephony.Sms.Inbox.CONTENT_URI,
-            arrayOf(Telephony.Sms._ID, Telephony.Sms.THREAD_ID, Telephony.Sms.ADDRESS, Telephony.Sms.DATE, Telephony.Sms.READ),
+            arrayOf(Telephony.Sms._ID, Telephony.Sms.THREAD_ID, Telephony.Sms.ADDRESS, Telephony.Sms.DATE, Telephony.Sms.READ, Telephony.Sms.BODY),
             "${Telephony.Sms._ID} = ?", arrayOf(id.toString()), null,
         )?.use { c ->
-            if (c.moveToFirst()) SmsInboxEntry(c.getLong(0), c.getLong(1), c.getString(2).orEmpty(), c.getLong(3), c.getInt(4) == 0)
+            if (c.moveToFirst()) SmsInboxEntry(c.getLong(0), c.getLong(1), c.getString(2).orEmpty(), c.getLong(3), c.getInt(4) == 0,
+                body = c.getString(5).orEmpty())
             else null
         }
     }
