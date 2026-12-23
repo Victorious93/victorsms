@@ -6,6 +6,9 @@
     <string name="incoming_sms_mark_read">Mark read</string>
     <string name="incoming_sms_reply">Reply</string>
     <string name="incoming_sms_reply_hint">Your reply</string>
+    <string name="incoming_sms_copy_code">Copy code</string>
+    <string name="incoming_sms_code_label">Verification code</string>
+    <string name="incoming_sms_code_copied">Code copied</string>
     <string name="incoming_sms_unavailable">This text is no longer available.</string>
     <string name="quick_reply_not_sent_title">Your quick reply was not sent</string>
     <string name="quick_reply_unknown_title">Your quick reply may not have been sent</string>
