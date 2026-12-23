@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (send pictures and files in Matrix chats, roadmap 8b, 23 December 2026)
+
+- In a Matrix room or thread, **Attach** beside the text box picks a picture or file. A review step shows a preview (for JPEG, PNG, GIF and WebP pictures), the name and the size, and says everyone in the chat gets it; nothing goes out until **Send**. Up to 5 MB per file, the same limit as mail attachments.
+- JPEG, PNG, GIF and WebP go as `m.image` through `Timeline.sendImage` (width and height read from the file's header); anything else, HEIC included, goes as `m.file` through `Timeline.sendFile`. The SDK uploads from a short-lived copy in the app's cache, deleted when the upload ends and again at app start. Received files now show as "📎 name"; opening them is not built yet.
+- Tests: `MediaSendTest` (3, JVM). The app module was not built locally (no Android SDK here); CI builds and tests it. Not tried against a homeserver, a bridge or a phone.
+
 ### Added (edit and delete your own Matrix messages, roadmap 8a, 23 December 2026)
 
 - In a Matrix room or thread, tap one of your own messages: **Edit** (text messages only) puts it in the text box and **Save** sends the new version; **Delete** asks once, then removes it for everyone. Edited messages show "(edited)"; deleted messages now show "Message deleted" instead of disappearing.

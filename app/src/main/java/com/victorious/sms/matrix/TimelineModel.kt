@@ -9,6 +9,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
 import org.matrix.rustcomponents.sdk.AudioInfo
 import org.matrix.rustcomponents.sdk.EditedContent
+import org.matrix.rustcomponents.sdk.FileInfo
+import org.matrix.rustcomponents.sdk.ImageInfo
 import org.matrix.rustcomponents.sdk.EmbeddedEventDetails
 import org.matrix.rustcomponents.sdk.EventOrTransactionId
 import org.matrix.rustcomponents.sdk.MediaSource
@@ -141,6 +143,7 @@ class TimelineModel(private val room: Room, private val threadRoot: String? = nu
             is MessageType.Audio -> base.copy(body = t.content.caption.orEmpty(),
                 audio = t.content.source, audioBytes = t.content.info?.size?.toLong(),
                 audioMillis = t.content.info?.duration?.toMillis(), voice = t.content.voice != null)
+            is MessageType.File -> base.copy(body = "📎 " + t.content.filename.ifBlank { msg.content.body })
             else -> base.copy(body = msg.content.body)
         }
         return if (shown.replyTo != null) shown.copy(body = Reactions.stripReplyFallback(shown.body)) else shown
@@ -190,6 +193,32 @@ class TimelineModel(private val room: Room, private val threadRoot: String? = nu
             val params = UploadParameters(UploadSource.File(f.absolutePath), null, null, null, null, null)
             t.sendAudio(params, AudioInfo(null, bytes.size.toULong(), kind.mime)).join()
         } finally { f.delete() }
+    }
+
+    /**
+     * Uploads one picture (shown inline) or file to this room (roadmap 8b). Only called after the owner reviewed it on
+     * screen and tapped Send. Like [sendAudio], the bytes sit in one short-lived cache file, deleted when the upload ends.
+     */
+    suspend fun sendMedia(cacheDir: java.io.File, name: String, mime: String, bytes: ByteArray) {
+        val t = timeline ?: throw IllegalStateException("The room is not open.")
+        val dir = java.io.File(java.io.File(cacheDir, MediaSend.TEMP_DIR), java.util.UUID.randomUUID().toString()).also { it.mkdirs() }
+        val f = java.io.File(dir, MediaSend.fileName(name))
+        try {
+            f.writeBytes(bytes)
+            val params = UploadParameters(UploadSource.File(f.absolutePath), null, null, null, null, null)
+            when (MediaSend.kindOf(mime)) {
+                MediaSend.Kind.IMAGE -> {
+                    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                    val info = ImageInfo(
+                        bounds.outHeight.takeIf { it > 0 }?.toULong(), bounds.outWidth.takeIf { it > 0 }?.toULong(),
+                        mime.lowercase(), bytes.size.toULong(), null, null, null, null,
+                    )
+                    t.sendImage(params, null, info).join()
+                }
+                MediaSend.Kind.FILE -> t.sendFile(params, FileInfo(mime, bytes.size.toULong(), null, null)).join()
+            }
+        } finally { dir.deleteRecursively() }
     }
 
     /** Adds the owner's reaction, or removes it if it is already there. Only called from the owner's tap. */
