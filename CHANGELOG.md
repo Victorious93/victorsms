@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added (Discord chat exports, roadmap 2, 23 December 2026)
+
+- Import accepts a Discord channel exported with the third-party DiscordChatExporter tool in **JSON** format (one channel per file, or the ZIP). Senders (server nickname, else account name), text, times (with their own offset; the tool's seven-digit fractions are cut to milliseconds) and attachment names and sizes are read; joins, pins and other service entries are skipped and counted; messages with embeds keep only their plain text. Discord does not say which person is you, so the wizard asks.
+- Tests: `DiscordJsonImporterTest` (3, JVM, synthetic fixture shaped like the tool's documented JSON). Not checked against a real export.
+
 ### Added (Telegram Desktop HTML chat exports, roadmap 2, 23 December 2026)
 
 - Import accepts Telegram Desktop's default **HTML** export (`messages.html`, `messages2.html`, ... or the ZIP of the export folder), not only the JSON format. Senders, text and times (with their own UTC offset) are read; a message joined to the previous one takes that sender; service entries are skipped and counted; pictures, voice notes and files are not imported, only a note that one was there. Telegram does not say which person is you, so the wizard asks, as for JSON.
