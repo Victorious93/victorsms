@@ -69,6 +69,27 @@ class IncomingSmsNotificationsTest {
         assertNull(IncomingSmsNotifications.resolveTarget(app, intent.data))
     }
 
+    @Test fun optInDetailsNameTheSenderShowTheTextAndOfferALockedReply() {
+        SmsAlertDetails.setEnabled(app, true)
+        try {
+            post(seed(thread = 40))
+            val alert = manager.activeNotifications.single { it.tag.endsWith(":40") }.notification
+            assertEquals("+15550100000", alert.extras.getCharSequence(Notification.EXTRA_TITLE))
+            assertEquals("private message body", alert.extras.getCharSequence(Notification.EXTRA_TEXT))
+            // The lock screen still shows only the generic title, with no text and no actions.
+            assertEquals("New SMS", alert.publicVersion.extras.getCharSequence(Notification.EXTRA_TITLE))
+            assertNull(alert.publicVersion.extras.getCharSequence(Notification.EXTRA_TEXT))
+            assertNull(alert.publicVersion.actions)
+            val reply = alert.actions.single { it.remoteInputs?.isNotEmpty() == true }
+            assertTrue(reply.isAuthenticationRequired)
+            assertFalse(reply.allowGeneratedReplies)
+            assertEquals(IncomingSmsReplyReceiver::class.java.name, shadowOf(reply.actionIntent).savedIntent.component?.className)
+            assertTrue(alert.actions.all { it.isAuthenticationRequired })
+        } finally {
+            SmsAlertDetails.setEnabled(app, false)
+        }
+    }
+
     @Test fun olderReadActionPreservesNewerMessagesOtherThreadsAndOutgoingRows() {
         val first = seed(thread = 10)
         post(first)
