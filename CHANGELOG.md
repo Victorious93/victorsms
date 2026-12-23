@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (edit and delete your own Matrix messages, roadmap 8a, 23 December 2026)
+
+- In a Matrix room or thread, tap one of your own messages: **Edit** (text messages only) puts it in the text box and **Save** sends the new version; **Delete** asks once, then removes it for everyone. Edited messages show "(edited)"; deleted messages now show "Message deleted" instead of disappearing.
+- Uses `Timeline.edit` with `EditedContent.RoomMessage` and `Timeline.redactEvent` (Matrix Rust SDK 26.10.15, read from its published sources). An unchanged or blank edit sends nothing. Nothing is edited or deleted without the owner's tap.
+- Tests: `MessageEditsTest` (3, JVM). The app module was not built locally (no Android SDK here); CI builds and tests it. Not tried against a homeserver, a bridge or a phone.
+
 ### Fixed (WhatsApp exports with a special space before AM/PM, 22 December 2026)
 
 - A WhatsApp "Export chat" file whose times read `9:41 PM` with a narrow no-break space (U+202F) or a no-break space (U+00A0) before AM/PM, or with a dotted meridiem such as `9:41 p. m.` (Spanish), was not recognised as a chat log at all, so the import wizard could not read it. The header patterns in `ChatLogImporter` and the timestamp pattern in `Timestamps` now accept those spacings. [Likely] newer phones produce the narrow no-break space; no real export was checked, only synthetic lines. Plain `9:41 PM` and 24-hour times behave as before.

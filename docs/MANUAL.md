@@ -150,6 +150,13 @@ that message. A reply shows the message it answers as a one-line quote. A messag
 can get reactions but not replies. Nothing is sent until you tap. Bridges decide how reactions and
 replies appear on WhatsApp, Signal and the rest (built, not tested against a real homeserver).
 
+### Editing and deleting your own Matrix messages (built, not tested against a homeserver or on a phone)
+
+Tap one of your own messages. **Edit** (for text messages) puts the text in the box; change it and tap
+**Save**, or **Cancel** to leave it as it was. The message then shows "(edited)". **Delete** asks once and
+then removes the message for everyone in the chat; it shows as "Message deleted". People may already have
+read it, and a bridged app such as WhatsApp or Signal may keep its own copy or not support edits.
+
 ### Threads in Matrix chats (built, not tested against a homeserver or on a phone)
 A message that started a thread shows **n replies** under it; **· new** means someone replied since you last opened that thread on this phone. Tap it to open the thread, read the replies and answer inside it. To start a thread, tap a message and choose **Reply in thread**. Thread replies are not repeated in the main chat. **Unread threads** in the Inbox menu lists threads with new replies across your Matrix chats (it checks your 30 most recent chats when you open it). Which threads you have opened is kept on this phone only and is not shown to anyone. Chat networks reached through a bridge show threads only where the bridge passes them on (for example Slack); elsewhere replies appear as ordinary messages.
 
