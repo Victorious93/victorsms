@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (copy a verification code from its alert, roadmap 9d, 23 December 2026)
+
+- With **Show sender and text in SMS alerts** on, an alert for a text holding one verification code gets **Copy code**. It works only after unlocking, reads the stored text again rather than carrying the code in the notification, and marks the clipboard entry sensitive on Android 13+. Off with the setting off.
+- Detection needs a code word and exactly one 4–8-digit number; money, times, percentages, long or phone-like numbers and dated years are ignored.
+- Tests: `OneTimeCodesTest` (5, JVM) and a new `IncomingSmsNotificationsTest` case (Robolectric). The app module was not built locally (no Android SDK here); CI builds and tests it. Not tried on a phone.
+
 ### Added (screen security, roadmap 9b, 23 December 2026)
 
 - Settings, **Screen security**, off by default. On: every VictorSMS screen (chats, dialer, call and approval screens, and their dialogs) is marked secure, so screenshots and recordings come out black and Recent apps shows a blank card.

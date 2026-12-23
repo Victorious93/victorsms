@@ -37,6 +37,7 @@ internal object IncomingSmsNotifications {
     internal const val MARK_READ = "com.victorious.sms.action.MARK_INCOMING_SMS_READ"
     internal const val REPLY = "com.victorious.sms.action.REPLY_INCOMING_SMS"
     internal const val REPLY_KEY = "reply_text"
+    internal const val COPY_CODE = "com.victorious.sms.action.COPY_INCOMING_SMS_CODE"
 
     private fun manager(context: Context): NotificationManager = context.getSystemService(NotificationManager::class.java)
 
@@ -213,6 +214,18 @@ internal object IncomingSmsNotifications {
                 .setContentText(preview)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(preview))
                 .addAction(replyAction)
+            // A verification code gets Copy code (roadmap 9d). The code is not put in the intent: the receiver reads the
+            // stored text again, so the action can only ever copy what this text holds.
+            if (!entry.mms && OneTimeCodes.find(entry.body) != null) {
+                val copy = PendingIntent.getBroadcast(context, entry.threadId.toInt(),
+                    Intent(context, OneTimeCodeCopyReceiver::class.java).setAction(COPY_CODE).setData(target),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                builder.addAction(
+                    NotificationCompat.Action.Builder(0, context.getString(R.string.incoming_sms_copy_code), copy)
+                        .setAuthenticationRequired(true)
+                        .build(),
+                )
+            }
         }
         notifications.notify(tag(entry.threadId), NOTIFICATION_ID, builder.build())
     }
@@ -329,6 +342,46 @@ class IncomingSmsConversationActivity : ComponentActivity() {
                     }) {
                         if (loaded) Text(getString(R.string.incoming_sms_unavailable)) else CircularProgressIndicator()
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The alert's Copy code (roadmap 9d, only with the opt-in alert details). Copies the one verification code in the text the
+ * alert points at. Refused while the phone is locked. On Android 13 and later the clipboard entry is marked sensitive, so
+ * the system's copy preview hides it.
+ */
+class OneTimeCodeCopyReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != IncomingSmsNotifications.COPY_CODE) return
+        if (context.getSystemService(KeyguardManager::class.java).isDeviceLocked) return
+        if (!SmsAlertDetails.enabled(context)) return
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            val code = runCatching {
+                IncomingSmsNotifications.resolveTarget(context, intent.data)?.takeIf { !it.mms }?.let { OneTimeCodes.find(it.body) }
+            }.getOrNull()
+            if (code == null) { pending.finish(); return@launch }
+            // The clipboard and the toast are used from the main thread; the broadcast ends once the copy is done.
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                try {
+                    runCatching {
+                        val clip = android.content.ClipData.newPlainText(context.getString(R.string.incoming_sms_code_label), code)
+                        if (android.os.Build.VERSION.SDK_INT >= 33) {
+                            clip.description.extras = android.os.PersistableBundle().apply {
+                                putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true)
+                            }
+                        }
+                        context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(clip)
+                        // Android 13 and later show their own "Copied" notice.
+                        if (android.os.Build.VERSION.SDK_INT < 33) {
+                            android.widget.Toast.makeText(context, R.string.incoming_sms_code_copied, android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                } finally {
+                    pending.finish()
                 }
             }
         }
