@@ -467,6 +467,13 @@ You can deny any optional permission; the related feature simply stays off.
 
 ## Privacy & data handling
 
+### Incognito keyboard (built, not tried on a phone)
+
+Settings, **Incognito keyboard** (off by default). On: every VictorSMS text box asks your keyboard not to learn
+from or remember what you type, so words from your chats are not suggested elsewhere. The keyboard decides whether
+to honour this; most major keyboards do, and VictorSMS cannot check. Replies typed inside a notification are drawn
+by Android, not VictorSMS, and are not covered. Close and reopen a text box after switching it for it to take effect.
+
 - The SMS trigger code word and sender whitelist are stored encrypted, never logged, and refused
   by config export.
 
