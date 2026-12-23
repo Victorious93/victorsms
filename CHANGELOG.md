@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (open pictures, videos and files people send in Matrix chats, roadmap 8b follow-up, 23 December 2026)
+
+- Files and videos someone sends in a Matrix chat show their name and size with **Open** and **Save**. Open downloads (and in encrypted chats decrypts) the file into memory and hands one copy to the app you pick; Save writes it where you choose. The full-screen picture viewer, and pictures that cannot be shown in the chat, have the same buttons.
+- Nothing downloads before your tap. 25 MB cap (stated size checked first, real size after). Apps, installers and scripts (.apk, .exe, .sh and similar) are Save only. HTML and SVG open as plain text. The copy handed to the other app is removed after an hour and at every app start.
+- Tests: `ReceivedFilesTest` (7, JVM). The app module was not built locally (no Android SDK here); CI builds and tests it. Not tried against a homeserver or on a phone.
+
 ### Added (LINE text exports, roadmap 2, 23 December 2026)
 
 - Import accepts a LINE chat saved as a text file (or the ZIP): a "[LINE] Chat history with NAME" header, date lines, then tab-separated time, sender and text rows; quoted multi-line messages are read. Photos, stickers and files are noted by type only; join, call and unsent-message rows are skipped and counted. LINE does not say which person is you, so the wizard asks; times carry no zone, so your chosen zone is assumed.
