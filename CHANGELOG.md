@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added (Skype export files, roadmap 2, 23 December 2026)
+
+- Import accepts a Skype "Export your data" `messages.json` that holds one conversation. Sender (display name, else Skype ID), text (markup and quoted replies removed, entities decoded), times (ISO, to the millisecond) and message IDs are read; pictures and files are noted by type only; calls, member changes and other events are skipped and counted. A file with several conversations is refused with a message asking for one at a time. Skype does not say which person is you, so the wizard asks.
+- Tests: `SkypeJsonImporterTest` (3, JVM, synthetic fixture). Gradle could not resolve plugins offline here, so the comms-core sources and importer tests were compiled with the Kotlin compiler and run with JUnit directly: the new tests and the other importer tests passed; the 4 tests that need the SQLite JDBC driver could not run. The layout is read from Skype's published shape and is not checked against a real export; the app module was not built locally.
+
 ### Added (LINE text exports, roadmap 2, 23 December 2026)
 
 - Import accepts a LINE chat saved as a text file (or the ZIP): a "[LINE] Chat history with NAME" header, date lines, then tab-separated time, sender and text rows; quoted multi-line messages are read. Photos, stickers and files are noted by type only; join, call and unsent-message rows are skipped and counted. LINE does not say which person is you, so the wizard asks; times carry no zone, so your chosen zone is assumed.
