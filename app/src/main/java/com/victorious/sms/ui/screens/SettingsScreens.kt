@@ -166,6 +166,15 @@ fun SettingsScreen(onConnectedApps: () -> Unit, onPairedPhones: () -> Unit = {},
             }
             Switch(checked = keepConnected, onCheckedChange = { keepConnected = it; com.victorious.sms.matrix.MatrixBackground.setEnabled(ctx, it) })
         }
+        var smsDetails by remember { mutableStateOf(com.victorious.sms.sms.SmsAlertDetails.enabled(ctx)) }
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Show sender and text in SMS alerts", color = MaterialTheme.colorScheme.onBackground)
+                Text("Off by default: alerts say only \"New SMS\". On: they name the sender, show the text and let you reply from the notification once the phone is unlocked. The lock screen still says only \"New SMS\".",
+                    color = Cyan.copy(alpha = 0.6f), fontSize = 12.sp)
+            }
+            Switch(checked = smsDetails, onCheckedChange = { smsDetails = it; com.victorious.sms.sms.SmsAlertDetails.setEnabled(ctx, it) })
+        }
         var sharesRead by remember { mutableStateOf(com.victorious.sms.matrix.ReadPrivacy.shares(ctx)) }
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

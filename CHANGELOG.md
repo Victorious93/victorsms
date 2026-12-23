@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (reply to a text from its notification, roadmap 8c, 23 December 2026)
+
+- New switch in Settings, **Show sender and text in SMS alerts**, off by default. While it is off, alerts stay as before ("New SMS", no sender, no text). While it is on, the alert names the sender's number, shows up to 300 characters of the text ("Picture message" for MMS), and has **Reply**: type in the notification and send. The lock screen still shows only "New SMS", and Reply and Mark read only work with the phone unlocked.
+- The reply goes to the sender of that text, on the SIM last chosen for that number, through the same send path as the conversation screen. Android's suggested replies are turned off, so only words the owner typed go out. A refused send or an unknown outcome raises the same generic notice as call quick replies and puts the alert back; nothing is retried. A successful reply marks the thread read up to that text.
+- Tests: `SmsAlertDetailsTest` (3, JVM), `IncomingSmsNotificationsTest` (1 new, Robolectric). The app module was not built locally (no Android SDK here); CI builds and tests it. Not tried on a phone or a carrier.
+
 ### Added (send pictures and files in Matrix chats, roadmap 8b, 23 December 2026)
 
 - In a Matrix room or thread, **Attach** beside the text box picks a picture or file. A review step shows a preview (for JPEG, PNG, GIF and WebP pictures), the name and the size, and says everyone in the chat gets it; nothing goes out until **Send**. Up to 5 MB per file, the same limit as mail attachments.
