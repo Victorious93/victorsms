@@ -398,3 +398,80 @@ class TelegramHtmlImporter : Importer {
         return a.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&nbsp;", " ").replace("&amp;", "&").trim()
     }
 }
+
+/**
+ * DiscordChatExporter JSON (Tyrrrz/DiscordChatExporter, `--format Json`): one channel per file, with `guild`,
+ * `channel` and a `messages` array. Read from the tool's documented shape; the fixture in the tests is synthetic and
+ * no real export has been checked. Link and embed content, reactions and attachment URLs are not imported.
+ */
+class DiscordJsonImporter : Importer {
+    override val id = "discord-json"
+    override val label = "Discord chat export (DiscordChatExporter JSON)"
+    private val json = Json { isLenient = false }
+
+    override fun sniff(input: ImportInput): Int {
+        val head = input.text.take(6000)
+        if (!head.trimStart().startsWith("{") || !head.contains("\"messages\"")) return 0
+        val top = head.contains("\"guild\"") && head.contains("\"channel\"")
+        val fields = head.contains("\"isPinned\"") || (head.contains("\"author\"") && head.contains("\"timestamp\""))
+        return when {
+            top && fields -> 93
+            top || head.contains("\"isPinned\"") -> 75
+            else -> 0
+        }
+    }
+
+    override fun parse(input: ImportInput, options: ParseOptions): ParseResult {
+        val warnings = ArrayList<String>()
+        val errors = ArrayList<ParseError>()
+        fun fail(message: String) = ParseResult(id, "discord", null, emptyList(), errors + ParseError(0, message), warnings)
+        val root = try { json.parseToJsonElement(input.text) } catch (e: Exception) { return fail("Not valid JSON: ${e.message?.take(120)}") }
+        val obj = root as? JsonObject ?: return fail("Unexpected JSON shape; expected one exported channel.")
+        val array = obj["messages"] as? JsonArray ?: return fail("No messages array found.")
+        val msgs = ArrayList<RawMessage>()
+        var service = 0
+        var dropped = 0
+        var zoneAssumed = false
+        array.forEachIndexed { idx, el ->
+            val line = idx + 1
+            val o = el as? JsonObject
+            if (o == null) { errors.add(ParseError(line, "Element is not an object.")); return@forEachIndexed }
+            val type = o.str("type")
+            if (type != null && type != "Default" && type != "Reply") { service++; return@forEachIndexed }
+            val text = o.str("content").orEmpty()
+            val attachments = ArrayList<AttachmentMeta>()
+            (o["attachments"] as? JsonArray)?.forEach { a ->
+                (a as? JsonObject)?.let { att -> attachments.add(AttachmentMeta(att.str("fileName"), null, att.num("fileSizeBytes"))) }
+            }
+            (o["stickers"] as? JsonArray)?.forEach { st ->
+                (st as? JsonObject)?.str("name")?.let { attachments.add(AttachmentMeta(it, null, null)) }
+            }
+            if ((o["embeds"] as? JsonArray)?.isNotEmpty() == true) dropped++
+            if (text.isEmpty() && attachments.isEmpty()) { errors.add(ParseError(line, "Message has no text and no recognised attachment.")); return@forEachIndexed }
+            val ts = o.str("timestamp")?.let { Timestamps.parse(trimFraction(it), options.zone, DateOrder.MDY) }
+            if (ts == null) { errors.add(ParseError(line, "Unreadable timestamp.")); return@forEachIndexed }
+            if (ts.zoneAssumed) zoneAssumed = true
+            val author = o["author"] as? JsonObject
+            val sender = (author?.str("nickname")?.takeIf { it.isNotBlank() } ?: author?.str("name")).orEmpty().trim()
+            msgs.add(
+                RawMessage(
+                    sender = sender, direction = null, body = text, ts = ts.ms, tsPrecisionMs = ts.precisionMs,
+                    providerId = o.str("id")?.takeIf { it.isNotBlank() }, attachments = attachments, sourceLine = line,
+                ),
+            )
+        }
+        if (zoneAssumed) warnings.add("Some messages had no time zone; their time was read in ${options.zone}, so that zone was assumed.")
+        if (service > 0) warnings.add("$service service entries (joins, pins, calls, renames) were skipped.")
+        if (dropped > 0) warnings.add("$dropped messages had embeds (link previews, bot cards); only their plain text was imported.")
+        val title = (obj["channel"] as? JsonObject)?.str("name")?.trim()?.takeIf { it.isNotEmpty() }
+        return ParseResult(id, "discord", null, msgs, errors, warnings, titleGuess = title)
+    }
+
+    /** .NET writes seven fractional digits; [Timestamps] reads at most three. */
+    private fun trimFraction(s: String): String = FRACTION.replace(s) { "." + it.groupValues[1].take(3) }
+
+    private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+    private fun JsonObject.num(key: String): Long? = (this[key] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content?.toLongOrNull()
+
+    private companion object { val FRACTION = Regex("""\.(\d+)""") }
+}
