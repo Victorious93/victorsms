@@ -37,14 +37,22 @@ import com.victorious.sms.ui.theme.VictorSMSTheme
 class MainActivity : ComponentActivity() {
     /** App lock (roadmap 9a): while true, [com.victorious.sms.lock.LockScreen] covers everything. */
     private val locked = androidx.compose.runtime.mutableStateOf(false)
-    private val confirmCredential = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
-        val ok = r.resultCode == RESULT_OK
-        com.victorious.sms.lock.AppLock.onLegacyResult(ok)
-        if (ok) locked.value = false
+
+    // Android 8 and 9 only: the phone's "confirm your screen lock" screen. The plain activity-result call is used here because
+    // the Activity Result API trips lint's fragment-version check in this project.
+    @Suppress("DEPRECATION")
+    private fun promptUnlock() {
+        com.victorious.sms.lock.AppLock.prompt(this, { startActivityForResult(it, REQUEST_UNLOCK) }) { ok -> if (ok) locked.value = false }
     }
 
-    private fun promptUnlock() {
-        com.victorious.sms.lock.AppLock.prompt(this, { confirmCredential.launch(it) }) { ok -> if (ok) locked.value = false }
+    @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_UNLOCK) return
+        val ok = resultCode == RESULT_OK
+        com.victorious.sms.lock.AppLock.onLegacyResult(ok)
+        if (ok) locked.value = false
     }
 
     override fun onStart() {
@@ -340,5 +348,6 @@ class MainActivity : ComponentActivity() {
             null -> null
         }
         const val EXTRA_COMPOSE_BODY = "compose_body"
+        private const val REQUEST_UNLOCK = 9001
     }
 }
