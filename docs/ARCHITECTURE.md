@@ -960,6 +960,15 @@ then adds **Copy code** (immutable, authentication required, no extras: the code
 `resolveTarget`, re-finds the code and sets the clipboard on the main thread, with `ClipDescription.EXTRA_IS_SENSITIVE`
 on API 33+ and a toast below 33. The code is not logged or stored elsewhere. Not built: auto-delete of old code texts.
 
+## Archived chats (roadmap 9e, 23 December 2026; JVM-tested rules; not tried on a phone)
+
+`ui/screens/ArchivedChats` keeps `inbox key -> InboxEntry.dateMs at archive time` in `SharedPreferences("archived_chats")`
+(at most 500; the oldest are forgotten). A chat is archived while its current `dateMs` is not newer than that time, so
+a new message (for Matrix, `lastActivityMs`, which other activity can also move) returns it with no alarm or receiver;
+the Inbox then drops returned marks (`ArchivedChats.returned`). The Inbox hides archived chats, adds an
+"Archived (n)" row and a view of them, and the long-press dialog (shared with snooze and pin) offers Archive or Move
+to Inbox; archiving unpins. Alerts are untouched: an archived chat that gets a message is no longer archived.
+
 ## Reminders on single messages, with a Reminders list (roadmap 7b, 21 December 2026)
 
 Status: built for saved conversations, the SMS thread (texts and MMS) and Matrix rooms, and JVM-tested (MessageRemindersTest 8, MessageReminderMigrationTest 2, MessageRemindersAndroidTest 5, LiveMessageRemindersTest 5, ReminderPlaceTest 2, LiveMessageRemindersAndroidTest 4). Not tested on a phone.
