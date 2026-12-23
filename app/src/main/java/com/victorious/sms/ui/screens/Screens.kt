@@ -230,13 +230,20 @@ fun RoomListScreen(
             snoozed = withContext(Dispatchers.IO) { com.victorious.sms.sms.SnoozeAlarms.active(ctx).associate { it.key to it.untilMs } }
         }
     }
+    // Pinned chats (roadmap 8d): kept on this phone, shown first.
+    val pinRev by PinnedChats.revisions.collectAsState()
+    var pinned by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
+    LaunchedEffect(pinRev) { pinned = withContext(Dispatchers.IO) { PinnedChats.all(ctx) } }
     val snoozedEntries = allEntries.filter { it.key in snoozed }
     val visibleEntries = if (showSnoozed) snoozedEntries else allEntries.filter { it.key !in snoozed }
-    val entries: List<InboxEntry> = bots.filter { filter == "all" && q.isEmpty() && !showSnoozed } + visibleEntries.filter { e ->
+    val sortedEntries = PinnedChats.order(visibleEntries.filter { e ->
         showSnoozed || when (filter) {
             "sim" -> e is InboxEntry.Sms; "alias" -> e is InboxEntry.Alias; "mail" -> e is InboxEntry.Mail; "matrix" -> e is InboxEntry.Matrix; "unread" -> e.unread; else -> true
         } && (q.isEmpty() || listOf(e.title, e.subtitle, e.accountLabel, e.badge).any { it.lowercase().contains(q) })
-    }.sortedByDescending { it.dateMs }
+    }, { it.key }, { it.dateMs }, if (showSnoozed) emptyMap() else pinned)
+    val pinnedShown = sortedEntries.count { it.key in pinned && !showSnoozed }
+    val entries: List<InboxEntry> = sortedEntries.take(pinnedShown) +
+        bots.filter { filter == "all" && q.isEmpty() && !showSnoozed } + sortedEntries.drop(pinnedShown)
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
     Page("Inbox", actions = {
@@ -302,7 +309,7 @@ fun RoomListScreen(
                 ) {
                     Column(Modifier.weight(1f)) {
                         val until = snoozed[e.key]
-                        Text((if (e.unread) "● " else "") + e.title, color = MaterialTheme.colorScheme.onBackground, fontWeight = if (e.unread) FontWeight.ExtraBold else FontWeight.SemiBold, maxLines = 1)
+                        Text((if (e.key in pinned) "📌 " else "") + (if (e.unread) "● " else "") + e.title, color = MaterialTheme.colorScheme.onBackground, fontWeight = if (e.unread) FontWeight.ExtraBold else FontWeight.SemiBold, maxLines = 1)
                         if (until != null) Text("Snoozed until " + snoozeWhen(until), color = Magenta, fontSize = 11.sp)
                         Text(e.subtitle, color = Cyan.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1)
                         if (e.accountLabel.isNotBlank()) Text(e.accountLabel, color = Magenta.copy(alpha = 0.7f), fontSize = 11.sp, maxLines = 1)
@@ -328,7 +335,24 @@ fun RoomListScreen(
         }
     }
     snoozeTarget?.let { t ->
-        SnoozeDialog(t.key, t.title, snoozed[t.key], onClose = { snoozeTarget = null }, onChanged = { snoozeNote = it })
+        SnoozeDialog(
+            t.key, t.title, snoozed[t.key], onClose = { snoozeTarget = null }, onChanged = { snoozeNote = it },
+            pinned = t.key in pinned,
+            onTogglePin = {
+                scope.launch {
+                    val wasPinned = t.key in pinned
+                    val ok = withContext(Dispatchers.IO) {
+                        if (wasPinned) { PinnedChats.unpin(ctx, t.key); true } else PinnedChats.pin(ctx, t.key)
+                    }
+                    snoozeNote = when {
+                        wasPinned -> "Unpinned."
+                        ok -> "Pinned to the top."
+                        else -> "You can pin up to ${PinnedChats.MAX} chats. Unpin one first."
+                    }
+                    snoozeTarget = null
+                }
+            },
+        )
     }
 }
 

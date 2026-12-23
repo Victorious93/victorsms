@@ -150,6 +150,11 @@ that message. A reply shows the message it answers as a one-line quote. A messag
 can get reactions but not replies. Nothing is sent until you tap. Bridges decide how reactions and
 replies appear on WhatsApp, Signal and the rest (built, not tested against a real homeserver).
 
+### Pinned chats (built, not tested on a phone)
+
+Long-press a chat in the Inbox and choose **Pin to top** to keep it above the rest; it shows 📌. Long-press it
+again and choose **Unpin** to put it back in date order. You can pin up to 10 chats. Pins stay on this phone.
+
 ### Replying from a text's notification (built, not tested on a phone)
 
 By default an alert for a new text says only "New SMS", so nothing private shows. To reply without opening
