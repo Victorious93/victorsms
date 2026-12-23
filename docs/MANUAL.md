@@ -164,6 +164,15 @@ you last used for that number. The lock screen keeps showing only "New SMS", and
 unlock the phone. If the reply could not be sent, a notice says so and the alert comes back; open the
 conversation to try again.
 
+### Copying a verification code from its alert (built, not tested on a phone)
+
+With **Show sender and text in SMS alerts** on, an alert for a text that holds one verification code (for
+example "Your code is 482913") also has **Copy code**. Tap it, after unlocking, and the code is on the clipboard,
+ready to paste. On Android 13 and later the clipboard preview hides it. VictorSMS offers the button only when the
+text has a code word (code, OTP, verification, passcode, PIN...) and exactly one 4- to 8-digit number, so it
+sometimes misses a code; then open the text and copy it there. With the setting off, alerts stay "New SMS" and
+have no Copy code.
+
 ### Sending pictures and files in Matrix chats (built, not tested against a homeserver or on a phone)
 
 Tap **Attach** beside the text box and pick a picture or file (up to 5 MB). VictorSMS shows it first, with

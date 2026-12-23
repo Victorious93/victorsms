@@ -90,6 +90,32 @@ class IncomingSmsNotificationsTest {
         }
     }
 
+    @Test fun aVerificationTextOffersCopyCodeOnlyWithOptInDetails() {
+        post(seed(thread = 50, body = "Your verification code is 482913"))
+        val plain = manager.activeNotifications.single { it.tag.endsWith(":50") }.notification
+        assertTrue(plain.actions.none { it.title.toString() == "Copy code" })
+
+        SmsAlertDetails.setEnabled(app, true)
+        try {
+            post(seed(thread = 60, body = "Your verification code is 482913"))
+            val alert = manager.activeNotifications.single { it.tag.endsWith(":60") }.notification
+            val copy = alert.actions.single { it.title.toString() == "Copy code" }
+            assertTrue(copy.isAuthenticationRequired)
+            assertTrue(copy.actionIntent.isImmutable)
+            val sent = shadowOf(copy.actionIntent).savedIntent
+            assertEquals(OneTimeCodeCopyReceiver::class.java.name, sent.component?.className)
+            // The code itself is never carried in the intent.
+            assertTrue(sent.extras == null || sent.extras!!.keySet().isEmpty())
+            assertNull(alert.publicVersion.actions)
+
+            post(seed(thread = 70))
+            val ordinary = manager.activeNotifications.single { it.tag.endsWith(":70") }.notification
+            assertTrue(ordinary.actions.none { it.title.toString() == "Copy code" })
+        } finally {
+            SmsAlertDetails.setEnabled(app, false)
+        }
+    }
+
     @Test fun olderReadActionPreservesNewerMessagesOtherThreadsAndOutgoingRows() {
         val first = seed(thread = 10)
         post(first)
@@ -116,11 +142,11 @@ class IncomingSmsNotificationsTest {
         }
     }
 
-    private fun seed(thread: Long, read: Boolean = false, type: Int = Telephony.Sms.MESSAGE_TYPE_INBOX): Long =
+    private fun seed(thread: Long, read: Boolean = false, type: Int = Telephony.Sms.MESSAGE_TYPE_INBOX, body: String = "private message body"): Long =
         provider.db.insertOrThrow("sms", null, ContentValues().apply {
             put("thread_id", thread)
             put("address", "+15550100000")
-            put("body", "private message body")
+            put("body", body)
             put("date", 2_000L)
             put("read", if (read) 1 else 0)
             put("type", type)
