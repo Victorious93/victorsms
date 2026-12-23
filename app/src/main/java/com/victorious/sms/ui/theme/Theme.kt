@@ -86,5 +86,8 @@ fun VictorSMSTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
     LaunchedEffect(Unit) { FleetThemeClient.start(context) }
     val palette by FleetThemeClient.palette.collectAsState()
-    MaterialTheme(colorScheme = schemeFor(palette), content = content)
+    MaterialTheme(colorScheme = schemeFor(palette)) {
+        // Incognito keyboard (roadmap 9c): every VictorSMS screen uses this theme, so every text box is covered.
+        com.victorious.sms.lock.IncognitoKeyboard.Scope(content)
+    }
 }
