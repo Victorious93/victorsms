@@ -530,6 +530,7 @@ notifications, `SmsManager`) is not covered and is still not device-tested.
   `ForbiddenKeyScanner` (export/import refuse). They are not part of `config.export`.
 - Live DCA inbound for `sms.remote_command.forward` may still be pending on the DCA side; a
   refused connection is reported without leaking secrets.
+
 ## 23. Fleet theme client (implemented, not device-tested)
 
 Contract: VictorLaunch `docs/specs/FLEET_THEME.md`, **schemaVersion 1**. Code:
@@ -926,6 +927,20 @@ wraps every screen in `lock/IncognitoKeyboard.Scope`, which, while on, uses Comp
 `EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING` after the field fills its `EditorInfo` (`IncognitoKeyboardRules`, pure).
 Honouring the flag is up to the keyboard. Notification `RemoteInput` replies are system UI and not covered. A text
 box that already has the keyboard keeps its old options until it is focused again [Likely].
+
+## App lock (roadmap 9a, 23 December 2026; JVM-tested rules; not tried on a phone)
+
+Signal-style screen lock, off by default. `lock/AppLockRules` (pure): lock on a fresh process, and after the main
+screen has been out of sight for 1, 5, 30 or 60 minutes (default 1; a monotonic clock going backwards locks).
+`lock/AppLock` keeps `unlocked` and `backgroundedAt` in memory only (a new process is always locked), the switch
+and timeout in `SharedPreferences("app_lock")`, and refuses to arm when `KeyguardManager.isDeviceSecure` is false.
+Unlock: framework `BiometricPrompt` with `BIOMETRIC_WEAK | DEVICE_CREDENTIAL` (API 30+) or
+`setDeviceCredentialAllowed(true)` (API 29); on API 26–28 `KeyguardManager.createConfirmDeviceCredentialIntent` via
+an activity-result launcher. No new library; manifest adds `USE_BIOMETRIC` (normal permission). `MainActivity`
+checks in `onStart`, records `onStop`, and ignores the stop caused by its own prompt (`AppLock.prompting`). While
+locked, `LockScreen` is drawn over the NavHost and swallows input; the screens behind it stay composed, so an
+open Matrix room can still mark arriving messages read while covered [Likely]. `ComposeSmsActivity` and
+`DialerActivity` are not covered.
 
 ## Reminders on single messages, with a Reminders list (roadmap 7b, 21 December 2026)
 

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
@@ -193,6 +194,31 @@ fun SettingsScreen(onConnectedApps: () -> Unit, onPairedPhones: () -> Unit = {},
                     color = Cyan.copy(alpha = 0.6f), fontSize = 12.sp)
             }
             Switch(checked = incognito, onCheckedChange = { incognito = it; com.victorious.sms.lock.IncognitoKeyboard.setEnabled(ctx, it) })
+        }
+        // App lock (roadmap 9a): the phone's own screen lock, checked by the system. Off by default.
+        val lockAvailable = remember { com.victorious.sms.lock.AppLock.available(ctx) }
+        var appLock by remember { mutableStateOf(com.victorious.sms.lock.AppLock.enabled(ctx)) }
+        var lockMinutes by remember { mutableStateOf(com.victorious.sms.lock.AppLock.timeoutMinutes(ctx)) }
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Lock VictorSMS", color = MaterialTheme.colorScheme.onBackground)
+                Text(
+                    if (lockAvailable) "Off by default. On: VictorSMS asks for your fingerprint, face or phone PIN when it opens and after it has been out of sight for the time below. VictorSMS never sees them; the phone checks."
+                    else "Set a screen lock on your phone first (Android Settings, Security), then come back to turn this on.",
+                    color = Cyan.copy(alpha = 0.6f), fontSize = 12.sp,
+                )
+            }
+            Switch(checked = appLock && lockAvailable, enabled = lockAvailable, onCheckedChange = {
+                appLock = it; com.victorious.sms.lock.AppLock.setEnabled(ctx, it)
+            })
+        }
+        if (appLock && lockAvailable) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+            Text("Lock after", color = Cyan.copy(alpha = 0.6f), fontSize = 12.sp, modifier = Modifier.padding(end = 4.dp))
+            com.victorious.sms.lock.AppLockRules.TIMEOUT_MINUTES.forEach { m ->
+                TextButton(onClick = { lockMinutes = m; com.victorious.sms.lock.AppLock.setTimeoutMinutes(ctx, m) }) {
+                    Text(com.victorious.sms.lock.AppLockRules.label(m), fontSize = 12.sp, color = if (m == lockMinutes) Cyan else MaterialTheme.colorScheme.onBackground)
+                }
+            }
         }
         Text("Connected apps", color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.fillMaxWidth().clickable(onClick = onConnectedApps).padding(vertical = 12.dp))

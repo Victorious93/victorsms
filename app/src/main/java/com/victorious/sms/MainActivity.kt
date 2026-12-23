@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -34,6 +35,43 @@ import com.victorious.sms.ui.screens.SplashScreen
 import com.victorious.sms.ui.theme.VictorSMSTheme
 
 class MainActivity : ComponentActivity() {
+    /** App lock (roadmap 9a): while true, [com.victorious.sms.lock.LockScreen] covers everything. */
+    private val locked = androidx.compose.runtime.mutableStateOf(false)
+
+    // Android 8 and 9 only: the phone's "confirm your screen lock" screen. The plain activity-result call is used here because
+    // the Activity Result API trips lint's fragment-version check in this project.
+    @Suppress("DEPRECATION")
+    private fun promptUnlock() {
+        com.victorious.sms.lock.AppLock.prompt(this, { startActivityForResult(it, REQUEST_UNLOCK) }) { ok -> if (ok) locked.value = false }
+    }
+
+    @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_UNLOCK) return
+        val ok = resultCode == RESULT_OK
+        com.victorious.sms.lock.AppLock.onLegacyResult(ok)
+        if (ok) locked.value = false
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (com.victorious.sms.lock.AppLock.prompting) return
+        if (com.victorious.sms.lock.AppLock.needsUnlock(this)) {
+            locked.value = true
+            promptUnlock()
+        } else {
+            locked.value = false
+            com.victorious.sms.lock.AppLock.onShown()
+        }
+    }
+
+    override fun onStop() {
+        com.victorious.sms.lock.AppLock.onHidden()
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // A shared FILE (WhatsApp "Export chat", a CSV from a file manager) goes to the import wizard. Shared plain TEXT with
@@ -43,6 +81,7 @@ class MainActivity : ComponentActivity() {
         val sharedFile = !sharedMedia && handleSharedFile(intent)
         setContent {
             VictorSMSTheme {
+              androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
                 val nav = rememberNavController()
                 val composeTo = intent?.getStringExtra(EXTRA_COMPOSE_TO).orEmpty()
                 val composeBody = (
@@ -274,6 +313,8 @@ class MainActivity : ComponentActivity() {
                         ) { nav.popBackStack() }
                     }
                 }
+                if (locked.value) com.victorious.sms.lock.LockScreen { promptUnlock() }
+              }
             }
         }
     }
@@ -307,5 +348,6 @@ class MainActivity : ComponentActivity() {
             null -> null
         }
         const val EXTRA_COMPOSE_BODY = "compose_body"
+        private const val REQUEST_UNLOCK = 9001
     }
 }
