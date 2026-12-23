@@ -40,7 +40,7 @@ detail lives in `docs/ARCHITECTURE.md`; the cross-repo communications tracker is
 | 8a | Edit and delete your own Matrix messages (Beeper, Google Messages) | built (not homeserver- or device-tested) | Built 23 Dec 2026: tap your own message, Edit (text only) or Delete (asks once). Shows "(edited)" and "Message deleted". Plan below. |
 | 8b | Send pictures and files in Matrix chats (Beeper) | built (not homeserver- or device-tested) | Built 23 Dec 2026: Attach beside the text box, a review step (preview for pictures, name and size), Send. Up to 5 MB per file. Received files show as "📎 name" (not downloadable yet). Plan below. |
 | 8c | Reply to a text from its notification (Google Messages, Beeper) | built (not device-tested) | Built 23 Dec 2026, opt-in: Settings, "Show sender and text in SMS alerts" (off by default). On: the alert names the sender, shows the text and has Reply (unlocked phone only). The lock screen still says only "New SMS". Plan below. |
-| 8d | Pin chats to the top of the Inbox (Google Messages, Beeper) | next | Plan below. |
+| 8d | Pin chats to the top of the Inbox (Google Messages, Beeper) | built (not device-tested) | Built 23 Dec 2026: long-press a chat in the Inbox, Pin to top or Unpin. Pinned chats show 📌 and sit first, newest pin first; up to 10. Kept on this phone only. Plan below. |
 | R | Signed release with checksums | owner | Releases need the owner's OK. |
 
 ## Rival feature plans (Beeper, 2026-12-21)

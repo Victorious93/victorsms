@@ -51,7 +51,11 @@ internal fun snoozeWhen(ts: Long): String = DateFormat.getDateTimeInstance(DateF
 
 /** Asks until when to snooze a chat, or offers to unsnooze it. Snoozing only hides and silences the chat; nothing is sent. */
 @Composable
-fun SnoozeDialog(inboxKey: String, title: String, snoozedUntil: Long?, onClose: () -> Unit, onChanged: (String) -> Unit) {
+fun SnoozeDialog(
+    inboxKey: String, title: String, snoozedUntil: Long?, onClose: () -> Unit, onChanged: (String) -> Unit,
+    /** Set from the Inbox only (roadmap 8d): null hides the pin button, as inside a chat. */
+    pinned: Boolean? = null, onTogglePin: () -> Unit = {},
+) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var error by remember { mutableStateOf<String?>(null) }
@@ -79,6 +83,7 @@ fun SnoozeDialog(inboxKey: String, title: String, snoozedUntil: Long?, onClose: 
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, color = MaterialTheme.colorScheme.onBackground, fontSize = 13.sp)
+                if (pinned != null) TextButton(onClick = onTogglePin) { Text(if (pinned) "Unpin" else "Pin to top", color = Cyan) }
                 if (snoozedUntil != null) {
                     Text("Snoozed until " + snoozeWhen(snoozedUntil) + ".", color = MaterialTheme.colorScheme.onBackground, fontSize = 12.sp)
                     TextButton(onClick = { unsnooze() }) { Text("Unsnooze now", color = Magenta) }
