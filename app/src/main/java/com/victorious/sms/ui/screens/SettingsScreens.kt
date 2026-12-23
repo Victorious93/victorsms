@@ -220,6 +220,16 @@ fun SettingsScreen(onConnectedApps: () -> Unit, onPairedPhones: () -> Unit = {},
                 }
             }
         }
+        // Screen security (roadmap 9b). Off by default.
+        var screenSecure by remember { mutableStateOf(com.victorious.sms.lock.ScreenSecurity.enabled(ctx)) }
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Screen security", color = MaterialTheme.colorScheme.onBackground)
+                Text("Off by default. On: screenshots and screen recordings of VictorSMS come out black, and the Recent apps view shows a blank card instead of your chats.",
+                    color = Cyan.copy(alpha = 0.6f), fontSize = 12.sp)
+            }
+            Switch(checked = screenSecure, onCheckedChange = { screenSecure = it; com.victorious.sms.lock.ScreenSecurity.setEnabled(ctx, it) })
+        }
         Text("Connected apps", color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.fillMaxWidth().clickable(onClick = onConnectedApps).padding(vertical = 12.dp))
         Text("Paired phones", color = MaterialTheme.colorScheme.onBackground,

@@ -942,6 +942,14 @@ locked, `LockScreen` is drawn over the NavHost and swallows input; the screens b
 open Matrix room can still mark arriving messages read while covered [Likely]. `ComposeSmsActivity` and
 `DialerActivity` are not covered.
 
+## Screen security (roadmap 9b, 23 December 2026; JVM-tested rule; not tried on a phone)
+
+Signal-style, off by default (`SharedPreferences("screen_security")`). `lock/ScreenSecurity.callbacks` is registered
+in `VictorApp.onCreate` and sets or clears `WindowManager.LayoutParams.FLAG_SECURE` on every activity in
+`onActivityCreated` and `onActivityResumed` (`ScreenSecurityRules.flags`, pure); the Settings switch applies it to the
+current activity at once. Compose dialogs use `SecureFlagPolicy.Inherit` (the default), so they follow their activity.
+Notifications are outside the app's windows and follow their own settings.
+
 ## Reminders on single messages, with a Reminders list (roadmap 7b, 21 December 2026)
 
 Status: built for saved conversations, the SMS thread (texts and MMS) and Matrix rooms, and JVM-tested (MessageRemindersTest 8, MessageReminderMigrationTest 2, MessageRemindersAndroidTest 5, LiveMessageRemindersTest 5, ReminderPlaceTest 2, LiveMessageRemindersAndroidTest 4). Not tested on a phone.
