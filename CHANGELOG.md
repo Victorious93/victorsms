@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added (archive chats, roadmap 9e, 23 December 2026)
+
+- Long-press a chat in the Inbox, **Archive**: it moves to an **Archived (n)** row and comes back by itself when a new message arrives. **Move to Inbox** brings it back sooner. Nothing is deleted; archiving a pinned chat unpins it. Kept on this phone only (inbox keys and times, no names or text).
+- Tests: `ArchivedChatsTest` (3, JVM). The app module was not built locally (no Android SDK here); CI builds and tests it. Not tried on a phone.
+
 ### Added (copy a verification code from its alert, roadmap 9d, 23 December 2026)
 
 - With **Show sender and text in SMS alerts** on, an alert for a text holding one verification code gets **Copy code**. It works only after unlocking, reads the stored text again rather than carrying the code in the notification, and marks the clipboard entry sensitive on Android 13+. Off with the setting off.
