@@ -40,7 +40,9 @@ import org.matrix.rustcomponents.sdk.messageEventContentFromMarkdown
  * [replyTo] is the message this one answers, when it is a reply. [threadReplies] counts the replies in the thread this
  * message starts (0 when none); [threadLatestMs] and [threadLatestMine] describe its newest reply, for "new" marks.
  * [edited] marks a message changed after sending, [deleted] one removed (shown as "Message deleted"), and [editable]
- * one the owner may still edit (roadmap 8a).
+ * one the owner may still edit (roadmap 8a). [file] is set for a file or video someone sent ([fileName], [fileMime] and
+ * [fileBytes] as the sender stated them, [video] for m.video); it downloads only when the owner taps Open or Save.
+ * [imageName] and [imageMime] let a picture be saved or opened in another app the same way.
  */
 data class UiMessage(
     val key: String, val sender: String, val body: String, val mine: Boolean,
@@ -50,6 +52,8 @@ data class UiMessage(
     val reactions: List<ReactionChip> = emptyList(), val replyTo: ReplyQuote? = null,
     val threadReplies: Int = 0, val threadLatestMs: Long = 0L, val threadLatestMine: Boolean = false,
     val edited: Boolean = false, val deleted: Boolean = false, val editable: Boolean = false,
+    val file: MediaSource? = null, val fileName: String = "", val fileMime: String? = null, val fileBytes: Long? = null,
+    val video: Boolean = false, val imageName: String = "", val imageMime: String? = null,
 )
 
 /**
@@ -139,11 +143,17 @@ class TimelineModel(private val room: Room, private val threadRoot: String? = nu
         val shown = when (val t = msg.content.msgType) {
             is MessageType.Text -> base.copy(body = t.content.body)
             is MessageType.Image -> base.copy(body = t.content.caption.orEmpty(),
-                image = t.content.source, imageBytes = t.content.info?.size?.toLong())
+                image = t.content.source, imageBytes = t.content.info?.size?.toLong(),
+                imageName = t.content.filename, imageMime = t.content.info?.mimetype)
             is MessageType.Audio -> base.copy(body = t.content.caption.orEmpty(),
                 audio = t.content.source, audioBytes = t.content.info?.size?.toLong(),
                 audioMillis = t.content.info?.duration?.toMillis(), voice = t.content.voice != null)
-            is MessageType.File -> base.copy(body = "📎 " + t.content.filename.ifBlank { msg.content.body })
+            is MessageType.File -> base.copy(body = t.content.caption.orEmpty(), file = t.content.source,
+                fileName = t.content.filename.ifBlank { msg.content.body }, fileMime = t.content.info?.mimetype,
+                fileBytes = t.content.info?.size?.toLong())
+            is MessageType.Video -> base.copy(body = t.content.caption.orEmpty(), file = t.content.source,
+                fileName = t.content.filename.ifBlank { msg.content.body }, fileMime = t.content.info?.mimetype,
+                fileBytes = t.content.info?.size?.toLong(), video = true)
             else -> base.copy(body = msg.content.body)
         }
         return if (shown.replyTo != null) shown.copy(body = Reactions.stripReplyFallback(shown.body)) else shown
@@ -170,6 +180,8 @@ class TimelineModel(private val room: Room, private val threadRoot: String? = nu
         return when (val t = kind.content.msgType) {
             is MessageType.Image -> t.content.caption?.takeIf { it.isNotBlank() } ?: "Photo"
             is MessageType.Audio -> if (t.content.voice != null) "Voice message" else "Audio"
+            is MessageType.File -> t.content.caption?.takeIf { it.isNotBlank() } ?: "File"
+            is MessageType.Video -> t.content.caption?.takeIf { it.isNotBlank() } ?: "Video"
             else -> Reactions.stripReplyFallback(kind.content.body)
         }
     }
