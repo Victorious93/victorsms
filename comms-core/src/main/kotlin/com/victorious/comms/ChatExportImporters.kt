@@ -568,3 +568,97 @@ class SlackJsonImporter : Importer {
         val KEPT_SUBTYPES = setOf("thread_broadcast", "file_share", "me_message", "reminder_add")
     }
 }
+
+/**
+ * LINE "Save chat" / "Export chat history" text files. Read from the published shape (a "[LINE] Chat history with NAME"
+ * header, a date line such as "Wed, 12/23/2026" or "2026.12.23 Wednesday", then one row per message: time, sender and text
+ * separated by tabs; a message with line breaks is wrapped in double quotes, with inner quotes doubled). The fixture in the
+ * tests is synthetic and no real LINE export has been checked, so the layout is [Likely], not confirmed. LINE does not say
+ * which person is the owner, so the owner is asked. Rows with only a time and one more field (joins, calls, unsent notices)
+ * are skipped and counted; "[Photo]", "[Sticker]" and similar placeholders become attachment names, not files.
+ */
+class LineTextImporter : Importer {
+    override val id = "line-txt"
+    override val label = "LINE chat saved as text (.txt)"
+
+    private val header = Regex("""^\[LINE]\s+(.*)$""")
+    private val title = Regex("""(?i)^chat history with\s+(.+)$""")
+    private val dateLine = Regex("""^(?:[A-Za-z]{3,9},?\s+)?(\d{1,4}[/.\-]\d{1,2}[/.\-]\d{1,4})(?:\s*\(?[A-Za-z]{3,9}\)?)?$""")
+    private val row = Regex("""^(\d{1,2}:\d{2}(?:\s?[AaPp][Mm])?)\t([^\t]*)\t(.*)$""")
+    private val service = Regex("""^\d{1,2}:\d{2}(?:\s?[AaPp][Mm])?\t""")
+    private val placeholder = Regex("""^\[(Photo|Video|Sticker|File|Voice message|Album|Contact|Location|Audio)]$""")
+
+    /** A quoted field closes on an odd run of trailing quotes (an even run is escaped quotes inside the text). */
+    private fun closesQuote(s: String) = s.takeLastWhile { it == '"' }.length % 2 == 1
+
+    private fun lines(input: ImportInput) = input.text.split("\n").map { it.trimEnd('\r') }
+
+    override fun sniff(input: ImportInput): Int {
+        val ls = input.text.lineSequence().take(60).map { it.trimEnd('\r') }.toList()
+        val rows = ls.count { row.matches(it) }
+        val dates = ls.count { dateLine.matches(it.trim()) }
+        if (ls.firstOrNull()?.let { header.matches(it) } == true && (rows >= 1 || ls.size <= 4)) return 95
+        return if (dates >= 1 && rows >= 2) 80 else 0
+    }
+
+    override fun parse(input: ImportInput, options: ParseOptions): ParseResult {
+        val warnings = ArrayList<String>()
+        val errors = ArrayList<ParseError>()
+        val ls = lines(input)
+        val dateStrings = ls.mapNotNull { dateLine.matchEntire(it.trim())?.groupValues?.get(1) }
+        val order = options.dateOrder ?: Timestamps.detectOrder(dateStrings) ?: DateOrder.MDY
+        if (options.dateOrder == null && Timestamps.detectOrder(dateStrings) == null &&
+            dateStrings.any { Regex("""^\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}""").containsMatchIn(it) }
+        ) warnings.add("Day/month order is ambiguous in this file; month-first (MDY) was assumed. Choose day-first if that is wrong.")
+        val msgs = ArrayList<RawMessage>()
+        var date: String? = null
+        var skipped = 0
+        var zoneAssumed = false
+        var chatTitle: String? = null
+        var i = 0
+        while (i < ls.size) {
+            val line = ls[i]
+            val line1 = i + 1
+            i++
+            if (line.isBlank()) continue
+            val h = header.matchEntire(line)
+            if (h != null) { chatTitle = title.matchEntire(h.groupValues[1].trim())?.groupValues?.get(1)?.trim(); continue }
+            if (line.startsWith("Saved on", ignoreCase = true)) continue
+            dateLine.matchEntire(line.trim())?.let { date = it.groupValues[1]; continue }
+            val m = row.matchEntire(line)
+            if (m == null) {
+                if (service.containsMatchIn(line)) { skipped++ } else errors.add(ParseError(line1, "Line is not a dated message row."))
+                continue
+            }
+            var body = m.groupValues[3]
+            if (body.startsWith("\"") && !(body.length >= 2 && closesQuote(body))) {
+                val sb = StringBuilder(body.substring(1))
+                var closed = false
+                while (i < ls.size && !closed) {
+                    val next = ls[i]; i++
+                    if (closesQuote(next)) { sb.append('\n').append(next.dropLast(1)); closed = true } else sb.append('\n').append(next)
+                }
+                if (!closed) { errors.add(ParseError(line1, "Quoted multi-line message never closes.")); continue }
+                body = sb.toString().replace("\"\"", "\"")
+            } else if (body.length >= 2 && body.startsWith("\"") && closesQuote(body)) {
+                body = body.substring(1, body.length - 1).replace("\"\"", "\"")
+            }
+            val d = date
+            if (d == null) { errors.add(ParseError(line1, "Message row appears before any date line.")); continue }
+            val ts = Timestamps.parse(d + " " + m.groupValues[1].trim(), options.zone, order)
+            if (ts == null) { errors.add(ParseError(line1, "Unreadable date or time.")); continue }
+            if (ts.zoneAssumed) zoneAssumed = true
+            val sender = m.groupValues[2].trim()
+            val ph = placeholder.matchEntire(body.trim())
+            if (sender.isEmpty() || (body.isBlank() && ph == null)) { skipped++; continue }
+            msgs.add(
+                if (ph != null) RawMessage(sender, null, "", ts.ms, ts.precisionMs, attachments = listOf(AttachmentMeta(ph.groupValues[1], null, null)), sourceLine = line1)
+                else RawMessage(sender, null, body, ts.ms, ts.precisionMs, sourceLine = line1),
+            )
+        }
+        if (zoneAssumed) warnings.add("LINE's text export carries no time zone; ${options.zone} was assumed. Times are exact to the minute only.")
+        if (skipped > 0) warnings.add("$skipped service rows (joins, calls, unsent-message notices) were skipped.")
+        if (msgs.any { it.attachments.isNotEmpty() }) warnings.add("Photos, stickers and files are noted by type only; the files themselves are not imported.")
+        return ParseResult(id, "line", null, msgs, errors, warnings, titleGuess = chatTitle?.takeIf { it.isNotEmpty() })
+    }
+}

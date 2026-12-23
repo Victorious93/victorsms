@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added (LINE text exports, roadmap 2, 23 December 2026)
+
+- Import accepts a LINE chat saved as a text file (or the ZIP): a "[LINE] Chat history with NAME" header, date lines, then tab-separated time, sender and text rows; quoted multi-line messages are read. Photos, stickers and files are noted by type only; join, call and unsent-message rows are skipped and counted. LINE does not say which person is you, so the wizard asks; times carry no zone, so your chosen zone is assumed.
+- Tests: `LineTextImporterTest` (4, JVM, synthetic fixture). `:mail-core:test :comms-core:test` passed. The layout is read from LINE's published shape and is not checked against a real LINE export; the app module was not built locally.
+
 ### Added (Slack export files, roadmap 2, 23 December 2026)
 
 - Import accepts the per-channel, per-day JSON files of a Slack workspace export (or the ZIP). Sender (profile display name, else real name, else Slack user ID), text (link markup reduced to its label, `&amp;` decoded), times (whole seconds) and file names and sizes are read; joins, leaves, topic changes and bot notices are skipped and counted. Slack does not say which person is you, so the wizard asks.
