@@ -41,6 +41,11 @@ detail lives in `docs/ARCHITECTURE.md`; the cross-repo communications tracker is
 | 8b | Send pictures and files in Matrix chats (Beeper) | built (not homeserver- or device-tested) | Built 23 Dec 2026: Attach beside the text box, a review step (preview for pictures, name and size), Send. Up to 5 MB per file. Plan below. 23 Dec 2026 follow-up: received files, videos and pictures can be opened in another app or saved (Open, Save; 25 MB cap; installers and scripts Save only). |
 | 8c | Reply to a text from its notification (Google Messages, Beeper) | built (not device-tested) | Built 23 Dec 2026, opt-in: Settings, "Show sender and text in SMS alerts" (off by default). On: the alert names the sender, shows the text and has Reply (unlocked phone only). The lock screen still says only "New SMS". Plan below. |
 | 8d | Pin chats to the top of the Inbox (Google Messages, Beeper) | built (not device-tested) | Built 23 Dec 2026: long-press a chat in the Inbox, Pin to top or Unpin. Pinned chats show 📌 and sit first, newest pin first; up to 10. Kept on this phone only. Plan below. |
+| 9a | App lock with the phone's screen lock (Signal) | built (not device-tested) | Built 23 Dec 2026, off by default: Settings, Lock VictorSMS; locks at start and after 1/5/30/60 minutes away. Plan below. |
+| 9b | Screen security: no screenshots, blank in Recents (Signal) | queued | Plan below. |
+| 9c | Incognito keyboard (Signal) | queued | Plan below. |
+| 9d | Copy a one-time code from its alert (Google Messages) | queued | Plan below. |
+| 9e | Archive chats (Google Messages, Signal, Beeper) | queued | Plan below. |
 | R | Signed release with checksums | owner | Releases need the owner's OK. |
 
 ## Rival feature plans (Beeper, 2026-12-21)
@@ -132,6 +137,25 @@ one PR each.
   The owner typing and tapping send is the owner's tap (rule 1); remote or AI text never goes this way.
 - **8d. Pinned chats (S).** Pin and unpin from the Inbox long-press; pinned chats sit above the rest. Kept on this
   phone only.
+
+## Privacy and everyday gaps (round 4, 2026-12-23)
+
+Found by reading this repo against Signal, Google Messages and Beeper. Rival features are **[Likely]**: each is
+documented on the rival's own help pages or widely reported (Signal: Screen lock, Screen security and Incognito
+Keyboard in Settings, Privacy; Google Messages: one-time-code handling and Archive), but those pages were only seen
+in search results this round, not read through. Clean-room: no rival source read. One PR each, in this order.
+Anything that would show more is opt-in; everything here is off by default.
+
+- **9a. App lock (S).** Phone's own screen lock through the system prompt; VictorSMS never handles the secret.
+- **9b. Screen security (S).** `FLAG_SECURE` on VictorSMS windows when switched on: no screenshots or screen
+  recording, and a blank card in Recents.
+- **9c. Incognito keyboard (S).** Ask the keyboard not to learn from what is typed (`IME_FLAG_NO_PERSONALIZED_LEARNING`)
+  in every VictorSMS text box when switched on. The keyboard decides whether to honour it.
+- **9d. Copy one-time codes (S).** When an incoming text holds a verification code and alerts already show text
+  (8c switch on), the alert gets **Copy code**. Code detection is a pure, tested function; the clipboard copy is
+  marked sensitive on Android 13+ so it is not previewed.
+- **9e. Archive chats (S).** Long-press a chat, Archive: it leaves the Inbox for an "Archived (n)" row and comes
+  back when a new message arrives (Google Messages' behaviour **[Likely]**). Kept on this phone only, like pins.
 
 ### Suggested order
 
