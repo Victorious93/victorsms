@@ -37,6 +37,10 @@ detail lives in `docs/ARCHITECTURE.md`; the cross-repo communications tracker is
 | 7a | Chat snooze (Beeper, Dec 2026) | built (not device-tested) | Built 21 Dec 2026: long-press a chat in the Inbox to snooze it; "Snoozed (n)" row; SMS/MMS and Matrix alerts silenced while snoozed; schema v8 snoozes table. Snooze button inside the SMS thread, Matrix room and email conversation screens (22 Dec 2026). MMS has no screen of its own: picture messages show inside the SMS thread, which has the Snooze button. JVM-tested, not phone-tested. Plan below. |
 | 7b | Reminders on single messages, with a Reminders list (Beeper, Dec 2026) | built (not device-tested) | Built 21 Dec 2026 for saved conversations: long-press a message, Remind me; Reminders screen from the Inbox menu; schema v7. 22 Dec 2026: also in the SMS thread (texts and MMS) and Matrix rooms (tap a message, Remind me; schema v9 keeps the chat, title and a 60-character preview). JVM-tested, not phone-tested. Plan below. Builds on follow-up reminders (schema v5). Size M. |
 | 7c | Threaded replies and Unread Threads for Matrix rooms (Beeper, Dec 2026) | built (not homeserver- or device-tested) | Built 21 Dec 2026: thread replies leave the main timeline; a root shows "n replies" ("· new" when unread) and opens the thread screen, which sends into the thread; "Reply in thread" starts one; Unread threads screen from the Inbox menu (first page of each of the 30 most recent rooms). Seen marks kept on this phone only. Uses Matrix Rust SDK 26.10.15 `TimelineFocus.Thread`, `MsgLikeContent.threadRoot`/`threadSummary`, `Room.threadListService`. JVM-tested helpers only. Plan below. |
+| 8a | Edit and delete your own Matrix messages (Beeper, Google Messages) | built (not homeserver- or device-tested) | Built 23 Dec 2026: tap your own message, Edit (text only) or Delete (asks once). Shows "(edited)" and "Message deleted". Plan below. |
+| 8b | Send pictures and files in Matrix chats (Beeper) | next | Only voice notes and audio can be sent today. Plan below. |
+| 8c | Reply to a text from its notification (Google Messages, Beeper) | planned | The SMS notification has Mark read only. Plan below. |
+| 8d | Pin chats to the top of the Inbox (Google Messages, Beeper) | planned | Plan below. |
 | R | Signed release with checksums | owner | Releases need the owner's OK. |
 
 ## Rival feature plans (Beeper, 2026-12-21)
@@ -111,6 +115,23 @@ for Android only. **[Certain]**
   screen, `ui/screens/Screens.kt` (Unread Threads row), `UnreadCounts.kt`, `MatrixAlerts.kt` (one alert per thread
   reply batch), docs as above.
 - **Size:** L. Needs a homeserver to verify, like every Matrix feature here.
+
+## Everyday gaps (round 3, 2026-12-23)
+
+Found by reading this repo's code against features that Beeper and Google Messages ship. **[Likely]** each rival
+has the feature; it is well known, but their pages were not re-read for this round. Order: 8a → 8b → 8c → 8d,
+one PR each.
+
+- **8a. Edit and delete (S).** `Timeline.edit(EventOrTransactionId, EditedContent.RoomMessage)` and
+  `Timeline.redactEvent` (SDK 26.10.15 bindings read from the sources jar). Own text messages only, and only where
+  the SDK's `isEditable` says yes; delete asks once on screen. Deleted messages used to vanish from the timeline
+  (`MsgLikeKind.Redacted` was dropped); they now show "Message deleted". Bridges decide what the other network sees.
+- **8b. Pictures and files (M).** Pick a picture or file, see it in a review step, then send with
+  `Timeline.sendImage` / `sendFile`. Size cap and the same short-lived cache file as voice notes.
+- **8c. Reply from the notification (S/M).** A Reply action with a text box on the incoming-text notification.
+  The owner typing and tapping send is the owner's tap (rule 1); remote or AI text never goes this way.
+- **8d. Pinned chats (S).** Pin and unpin from the Inbox long-press; pinned chats sit above the rest. Kept on this
+  phone only.
 
 ### Suggested order
 

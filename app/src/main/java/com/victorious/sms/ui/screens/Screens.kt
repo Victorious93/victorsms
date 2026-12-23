@@ -347,6 +347,10 @@ fun RoomScreen(
     var draft by remember { mutableStateOf("") }
     var actionsFor by remember(roomId) { mutableStateOf<String?>(null) }
     var replyingTo by remember(roomId) { mutableStateOf<com.victorious.sms.matrix.UiMessage?>(null) }
+    // Editing and deleting the owner's own messages (roadmap 8a). Delete asks once before it goes out.
+    var editing by remember(roomId) { mutableStateOf<com.victorious.sms.matrix.UiMessage?>(null) }
+    var deleteFor by remember(roomId) { mutableStateOf<com.victorious.sms.matrix.UiMessage?>(null) }
+    var editNote by remember(roomId) { mutableStateOf<String?>(null) }
     var translateText by remember(roomId) { mutableStateOf<String?>(null) }
     // Reminders on single messages (roadmap 7b). Tapping one opens this room's main timeline.
     val reminderPlace = remember(accountId, roomId) { com.victorious.comms.ReminderPlace.MatrixRoom(accountId, roomId) }
@@ -426,8 +430,15 @@ fun RoomScreen(
                         }
                         m.image?.let { MatrixImageView(accountId, it, m.imageBytes) }
                         m.audio?.let { MatrixAudioView(accountId, it, m.audioBytes, m.voice, m.audioMillis) }
+                        // A deleted message shows a muted line and offers no actions.
+                        if (m.deleted) Text(
+                            m.body, fontSize = 13.sp,
+                            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                            modifier = Modifier.background(CharcoalSurface, RoundedCornerShape(12.dp)).padding(10.dp),
+                        )
                         // Tapping the text opens the reaction and reply row for this message; tapping again closes it.
-                        if ((m.image == null && m.audio == null) || m.body.isNotBlank()) Text(
+                        else if ((m.image == null && m.audio == null) || m.body.isNotBlank()) Text(
                             m.body, color = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier.background(CharcoalSurface, RoundedCornerShape(12.dp))
                                 .clickable { actionsFor = if (actionsFor == m.key) null else m.key }.padding(10.dp),
@@ -435,6 +446,7 @@ fun RoomScreen(
                         else TextButton(onClick = { actionsFor = if (actionsFor == m.key) null else m.key }) {
                             Text("React or reply", fontSize = 11.sp, color = Cyan)
                         }
+                        if (m.edited && !m.deleted) Text("(edited)", fontSize = 10.sp, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f))
                         if (threadRoot == null && m.threadReplies > 0 && m.eventId != null) {
                             val unread = remember(m.key, m.threadLatestMs) {
                                 com.victorious.sms.matrix.ThreadReads.isUnread(
@@ -482,6 +494,12 @@ fun RoomScreen(
                             }
                             if (m.body.isNotBlank()) TextButton(onClick = { translateText = m.body; actionsFor = null }) { Text("Translate", color = Cyan) }
                             if (m.eventId != null) TextButton(onClick = { remindFor = m; actionsFor = null }) { Text("Remind me", color = Cyan) }
+                            if (m.editable && m.itemId != null) TextButton(onClick = {
+                                editing = m; replyingTo = null; draft = m.body; actionsFor = null; editNote = null
+                            }) { Text("Edit", color = Cyan) }
+                            if (com.victorious.sms.matrix.MessageEdits.canDelete(m.mine, m.itemId != null, m.deleted)) TextButton(onClick = {
+                                deleteFor = m; actionsFor = null
+                            }) { Text("Delete", color = Magenta) }
                         }
                         m.eventId?.let { ev -> reminders["matrix:$roomId|$ev"] }?.let {
                             Text("Reminder: " + reminderWhen(it), color = Cyan, fontSize = 11.sp)
@@ -496,6 +514,13 @@ fun RoomScreen(
             ) { draft = it }
             typingLine?.let { Text(it, fontSize = 11.sp, color = Cyan, modifier = Modifier.padding(horizontal = 16.dp)) }
             reminderNote?.let { Text(it, fontSize = 11.sp, color = Magenta, modifier = Modifier.padding(horizontal = 16.dp)) }
+            editNote?.let { Text(it, fontSize = 11.sp, color = Magenta, modifier = Modifier.padding(horizontal = 16.dp)) }
+            editing?.let {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Editing your message", fontSize = 11.sp, color = Cyan, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { editing = null; draft = "" }) { Text("Cancel", color = Magenta) }
+                }
+            }
             replyingTo?.let { r ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -519,11 +544,42 @@ fun RoomScreen(
                 Button(enabled = draft.isNotBlank(), onClick = {
                     val text = draft; draft = ""
                     if (shares) { lastTypingSent = 0L; scope.launch(Dispatchers.IO) { runCatching { room?.typingNotice(false) } } }
-                    val answers = replyingTo?.eventId; replyingTo = null
-                    scope.launch(Dispatchers.IO) { runCatching { if (answers != null) model.reply(text, answers) else model.send(text) } }
-                }) { Text("Send") }
+                    val edit = editing; editing = null
+                    if (edit != null) {
+                        val id = edit.itemId
+                        val changed = com.victorious.sms.matrix.MessageEdits.newText(edit.body, text)
+                        if (id != null && changed != null) scope.launch(Dispatchers.IO) {
+                            runCatching { model.edit(id, changed) }.onFailure { editNote = "The edit did not go through. Try again." }
+                        }
+                    } else {
+                        val answers = replyingTo?.eventId; replyingTo = null
+                        scope.launch(Dispatchers.IO) { runCatching { if (answers != null) model.reply(text, answers) else model.send(text) } }
+                    }
+                }) { Text(if (editing != null) "Save" else "Send") }
             }
         }
+    }
+    deleteFor?.let { m ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { deleteFor = null },
+            title = { Text("Delete this message?", color = Cyan) },
+            text = {
+                Text(
+                    "It is removed for everyone in this chat. People may already have read it, and a bridged app " +
+                        "(WhatsApp, Signal and others) may keep its own copy.",
+                    color = MaterialTheme.colorScheme.onBackground, fontSize = 13.sp,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val id = m.itemId; deleteFor = null
+                    if (id != null) scope.launch(Dispatchers.IO) {
+                        runCatching { model?.delete(id) }.onFailure { editNote = "The message was not deleted. Try again." }
+                    }
+                }) { Text("Delete", color = Magenta) }
+            },
+            dismissButton = { TextButton(onClick = { deleteFor = null }) { Text("Cancel", color = Cyan) } },
+        )
     }
     translateText?.let { t -> TranslateDialog(t, draftMode = false, onUse = null, onDismiss = { translateText = null }) }
     remindFor?.let { m ->
