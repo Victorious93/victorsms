@@ -21,7 +21,7 @@ object SmsAlertDetails {
     /** One preview: control characters dropped, runs of blank space folded, cut at [MAX_PREVIEW] with an ellipsis. */
     fun preview(body: String, mms: Boolean): String {
         if (mms) return "Picture message"
-        val folded = body.filter { it == '\n' || !it.isISOControl() }.replace(Regex("[ \\t]+"), " ").replace(Regex("\\n{3,}"), "\n\n").trim()
+        val folded = body.filter { it == '\n' || it == '\t' || !it.isISOControl() }.replace(Regex("[ \\t]+"), " ").replace(Regex("\\n{3,}"), "\n\n").trim()
         if (folded.isEmpty()) return "Empty message"
         return if (folded.length <= MAX_PREVIEW) folded else folded.take(MAX_PREVIEW - 1).trimEnd() + "…"
     }
