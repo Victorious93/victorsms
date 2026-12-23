@@ -475,3 +475,96 @@ class DiscordJsonImporter : Importer {
 
     private companion object { val FRACTION = Regex("""\.(\d+)""") }
 }
+
+/**
+ * Slack workspace export, one channel-day file (`channel/2020-12-23.json`): a top-level array of message objects with
+ * `ts` ("1608732245.000200", seconds with a six-digit sequence part), `user`, optional `user_profile`, `text`,
+ * `subtype` and `files`. Read from Slack's documented export shape; the fixture in the tests is synthetic and no real
+ * export has been checked. Slack does not say which person is the owner, so the wizard asks. Channel join/leave,
+ * topic and similar subtyped entries are skipped; reactions, link previews and file contents are not imported.
+ */
+class SlackJsonImporter : Importer {
+    override val id = "slack-json"
+    override val label = "Slack export (channel day JSON)"
+    private val json = Json { isLenient = false }
+
+    override fun sniff(input: ImportInput): Int {
+        val head = input.text.take(6000)
+        if (!head.trimStart().startsWith("[") || !TS.containsMatchIn(head)) return 0
+        val typed = head.contains("\"type\"") && head.contains("\"message\"")
+        return if (typed && (head.contains("\"user\"") || head.contains("\"bot_id\""))) 90 else if (typed) 60 else 0
+    }
+
+    override fun parse(input: ImportInput, options: ParseOptions): ParseResult {
+        val warnings = ArrayList<String>()
+        val errors = ArrayList<ParseError>()
+        fun fail(message: String) = ParseResult(id, "slack", null, emptyList(), errors + ParseError(0, message), warnings)
+        val root = try { json.parseToJsonElement(input.text) } catch (e: Exception) { return fail("Not valid JSON: ${e.message?.take(120)}") }
+        val array = root as? JsonArray ?: return fail("Unexpected JSON shape; expected one Slack channel-day file (a list of messages).")
+        val msgs = ArrayList<RawMessage>()
+        var service = 0
+        array.forEachIndexed { idx, el ->
+            val line = idx + 1
+            val o = el as? JsonObject
+            if (o == null) { errors.add(ParseError(line, "Element is not an object.")); return@forEachIndexed }
+            val type = o.str("type")
+            val subtype = o.str("subtype")
+            if ((type != null && type != "message") || (subtype != null && subtype !in KEPT_SUBTYPES)) { service++; return@forEachIndexed }
+            val text = unmark(o.str("text").orEmpty())
+            val attachments = ArrayList<AttachmentMeta>()
+            (o["files"] as? JsonArray)?.forEach { f ->
+                (f as? JsonObject)?.let { fo ->
+                    val name = fo.str("name") ?: fo.str("title")
+                    if (name != null) attachments.add(AttachmentMeta(name, fo.str("mimetype"), fo.num("size")))
+                }
+            }
+            if (text.isEmpty() && attachments.isEmpty()) { errors.add(ParseError(line, "Message has no text and no recognised attachment.")); return@forEachIndexed }
+            val tsMs = parseTs(o.str("ts"))
+            if (tsMs == null) { errors.add(ParseError(line, "Unreadable timestamp.")); return@forEachIndexed }
+            val profile = o["user_profile"] as? JsonObject
+            val sender = listOf(profile?.str("display_name"), profile?.str("real_name"), o.str("username"), o.str("user"))
+                .firstOrNull { !it.isNullOrBlank() }.orEmpty().trim()
+            msgs.add(
+                RawMessage(
+                    sender = sender, direction = null, body = text, ts = tsMs, tsPrecisionMs = 1,
+                    providerId = o.str("client_msg_id")?.takeIf { it.isNotBlank() } ?: o.str("ts"),
+                    attachments = attachments, sourceLine = line,
+                ),
+            )
+        }
+        if (service > 0) warnings.add("$service service entries (joins, leaves, topic and name changes, bot or app notices) were skipped.")
+        if (msgs.isNotEmpty() && msgs.all { it.sender.isEmpty() }) warnings.add("No sender names were found in this file.")
+        warnings.add("Slack user IDs such as U024BE7LH stand in for people when the file has no profile name.")
+        return ParseResult(id, "slack", null, msgs, errors, warnings)
+    }
+
+    /** "1608732245.000200" -> epoch ms. The part after the dot is a sequence number, not a fraction, so only seconds count. */
+    private fun parseTs(s: String?): Long? {
+        val sec = s?.substringBefore('.')?.takeIf { it.length in 9..11 && it.all(Char::isDigit) }?.toLongOrNull() ?: return null
+        return sec * 1000
+    }
+
+    /** Slack's message markup: <url|label> -> label, <url> -> url, <@U1> / <#C1|name> kept readable, entities decoded. */
+    private fun unmark(s: String): String {
+        val linked = MARKUP.replace(s) { m ->
+            val inner = m.groupValues[1]
+            val label = inner.substringAfter('|', "")
+            when {
+                label.isNotEmpty() -> label
+                inner.startsWith("@") -> inner
+                inner.startsWith("#") -> inner
+                else -> inner
+            }
+        }
+        return linked.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&").trim()
+    }
+
+    private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+    private fun JsonObject.num(key: String): Long? = (this[key] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content?.toLongOrNull()
+
+    private companion object {
+        val TS = Regex(""""ts"\s*:\s*"\d{9,11}\.\d+"""")
+        val MARKUP = Regex("""<([^<>]+)>""")
+        val KEPT_SUBTYPES = setOf("thread_broadcast", "file_share", "me_message", "reminder_add")
+    }
+}
