@@ -155,6 +155,14 @@ replies appear on WhatsApp, Signal and the rest (built, not tested against a rea
 Long-press a chat in the Inbox and choose **Pin to top** to keep it above the rest; it shows 📌. Long-press it
 again and choose **Unpin** to put it back in date order. You can pin up to 10 chats. Pins stay on this phone.
 
+### Archiving chats (built, not tested on a phone)
+
+Long-press a chat in the Inbox and choose **Archive** to tidy it away. It moves to the **Archived (n)** row at the
+bottom of the Inbox; nothing is deleted, and archiving a pinned chat unpins it. When a new message arrives in it,
+the chat comes back to the Inbox on its own and alerts as usual. To bring one back yourself, open **Archived**,
+long-press it and choose **Move to Inbox**. In Matrix chats, a new reaction or other activity counts as new. The
+list stays on this phone.
+
 ### Replying from a text's notification (built, not tested on a phone)
 
 By default an alert for a new text says only "New SMS", so nothing private shows. To reply without opening
