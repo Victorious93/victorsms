@@ -950,6 +950,16 @@ in `VictorApp.onCreate` and sets or clears `WindowManager.LayoutParams.FLAG_SECU
 current activity at once. Compose dialogs use `SecureFlagPolicy.Inherit` (the default), so they follow their activity.
 Notifications are outside the app's windows and follow their own settings.
 
+## Copy a one-time code from its alert (roadmap 9d, 23 December 2026; JVM- and Robolectric-tested; not tried on a phone)
+
+Only when the opt-in alert details (8c) are on. `sms/OneTimeCodes.find` (pure) needs a code word and exactly one
+4–8-digit number (or 3+3 digits with a space or hyphen) that is not money, a percentage, a time, a decimal, part of a
+longer or phone-like number, or a year after a month and day; two different numbers give nothing. `IncomingSmsNotifications`
+then adds **Copy code** (immutable, authentication required, no extras: the code is never in the intent).
+`OneTimeCodeCopyReceiver` refuses while the device is locked or the setting is off, resolves the stored text again with
+`resolveTarget`, re-finds the code and sets the clipboard on the main thread, with `ClipDescription.EXTRA_IS_SENSITIVE`
+on API 33+ and a toast below 33. The code is not logged or stored elsewhere. Not built: auto-delete of old code texts.
+
 ## Reminders on single messages, with a Reminders list (roadmap 7b, 21 December 2026)
 
 Status: built for saved conversations, the SMS thread (texts and MMS) and Matrix rooms, and JVM-tested (MessageRemindersTest 8, MessageReminderMigrationTest 2, MessageRemindersAndroidTest 5, LiveMessageRemindersTest 5, ReminderPlaceTest 2, LiveMessageRemindersAndroidTest 4). Not tested on a phone.

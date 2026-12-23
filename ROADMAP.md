@@ -44,7 +44,7 @@ detail lives in `docs/ARCHITECTURE.md`; the cross-repo communications tracker is
 | 9a | App lock with the phone's screen lock (Signal) | built (not device-tested) | Built 23 Dec 2026, off by default: Settings, Lock VictorSMS; locks at start and after 1/5/30/60 minutes away. Plan below. |
 | 9b | Screen security: no screenshots, blank in Recents (Signal) | built (not device-tested) | Built 23 Dec 2026, off by default: Settings, Screen security; FLAG_SECURE on every activity. Plan below. |
 | 9c | Incognito keyboard (Signal) | built (not device-tested) | Built 23 Dec 2026, off by default: Settings, Incognito keyboard; asks the keyboard not to learn (IME_FLAG_NO_PERSONALIZED_LEARNING). Plan below. |
-| 9d | Copy a one-time code from its alert (Google Messages) | queued | Plan below. |
+| 9d | Copy a one-time code from its alert (Google Messages) | built (not device-tested) | Built 23 Dec 2026: with the opt-in alert details on, a text holding one verification code gets Copy code (unlocked phone only; clip marked sensitive on Android 13+). Plan below. |
 | 9e | Archive chats (Google Messages, Signal, Beeper) | queued | Plan below. |
 | R | Signed release with checksums | owner | Releases need the owner's OK. |
 
