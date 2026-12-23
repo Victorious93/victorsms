@@ -55,6 +55,8 @@ fun SnoozeDialog(
     inboxKey: String, title: String, snoozedUntil: Long?, onClose: () -> Unit, onChanged: (String) -> Unit,
     /** Set from the Inbox only (roadmap 8d): null hides the pin button, as inside a chat. */
     pinned: Boolean? = null, onTogglePin: () -> Unit = {},
+    /** Set from the Inbox only (roadmap 9e): null hides the archive button. */
+    archived: Boolean? = null, onToggleArchive: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -84,6 +86,7 @@ fun SnoozeDialog(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, color = MaterialTheme.colorScheme.onBackground, fontSize = 13.sp)
                 if (pinned != null) TextButton(onClick = onTogglePin) { Text(if (pinned) "Unpin" else "Pin to top", color = Cyan) }
+                if (archived != null) TextButton(onClick = onToggleArchive) { Text(if (archived) "Move to Inbox" else "Archive", color = Cyan) }
                 if (snoozedUntil != null) {
                     Text("Snoozed until " + snoozeWhen(snoozedUntil) + ".", color = MaterialTheme.colorScheme.onBackground, fontSize = 12.sp)
                     TextButton(onClick = { unsnooze() }) { Text("Unsnooze now", color = Magenta) }
