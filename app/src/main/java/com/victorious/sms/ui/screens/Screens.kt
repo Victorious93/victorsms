@@ -40,6 +40,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -351,6 +352,16 @@ fun RoomScreen(
     var editing by remember(roomId) { mutableStateOf<com.victorious.sms.matrix.UiMessage?>(null) }
     var deleteFor by remember(roomId) { mutableStateOf<com.victorious.sms.matrix.UiMessage?>(null) }
     var editNote by remember(roomId) { mutableStateOf<String?>(null) }
+    // Pictures and files (roadmap 8b): picked, shown in a review step, sent only on the owner's Send.
+    var pendingMedia by remember(roomId) { mutableStateOf<com.victorious.mail.AttachmentData?>(null) }
+    var mediaBusy by remember(roomId) { mutableStateOf(false) }
+    val pickMedia = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            runCatching { withContext(Dispatchers.IO) { com.victorious.sms.mail.AttachmentInput.load(ctx, listOf(uri), emptyList()).single() } }
+                .onSuccess { pendingMedia = it; editNote = null }
+                .onFailure { editNote = it.message ?: "That file could not be read." }
+        }
+    }
     var translateText by remember(roomId) { mutableStateOf<String?>(null) }
     // Reminders on single messages (roadmap 7b). Tapping one opens this room's main timeline.
     val reminderPlace = remember(accountId, roomId) { com.victorious.comms.ReminderPlace.MatrixRoom(accountId, roomId) }
@@ -540,6 +551,7 @@ fun RoomScreen(
                         scope.launch(Dispatchers.IO) { runCatching { room?.typingNotice(true) } }
                     }
                 }, placeholder = { Text("Message") }, modifier = Modifier.weight(1f))
+                if (editing == null) TextButton(enabled = !mediaBusy, onClick = { pickMedia.launch(arrayOf("*/*")) }) { Text("Attach", color = Cyan) }
                 Spacer(Modifier.padding(4.dp))
                 Button(enabled = draft.isNotBlank(), onClick = {
                     val text = draft; draft = ""
@@ -558,6 +570,42 @@ fun RoomScreen(
                 }) { Text(if (editing != null) "Save" else "Send") }
             }
         }
+    }
+    pendingMedia?.let { a ->
+        val kind = com.victorious.sms.matrix.MediaSend.kindOf(a.mime)
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { if (!mediaBusy) pendingMedia = null },
+            title = { Text("Send to ${room?.displayName() ?: roomId}?", color = Cyan) },
+            text = {
+                Column {
+                    if (kind == com.victorious.sms.matrix.MediaSend.Kind.IMAGE) {
+                        val preview = remember(a) { decodeBounded(a.bytes, 512) }
+                        preview?.let {
+                            androidx.compose.foundation.Image(
+                                it.asImageBitmap(), contentDescription = "Picture to send",
+                                modifier = Modifier.fillMaxWidth().height(200.dp),
+                            )
+                        }
+                    }
+                    Text(
+                        com.victorious.sms.matrix.MediaSend.summary(a.filename, a.bytes.size, kind),
+                        color = MaterialTheme.colorScheme.onBackground, fontSize = 13.sp,
+                    )
+                    Text("Everyone in this chat, and the app it is bridged to, will get it.", color = MaterialTheme.colorScheme.onBackground, fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !mediaBusy, onClick = {
+                    mediaBusy = true
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) { runCatching { model?.sendMedia(ctx.cacheDir, a.filename, a.mime, a.bytes) } }
+                        mediaBusy = false; pendingMedia = null
+                        editNote = if (result.isFailure) "The ${if (kind == com.victorious.sms.matrix.MediaSend.Kind.IMAGE) "picture" else "file"} was not sent. Try again." else null
+                    }
+                }) { Text(if (mediaBusy) "Sending…" else "Send", color = Cyan) }
+            },
+            dismissButton = { TextButton(enabled = !mediaBusy, onClick = { pendingMedia = null }) { Text("Cancel", color = Magenta) } },
+        )
     }
     deleteFor?.let { m ->
         androidx.compose.material3.AlertDialog(

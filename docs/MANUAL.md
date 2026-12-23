@@ -150,6 +150,13 @@ that message. A reply shows the message it answers as a one-line quote. A messag
 can get reactions but not replies. Nothing is sent until you tap. Bridges decide how reactions and
 replies appear on WhatsApp, Signal and the rest (built, not tested against a real homeserver).
 
+### Sending pictures and files in Matrix chats (built, not tested against a homeserver or on a phone)
+
+Tap **Attach** beside the text box and pick a picture or file (up to 5 MB). VictorSMS shows it first, with
+its name and size; tap **Send** to send it to everyone in the chat, or **Cancel**. JPEG, PNG, GIF and WebP
+pictures show inside the chat; other files, including HEIC photos, arrive as files. Files you receive show
+as "📎" and their name; opening them from VictorSMS is not built yet.
+
 ### Editing and deleting your own Matrix messages (built, not tested against a homeserver or on a phone)
 
 Tap one of your own messages. **Edit** (for text messages) puts the text in the box; change it and tap
