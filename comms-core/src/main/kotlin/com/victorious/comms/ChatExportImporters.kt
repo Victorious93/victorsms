@@ -6,6 +6,8 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.nio.ByteBuffer
+import java.time.LocalDateTime
+import java.time.ZoneOffset
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 
@@ -287,5 +289,112 @@ class GoogleVoiceHtmlImporter : Importer {
             if (cp != null && Character.isValidCodePoint(cp)) String(Character.toChars(cp)) else r.value
         }
         return a.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&nbsp;", " ").replace("&amp;", "&")
+    }
+}
+
+/**
+ * Telegram Desktop "Export chat history" in its default HTML format (messages.html, messages2.html, ... , 23 December 2026).
+ * Written from the shape Telegram Desktop writes: `<div class="message default clearfix" id="messageN">` per message (and
+ * `class="message service"` for joins, calls and pins), with `<div class="pull_right date details" title="dd.MM.yyyy HH:mm:ss UTC+hh:mm">`,
+ * `<div class="from_name">Name</div>` (absent on a message joined to the previous one from the same sender, which then
+ * takes that sender) and `<div class="text">text</div>`. The title carries the offset, so no zone is assumed unless it is missing.
+ * Telegram does not say which person is you, so direction stays unset and the wizard asks. Read with regular expressions, not an
+ * XML parser, so there is no entity or DTD handling to attack. Bodies are never logged; errors name the message id only.
+ * Link addresses and media files are not imported (a media-only message becomes an attachment note). Not checked against a real export.
+ */
+class TelegramHtmlImporter : Importer {
+    override val id = "telegram-html"
+    override val label = "Telegram Desktop chat export (HTML)"
+
+    private val start = Regex("""<div\s+class="message\s+(default|service)([^"]*)"\s+id="message(-?\d+)"""", RegexOption.IGNORE_CASE)
+    private val title = Regex("""class="[^"]*\bdate\b[^"]*"\s+title="([^"]*)"""", RegexOption.IGNORE_CASE)
+    private val from = Regex("""<div\s+class="from_name">(.*?)</div>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+    private val textDiv = Regex("""<div\s+class="text">(.*?)</div>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+    private val mediaLink = Regex("""<a\s+class="[^"]*(?:photo_wrap|\bmedia\b)[^"]*"\s+href="([^"]*)"""", RegexOption.IGNORE_CASE)
+    private val link = Regex("""<a\s+[^>]*href="([^"]*)"[^>]*>(.*?)</a>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+    private val pageTitle = Regex("""class="page_header".*?<div\s+class="text bold">(.*?)</div>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+    private val br = Regex("""<br\s*/?>""", RegexOption.IGNORE_CASE)
+    private val tag = Regex("""<[^>]*>""")
+    private val numeric = Regex("""&#(x[0-9a-fA-F]{1,6}|\d{1,7});""")
+    private val stamp = Regex("""^(\d{2})\.(\d{2})\.(\d{4}) (\d{2}):(\d{2}):(\d{2})(?: UTC([+-]\d{2}):(\d{2}))?$""")
+
+    override fun sniff(input: ImportInput): Int {
+        val head = input.text.take(200_000)
+        return if (head.contains("page_header") && start.containsMatchIn(head) && head.contains("date details")) 93 else 0
+    }
+
+    override fun parse(input: ImportInput, options: ParseOptions): ParseResult {
+        val errors = ArrayList<ParseError>()
+        val warnings = ArrayList<String>()
+        val msgs = ArrayList<RawMessage>()
+        val text = input.text
+        val starts = start.findAll(text).toList()
+        var service = 0
+        var zoneAssumed = false
+        var linkTargetsDropped = 0
+        var lastSender = ""
+        for ((i, m) in starts.withIndex()) {
+            val end = if (i + 1 < starts.size) starts[i + 1].range.first else text.length
+            val block = text.substring(m.range.first, end)
+            val msgId = m.groupValues[3]
+            if (m.groupValues[1].equals("service", ignoreCase = true)) { service++; continue }
+            val joined = Regex("""\bjoined\b""").containsMatchIn(m.groupValues[2])
+            val fromHtml = if (joined) null else from.find(block)?.groupValues?.get(1)
+            val sender = if (fromHtml != null) decode(strip(fromHtml)).also { lastSender = it } else lastSender
+            val bodyHtml = textDiv.find(block)?.groupValues?.get(1)
+            val body = bodyHtml?.let {
+                link.findAll(it).forEach { a -> if (strip(a.groupValues[2]).trim() != decode(a.groupValues[1]).trim()) linkTargetsDropped++ }
+                decode(strip(it))
+            }.orEmpty()
+            val attachments = ArrayList<AttachmentMeta>()
+            if (body.isEmpty() && (block.contains("media_wrap") || block.contains("photo_wrap"))) {
+                val href = mediaLink.find(block)?.groupValues?.get(1)
+                attachments.add(AttachmentMeta(href?.substringAfterLast('/')?.takeIf { it.isNotBlank() && !it.startsWith("(") }, null, null))
+            }
+            if (body.isEmpty() && attachments.isEmpty()) { errors.add(ParseError(i + 1, "Message $msgId has no text and no recognised attachment.")); continue }
+            val ts = parseStamp(title.find(block)?.groupValues?.get(1), options)
+            if (ts == null) { errors.add(ParseError(i + 1, "Message $msgId has no readable time.")); continue }
+            if (ts.zoneAssumed) zoneAssumed = true
+            if (sender.isEmpty()) { errors.add(ParseError(i + 1, "Message $msgId has no sender and none before it to continue from.")); continue }
+            msgs.add(
+                RawMessage(
+                    sender = sender, direction = null, body = body, ts = ts.ms, tsPrecisionMs = 1000L,
+                    providerId = msgId, attachments = attachments, sourceLine = i + 1,
+                ),
+            )
+        }
+        if (starts.isEmpty()) errors.add(ParseError(0, "No messages found."))
+        if (zoneAssumed) warnings.add("Some messages had no time zone; their local time was read in ${options.zone}, so that zone was assumed.")
+        if (service > 0) warnings.add("$service service entries (joins, calls, pins, renames) were skipped.")
+        if (linkTargetsDropped > 0) warnings.add("$linkTargetsDropped formatted links kept only their visible text; the link addresses are not imported.")
+        warnings.add("Pictures, voice notes and files are not imported, only a note that one was there.")
+        val name = pageTitle.find(text.take(20_000))?.groupValues?.get(1)?.let { decode(strip(it)).trim() }?.takeIf { it.isNotEmpty() }
+        return ParseResult(id, "telegram", null, msgs, errors, warnings, titleGuess = name)
+    }
+
+    private fun parseStamp(raw: String?, options: ParseOptions): Timestamps.Parsed? {
+        val m = stamp.find(raw?.trim() ?: return null) ?: return null
+        val g = m.groupValues
+        return try {
+            val local = LocalDateTime.of(g[3].toInt(), g[2].toInt(), g[1].toInt(), g[4].toInt(), g[5].toInt(), g[6].toInt())
+            if (g[7].isEmpty()) {
+                Timestamps.Parsed(local.atZone(options.zone).toInstant().toEpochMilli(), 1000L, true)
+            } else {
+                val sign = if (g[7].startsWith("-")) -1 else 1
+                val offset = ZoneOffset.ofHoursMinutes(g[7].trimStart('+', '-').toInt() * sign, g[8].toInt() * sign)
+                Timestamps.Parsed(local.toInstant(offset).toEpochMilli(), 1000L, false)
+            }
+        } catch (e: java.time.DateTimeException) { null }
+    }
+
+    private fun strip(html: String): String = tag.replace(br.replace(html, "\n"), "")
+
+    private fun decode(s: String): String {
+        val a = numeric.replace(s) { r ->
+            val v = r.groupValues[1]
+            val cp = if (v.startsWith("x")) v.substring(1).toIntOrNull(16) else v.toIntOrNull()
+            if (cp != null && Character.isValidCodePoint(cp)) String(Character.toChars(cp)) else r.value
+        }
+        return a.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&nbsp;", " ").replace("&amp;", "&").trim()
     }
 }
