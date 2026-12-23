@@ -6,6 +6,8 @@ import com.victorious.sms.twilio.VoiceCalling
 class VictorApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        // Screen security (roadmap 9b): marks every VictorSMS window secure while the setting is on.
+        registerActivityLifecycleCallbacks(com.victorious.sms.lock.ScreenSecurity.callbacks)
         // Firebase is only used for incoming alias-call pushes, and only if Victorious configured his own project.
         VoiceCalling.initFirebaseIfConfigured(this)
         // Own SIP server: register the Telecom account and (re)connect if provisioned. Never throws at startup.
