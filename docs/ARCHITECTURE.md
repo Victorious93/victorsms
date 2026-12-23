@@ -918,6 +918,15 @@ Status: built and JVM-tested (MailAttachmentCacheCapTest, 5 tests). Not tested o
 - Composer limits: attachments already in the composer, from Forward or a resumed draft, count toward the 8-file and 10 MiB total limits when the owner adds files (AttachmentInput.load already received the existing list). New helpers AttachmentInput.canAdd, overLimit and limitNotice drive the screen. When the existing attachments fill 8 files or 10 MiB, Attach files and the shared-files button are disabled and a notice says the limit is reached. If a forward or draft already has more than 8 attachments or more than 10 MiB in total, nothing is dropped: the attachments stay, a notice asks the owner to remove some, and Attach files, Save draft and Send stay disabled until the attachments are within both limits.
 
 
+## Incognito keyboard (roadmap 9c, 23 December 2026; JVM-tested rule; not tried on a phone)
+
+Signal-style, off by default (`SharedPreferences("incognito_keyboard")`, mirrored in one Compose state). `VictorSMSTheme`
+wraps every screen in `lock/IncognitoKeyboard.Scope`, which, while on, uses Compose's `InterceptPlatformTextInput`
+(`@ExperimentalComposeUiApi`) to wrap each `PlatformTextInputMethodRequest` and add
+`EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING` after the field fills its `EditorInfo` (`IncognitoKeyboardRules`, pure).
+Honouring the flag is up to the keyboard. Notification `RemoteInput` replies are system UI and not covered. A text
+box that already has the keyboard keeps its old options until it is focused again [Likely].
+
 ## Reminders on single messages, with a Reminders list (roadmap 7b, 21 December 2026)
 
 Status: built for saved conversations, the SMS thread (texts and MMS) and Matrix rooms, and JVM-tested (MessageRemindersTest 8, MessageReminderMigrationTest 2, MessageRemindersAndroidTest 5, LiveMessageRemindersTest 5, ReminderPlaceTest 2, LiveMessageRemindersAndroidTest 4). Not tested on a phone.
