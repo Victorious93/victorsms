@@ -150,6 +150,15 @@ that message. A reply shows the message it answers as a one-line quote. A messag
 can get reactions but not replies. Nothing is sent until you tap. Bridges decide how reactions and
 replies appear on WhatsApp, Signal and the rest (built, not tested against a real homeserver).
 
+### Replying from a text's notification (built, not tested on a phone)
+
+By default an alert for a new text says only "New SMS", so nothing private shows. To reply without opening
+the app, turn on **Settings → Show sender and text in SMS alerts**. Alerts then name the sender, show the
+text and have **Reply**: type your answer in the notification and send it. It goes to that sender, on the SIM
+you last used for that number. The lock screen keeps showing only "New SMS", and Reply works only after you
+unlock the phone. If the reply could not be sent, a notice says so and the alert comes back; open the
+conversation to try again.
+
 ### Sending pictures and files in Matrix chats (built, not tested against a homeserver or on a phone)
 
 Tap **Attach** beside the text box and pick a picture or file (up to 5 MB). VictorSMS shows it first, with
