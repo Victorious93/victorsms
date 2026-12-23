@@ -7,6 +7,11 @@
 - Import accepts a Skype "Export your data" `messages.json` that holds one conversation. Sender (display name, else Skype ID), text (markup and quoted replies removed, entities decoded), times (ISO, to the millisecond) and message IDs are read; pictures and files are noted by type only; calls, member changes and other events are skipped and counted. A file with several conversations is refused with a message asking for one at a time. Skype does not say which person is you, so the wizard asks.
 - Tests: `SkypeJsonImporterTest` (3, JVM, synthetic fixture). Gradle could not resolve plugins offline here, so the comms-core sources and importer tests were compiled with the Kotlin compiler and run with JUnit directly: the new tests and the other importer tests passed; the 4 tests that need the SQLite JDBC driver could not run. The layout is read from Skype's published shape and is not checked against a real export; the app module was not built locally.
 
+### Added (screen security, roadmap 9b, 23 December 2026)
+
+- Settings, **Screen security**, off by default. On: every VictorSMS screen (chats, dialer, call and approval screens, and their dialogs) is marked secure, so screenshots and recordings come out black and Recent apps shows a blank card.
+- Tests: `ScreenSecurityRulesTest` (3, JVM). The app module was not built locally (no Android SDK here); CI builds and tests it. Not tried on a phone.
+
 ### Added (lock VictorSMS with the phone's screen lock, roadmap 9a, 23 December 2026)
 
 - Settings, **Lock VictorSMS**, off by default. On: the app asks for the phone's own fingerprint, face, PIN, pattern or password when it opens and after 1, 5, 30 or 60 minutes out of sight (default 1). The phone checks; VictorSMS never sees or stores them. Needs a screen lock on the phone; otherwise the switch stays off and says so.

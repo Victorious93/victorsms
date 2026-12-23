@@ -42,7 +42,7 @@ detail lives in `docs/ARCHITECTURE.md`; the cross-repo communications tracker is
 | 8c | Reply to a text from its notification (Google Messages, Beeper) | built (not device-tested) | Built 23 Dec 2026, opt-in: Settings, "Show sender and text in SMS alerts" (off by default). On: the alert names the sender, shows the text and has Reply (unlocked phone only). The lock screen still says only "New SMS". Plan below. |
 | 8d | Pin chats to the top of the Inbox (Google Messages, Beeper) | built (not device-tested) | Built 23 Dec 2026: long-press a chat in the Inbox, Pin to top or Unpin. Pinned chats show 📌 and sit first, newest pin first; up to 10. Kept on this phone only. Plan below. |
 | 9a | App lock with the phone's screen lock (Signal) | built (not device-tested) | Built 23 Dec 2026, off by default: Settings, Lock VictorSMS; locks at start and after 1/5/30/60 minutes away. Plan below. |
-| 9b | Screen security: no screenshots, blank in Recents (Signal) | queued | Plan below. |
+| 9b | Screen security: no screenshots, blank in Recents (Signal) | built (not device-tested) | Built 23 Dec 2026, off by default: Settings, Screen security; FLAG_SECURE on every activity. Plan below. |
 | 9c | Incognito keyboard (Signal) | built (not device-tested) | Built 23 Dec 2026, off by default: Settings, Incognito keyboard; asks the keyboard not to learn (IME_FLAG_NO_PERSONALIZED_LEARNING). Plan below. |
 | 9d | Copy a one-time code from its alert (Google Messages) | queued | Plan below. |
 | 9e | Archive chats (Google Messages, Signal, Beeper) | queued | Plan below. |
