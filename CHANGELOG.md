@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added (Telegram Desktop HTML chat exports, roadmap 2, 23 December 2026)
+
+- Import accepts Telegram Desktop's default **HTML** export (`messages.html`, `messages2.html`, ... or the ZIP of the export folder), not only the JSON format. Senders, text and times (with their own UTC offset) are read; a message joined to the previous one takes that sender; service entries are skipped and counted; pictures, voice notes and files are not imported, only a note that one was there. Telegram does not say which person is you, so the wizard asks, as for JSON.
+- Read with regular expressions, no XML parser. Tests: `TelegramHtmlImporterTest` (4, JVM, synthetic fixture shaped like Telegram's markup). Not checked against a real Telegram export.
+
 ### Added (pinned chats in the Inbox, roadmap 8d, 23 December 2026)
 
 - Long-press a chat in the Inbox (text, email, Matrix or alias) and choose **Pin to top**; the same dialog offers **Unpin**. Pinned chats show 📌 and sit above everything else, the most recently pinned first, in every filter and search. Up to 10 chats can be pinned. A snoozed chat leaves the Inbox as before, pinned or not.
