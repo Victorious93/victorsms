@@ -162,6 +162,8 @@ In a text conversation, tap **Search** at the top and type. Texts that contain a
 matter. Tap **Close search** when done. Matrix and email chats do not have this yet; use the Inbox search or
 the archive search for those.
 
+**Copy a text.** In a text conversation, tap a text (or a picture message that has text), then **Copy text**. The text goes to your phone's clipboard only, and on Android 13 and later it is marked sensitive so the copy preview is hidden. Very long texts are cut at 20,000 characters. Nothing is sent. Not tried on a phone.
+
 ### Reactions from iPhones (built, not tested on a phone)
 
 When someone on an iPhone reacts to your text, their phone sends you a text such as *Liked “see you at 3”*. Turn on
