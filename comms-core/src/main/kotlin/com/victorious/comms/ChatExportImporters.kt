@@ -662,3 +662,82 @@ class LineTextImporter : Importer {
         return ParseResult(id, "line", null, msgs, errors, warnings, titleGuess = chatTitle?.takeIf { it.isNotEmpty() })
     }
 }
+
+/**
+ * Skype "Export your data" messages file (`messages.json`, or a single conversation cut from it): `{"userId", "exportDate",
+ * "conversations":[{"id", "displayName", "MessageList":[{"id", "originalarrivaltime" (ISO, Z), "messagetype", "displayName",
+ * "from", "content"}]}]}`. Read from the published shape; the fixture in the tests is synthetic and no real Skype export has been
+ * checked, so the layout is [Likely]. Only "Text" and "RichText" messages are read (markup stripped, entities decoded); pictures
+ * and files (`RichText/UriObject`, `RichText/Media_*`) are noted by type only; calls, member changes and other events are
+ * skipped and counted. A whole-account file with more than one conversation is refused: cut out one conversation first.
+ * Skype does not mark which person is the owner in a way this reader trusts, so the owner is asked.
+ */
+class SkypeJsonImporter : Importer {
+    override val id = "skype-json"
+    override val label = "Skype export (messages.json, one conversation)"
+    private val json = Json { isLenient = false }
+
+    override fun sniff(input: ImportInput): Int {
+        val head = input.text.take(12000)
+        if (!head.trimStart().startsWith("{") || !head.contains("\"conversations\"")) return 0
+        val list = head.contains("\"MessageList\"")
+        val time = head.contains("\"originalarrivaltime\"")
+        return when {
+            list && time -> 94
+            list -> 70
+            else -> 0
+        }
+    }
+
+    override fun parse(input: ImportInput, options: ParseOptions): ParseResult {
+        val warnings = ArrayList<String>()
+        val errors = ArrayList<ParseError>()
+        fun fail(message: String) = ParseResult(id, "skype", null, emptyList(), errors + ParseError(0, message), warnings)
+        val root = try { json.parseToJsonElement(input.text) } catch (e: Exception) { return fail("Not valid JSON: ${e.message?.take(120)}") }
+        val obj = root as? JsonObject ?: return fail("Unexpected JSON shape; expected a Skype messages.json file.")
+        val convs = obj["conversations"] as? JsonArray ?: return fail("No conversations array found.")
+        if (convs.size > 1) return fail("This file holds ${convs.size} conversations. Import one at a time: keep a single entry in \"conversations\" and try again.")
+        val conv = convs.firstOrNull() as? JsonObject ?: return fail("No conversation found.")
+        val list = conv["MessageList"] as? JsonArray ?: return fail("No MessageList found.")
+        val msgs = ArrayList<RawMessage>()
+        var service = 0
+        var zoneAssumed = false
+        list.forEachIndexed { idx, el ->
+            val line = idx + 1
+            val o = el as? JsonObject
+            if (o == null) { errors.add(ParseError(line, "Element is not an object.")); return@forEachIndexed }
+            val type = o.str("messagetype")
+            val media = type != null && (type == "RichText/UriObject" || type.startsWith("RichText/Media_") || type == "RichText/Files")
+            if (type != null && type != "Text" && type != "RichText" && !media) { service++; return@forEachIndexed }
+            val text = if (media) "" else plain(o.str("content").orEmpty())
+            if (!media && text.isEmpty()) { errors.add(ParseError(line, "Message has no text.")); return@forEachIndexed }
+            val ts = o.str("originalarrivaltime")?.let { Timestamps.parse(it, options.zone, DateOrder.MDY) }
+            if (ts == null) { errors.add(ParseError(line, "Unreadable timestamp.")); return@forEachIndexed }
+            if (ts.zoneAssumed) zoneAssumed = true
+            val sender = listOf(o.str("displayName"), o.str("from")).firstOrNull { !it.isNullOrBlank() }.orEmpty().trim()
+            val atts = if (media) listOf(AttachmentMeta(if (type == "RichText/UriObject") "Picture" else "File", null, null)) else emptyList()
+            msgs.add(RawMessage(sender, null, text, ts.ms, ts.precisionMs, providerId = o.str("id")?.takeIf { it.isNotBlank() }, attachments = atts, sourceLine = line))
+        }
+        if (zoneAssumed) warnings.add("Some messages had no time zone; ${options.zone} was assumed.")
+        if (service > 0) warnings.add("$service calls, member changes and other events were skipped.")
+        if (msgs.any { it.attachments.isNotEmpty() }) warnings.add("Pictures and files are noted by type only; the files themselves are not imported.")
+        return ParseResult(id, "skype", null, msgs, errors, warnings, titleGuess = conv.str("displayName")?.trim()?.takeIf { it.isNotEmpty() })
+    }
+
+    /** Skype content is a small HTML fragment: <br> and quote blocks become line breaks, other tags are dropped, entities decoded. */
+    private fun plain(html: String): String {
+        val noQuote = QUOTE.replace(html, "")
+        val broken = BR.replace(noQuote, "\n")
+        return TAG.replace(broken, "")
+            .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&#39;", "'").replace("&amp;", "&")
+            .trim()
+    }
+
+    private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+    private companion object {
+        val QUOTE = Regex("""(?is)<quote\b.*?</quote>""")
+        val BR = Regex("""(?i)<br\s*/?>""")
+        val TAG = Regex("""<[^<>]*>""")
+    }
+}
