@@ -216,6 +216,10 @@ fun RoomListScreen(
     val mailEntries = mailRows.map { InboxEntry.Mail(it) }
     val allEntries: List<InboxEntry> = smsThreads.map { InboxEntry.Sms(it) } + aliasEntries + mailEntries + roomsByAccount.values.flatten().map { InboxEntry.Matrix(it) }
     // Unread conversations per source, shown on the filter chips ("SMS (3)"). "all" stays plain; "unread" carries the total.
+    // Saved drafts (roadmap 10c): a chat with unsent text shows "Draft: …" in place of its last message.
+    val draftRev by ChatDrafts.revisions.collectAsState()
+    var drafts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    LaunchedEffect(draftRev) { drafts = withContext(Dispatchers.IO) { ChatDrafts.all(ctx).mapValues { ChatDraftRules.preview(it.value.text) } } }
     // Mark as unread (roadmap 10b): a chat with a mark shows as unread until it is opened or marked read.
     val unreadRev by MarkedUnread.revisions.collectAsState()
     var unreadMarks by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
@@ -340,7 +344,9 @@ fun RoomListScreen(
                         val until = snoozed[e.key]
                         Text((if (e.key in pinned) "📌 " else "") + (if (e.key in muted) "🔕 " else "") + (if (isUnread(e)) "● " else "") + e.title, color = MaterialTheme.colorScheme.onBackground, fontWeight = if (isUnread(e)) FontWeight.ExtraBold else FontWeight.SemiBold, maxLines = 1)
                         if (until != null) Text("Snoozed until " + snoozeWhen(until), color = Magenta, fontSize = 11.sp)
-                        Text(e.subtitle, color = Cyan.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1)
+                        val draftLine = drafts[e.key]
+                        if (draftLine != null) Text("Draft: $draftLine", color = Magenta, fontSize = 12.sp, maxLines = 1)
+                        else Text(e.subtitle, color = Cyan.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1)
                         if (e.accountLabel.isNotBlank()) Text(e.accountLabel, color = Magenta.copy(alpha = 0.7f), fontSize = 11.sp, maxLines = 1)
                     }
                     Text(
@@ -530,6 +536,33 @@ fun RoomScreen(
             runCatching { handle?.cancel() }
             // The screen's own scope ends with it, so the "stopped typing" notice goes out on its own short job.
             if (shares) kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { runCatching { room?.typingNotice(false) } }
+        }
+    }
+    // Saved drafts (roadmap 10c), main timeline only: the unsent text comes back when the room is opened again. Not saved while
+    // editing a sent message, since the box then holds that message.
+    val draftKey = matrixInboxKey(accountId, roomId)
+    var draftRestored by remember(roomId, threadRoot) { mutableStateOf(threadRoot != null) }
+    LaunchedEffect(roomId, threadRoot) {
+        if (threadRoot == null) {
+            val saved = withContext(Dispatchers.IO) { ChatDrafts.get(ctx, draftKey) }
+            if (saved != null && draft.isEmpty()) draft = saved
+            draftRestored = true
+        }
+    }
+    LaunchedEffect(roomId, draft, draftRestored, editing) {
+        if (threadRoot == null && draftRestored && editing == null) {
+            kotlinx.coroutines.delay(600)
+            withContext(Dispatchers.IO) { ChatDrafts.save(ctx, draftKey, draft) }
+        }
+    }
+    val latestDraft by androidx.compose.runtime.rememberUpdatedState(draft)
+    val latestSavable by androidx.compose.runtime.rememberUpdatedState(threadRoot == null && draftRestored && editing == null)
+    DisposableEffect(roomId, threadRoot) {
+        onDispose {
+            if (latestSavable) {
+                val text = latestDraft
+                kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { ChatDrafts.save(ctx.applicationContext, draftKey, text) }
+            }
         }
     }
     // Opening the room ends an Inbox "Mark as unread" (roadmap 10b); the room's own flag is cleared with the read receipt below.
