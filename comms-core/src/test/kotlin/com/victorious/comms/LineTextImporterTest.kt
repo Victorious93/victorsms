@@ -56,6 +56,27 @@ class LineTextImporterTest {
         assertEquals(2, r.errors.size)
     }
 
+    @Test fun emptyFilesAndFilesWithoutMessageRowsGiveNoMessages() {
+        assertTrue(LineTextImporter().parse(input(""), utc).messages.isEmpty())
+        val headerOnly = LineTextImporter().parse(input("[LINE] Chat history with Alice\nSaved on: 12/23/2026, 10:30\n"), utc)
+        assertTrue(headerOnly.messages.isEmpty())
+        assertTrue(headerOnly.errors.isEmpty())
+        assertEquals("Alice", headerOnly.titleGuess)
+        val prose = LineTextImporter().parse(input("just some notes\nnothing dated here\n"), utc)
+        assertTrue(prose.messages.isEmpty())
+        assertEquals(listOf(1, 2), prose.errors.map { it.line })
+        assertTrue(prose.errors.all { it.message == "Line is not a dated message row." })
+    }
+
+    @Test fun anUnreadableDateOrTimeIsReportedByLineAndTheRestIsKept() {
+        val text = "Wed, 12/23/2026\n25:99\tAlice\tbad time\n10:01\tAlice\tkept\n10:02\t\tno sender\n10:03\tBob\t\n"
+        val r = LineTextImporter().parse(input(text), utc)
+        assertEquals(listOf("kept"), r.messages.map { it.body })
+        assertEquals(listOf(2), r.errors.map { it.line })
+        assertEquals("Unreadable date or time.", r.errors.single().message)
+        assertTrue(r.warnings.any { it.contains("2 service rows") })
+    }
+
     @Test fun sniffClaimsLineAndNotOtherChatLogs() {
         assertTrue(LineTextImporter().sniff(input(doc)) >= 90)
         val wa = ImportInput("chat.txt", "12/23/26, 10:30 - Alice: hi\n12/23/26, 10:31 - Bob: yo\n".toByteArray())
