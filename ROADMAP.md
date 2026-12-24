@@ -51,6 +51,7 @@ detail lives in `docs/ARCHITECTURE.md`; the cross-repo communications tracker is
 | 10c | Keep an unsent draft per chat, shown as "Draft:" in the Inbox (Signal, Google Messages) | built (not device-tested) | Built 24 Dec 2026: SMS threads and Matrix rooms keep unsent text (encrypted file, 200 chats); the Inbox shows "Draft: …". Plan below. |
 | 10d | Show iPhone reactions ("Liked …") as reactions on the text they answer (Google Messages) | built (not device-tested) | Built 24 Dec 2026, off by default: Settings, Show iPhone reactions as reactions; classic and iOS 18 forms, removals, cut quotes; unmatched texts stay. Plan below. |
 | 10e | Search inside one chat (Signal, Google Messages) | built (not device-tested) | Built 24 Dec 2026: Search in the SMS thread header; all words, case and accents ignored; "n of m" with older/newer; scrolls and outlines. Matrix and email rooms not covered. Plan below. |
+| 10f | Copy one text from the SMS thread (Signal, Google Messages) | built (not device-tested) | Built 24 Dec 2026: tap a text or picture message, Copy text; clipboard marked sensitive on Android 13+. Plan below. |
 | R | Signed release with checksums | owner | Releases need the owner's OK. |
 
 ## Rival feature plans (Beeper, 2026-12-21)
@@ -184,6 +185,9 @@ sends is off by default; nothing here sends a message.
   pure, tested function; nothing is changed in the phone's SMS store.
 - **10e. Search in a chat (S).** A Search button in the SMS thread finds texts (and MMS text) that contain the words,
   shows "2 of 5" with previous and next, and scrolls to each match. Matching is a pure, tested function.
+
+- **10f. Copy text (S).** Tap a text (or the text of a picture message) in the SMS thread, then **Copy text**. Owner-tapped,
+  goes only to the phone's clipboard, marked sensitive on Android 13 and later, capped at 20,000 characters. Nothing is sent.
 
 ### Suggested order
 

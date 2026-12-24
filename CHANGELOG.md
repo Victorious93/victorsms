@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added (copy a text, roadmap 10f, 24 December 2026)
+
+- In the SMS thread, tapping a text (or a picture message with text) now also offers **Copy text**. It copies to the phone's clipboard only, marked sensitive on Android 13 and later, capped at 20,000 characters; nothing is sent.
+- Tests: `MessageCopyTest` (3, JVM) covers the pure `prepare` step only. The app module was not built or tested locally (no Android SDK here); CI builds and tests it. The clipboard call and the screen change are not tried on a phone.
+
 ### Tests (LINE importer bad input, roadmap 2, 24 December 2026)
 
 - `LineTextImporterTest` gains 2 tests (6 in all, JVM, synthetic input): an empty file, a header-only file and a file of undated prose give no messages (prose lines are reported by line number as "not a dated message row"); an unreadable time is reported by line number and the messages after it are kept, while a row with no sender or an empty body is counted as a skipped service row, not an error.
