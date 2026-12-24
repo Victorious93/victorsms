@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added (mute a chat, roadmap 10a, 24 December 2026)
+
+- Long-press a chat in the Inbox, **Mute alerts…**: 1 hour, 8 hours, 1 day, 1 week or until you unmute. A muted chat stays in the Inbox with 🔕; its texts, picture messages and Matrix messages are still stored and counted unread, but no alert is posted. Long-press again for **Unmute**. Snooze still hides and silences; mute only silences. Kept on this phone only (inbox keys and end times, no names or text).
+- Tests: `MutedChatsTest` (4, JVM) and a new `IncomingSmsNotificationsTest` case (Robolectric). The app module was not built locally (no Android SDK here); CI builds and tests it. Not tried on a phone.
+
 ### Added (Skype export files, roadmap 2, 23 December 2026)
 
 - Import accepts a Skype "Export your data" `messages.json` that holds one conversation. Sender (display name, else Skype ID), text (markup and quoted replies removed, entities decoded), times (ISO, to the millisecond) and message IDs are read; pictures and files are noted by type only; calls, member changes and other events are skipped and counted. A file with several conversations is refused with a message asking for one at a time. Skype does not say which person is you, so the wizard asks.

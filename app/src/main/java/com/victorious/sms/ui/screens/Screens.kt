@@ -234,6 +234,14 @@ fun RoomListScreen(
     val pinRev by PinnedChats.revisions.collectAsState()
     var pinned by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
     LaunchedEffect(pinRev) { pinned = withContext(Dispatchers.IO) { PinnedChats.all(ctx) } }
+    // Muted chats (roadmap 10a): stay in the Inbox with 🔕 and post no alerts. Re-read on resume so ended mutes drop off.
+    val muteRev by com.victorious.sms.sms.MutedChats.revisions.collectAsState()
+    var muted by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
+    LaunchedEffect(muteRev, lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            muted = withContext(Dispatchers.IO) { com.victorious.sms.sms.MutedChats.active(ctx) }
+        }
+    }
     // Archived chats (roadmap 9e): out of the Inbox until a new message arrives; the "Archived (n)" row lists them.
     val archiveRev by ArchivedChats.revisions.collectAsState()
     var archived by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
@@ -323,7 +331,7 @@ fun RoomListScreen(
                 ) {
                     Column(Modifier.weight(1f)) {
                         val until = snoozed[e.key]
-                        Text((if (e.key in pinned) "📌 " else "") + (if (e.unread) "● " else "") + e.title, color = MaterialTheme.colorScheme.onBackground, fontWeight = if (e.unread) FontWeight.ExtraBold else FontWeight.SemiBold, maxLines = 1)
+                        Text((if (e.key in pinned) "📌 " else "") + (if (e.key in muted) "🔕 " else "") + (if (e.unread) "● " else "") + e.title, color = MaterialTheme.colorScheme.onBackground, fontWeight = if (e.unread) FontWeight.ExtraBold else FontWeight.SemiBold, maxLines = 1)
                         if (until != null) Text("Snoozed until " + snoozeWhen(until), color = Magenta, fontSize = 11.sp)
                         Text(e.subtitle, color = Cyan.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1)
                         if (e.accountLabel.isNotBlank()) Text(e.accountLabel, color = Magenta.copy(alpha = 0.7f), fontSize = 11.sp, maxLines = 1)
@@ -363,6 +371,17 @@ fun RoomListScreen(
             t.key, t.title, snoozed[t.key], onClose = { snoozeTarget = null }, onChanged = { snoozeNote = it },
             pinned = t.key in pinned,
             archived = isArchived(t),
+            canMute = true,
+            mutedUntil = muted[t.key],
+            onMute = { until ->
+                scope.launch {
+                    val r = withContext(Dispatchers.IO) {
+                        runCatching { if (until == null) com.victorious.sms.sms.MutedChats.unmute(ctx, t.key) else com.victorious.sms.sms.MutedChats.mute(ctx, t.key, until) }
+                    }
+                    snoozeNote = r.fold({ if (until == null) "Unmuted. Alerts are back on." else muteLabel(until) + " It stays in the Inbox." }, { it.message ?: "The chat could not be muted." })
+                    snoozeTarget = null
+                }
+            },
             onToggleArchive = {
                 scope.launch {
                     val was = isArchived(t)
