@@ -62,6 +62,8 @@ fun SnoozeDialog(
     /** Set from the Inbox only (roadmap 9e): null hides the archive button. */
     archived: Boolean? = null, onToggleArchive: () -> Unit = {},
     /** Set from the Inbox only (roadmap 10a): false hides the mute buttons. [onMute] gets an end time, or null to unmute. */
+    /** Set from the Inbox only (roadmap 10b): null hides the button. */
+    unreadAction: MarkedUnread.Action? = null, onUnreadAction: (MarkedUnread.Action) -> Unit = {},
     canMute: Boolean = false, mutedUntil: Long? = null, onMute: (Long?) -> Unit = {},
 ) {
     val ctx = LocalContext.current
@@ -94,6 +96,7 @@ fun SnoozeDialog(
                 Text(title, color = MaterialTheme.colorScheme.onBackground, fontSize = 13.sp)
                 if (pinned != null) TextButton(onClick = onTogglePin) { Text(if (pinned) "Unpin" else "Pin to top", color = Cyan) }
                 if (archived != null) TextButton(onClick = onToggleArchive) { Text(if (archived) "Move to Inbox" else "Archive", color = Cyan) }
+                unreadAction?.let { a -> TextButton(onClick = { onUnreadAction(a) }) { Text(a.label, color = Cyan) } }
                 if (canMute) {
                     if (mutedUntil != null) {
                         Text(muteLabel(mutedUntil), color = MaterialTheme.colorScheme.onBackground, fontSize = 12.sp)
