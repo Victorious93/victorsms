@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Tests (Skype importer bad input, roadmap 2, 24 December 2026)
+
+- `SkypeJsonImporterTest` gains 2 tests (5 in all, JVM, synthetic input): broken JSON, a non-object file, a missing or empty `conversations`, a missing `MessageList` each fail with one clear error and no messages; a non-object entry and a markup-only message are reported by position and the good message after them is kept. No behaviour change.
+- Run through a scratch Gradle project that includes only `:comms-core` (Google's Maven Central mirror): all 300 `:comms-core` tests pass. A temporary mutation that dropped the "not an object" error made the new test fail. The `:app` module, `mail-core` and CI were not run. Not tried on a phone.
+
 ### Added (Skype export files, roadmap 2, 23 December 2026)
 
 - Import accepts a Skype "Export your data" `messages.json` that holds one conversation. Sender (display name, else Skype ID), text (markup and quoted replies removed, entities decoded), times (ISO, to the millisecond) and message IDs are read; pictures and files are noted by type only; calls, member changes and other events are skipped and counted. A file with several conversations is refused with a message asking for one at a time. Skype does not say which person is you, so the wizard asks.
