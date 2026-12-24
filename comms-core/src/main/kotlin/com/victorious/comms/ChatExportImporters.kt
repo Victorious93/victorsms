@@ -257,7 +257,7 @@ class GoogleVoiceHtmlImporter : Importer {
             val body = q.find(block)?.groupValues?.get(1)?.let { text(it) }
             // A picture or voice message has a time but no text: it is counted and left out, not reported as a parse error.
             if (ms != null && body.isNullOrEmpty() && media.containsMatchIn(block)) { mediaOnly++; continue }
-            if (ms == null || body == null) { errors.add(ParseError(n, "Message $n has no readable time or text.")); continue }
+            if (ms == null || body.isNullOrEmpty()) { errors.add(ParseError(n, "Message $n has no readable time or text.")); continue }
             val name = fn.find(block)?.groupValues?.get(1)?.let { text(it) }.orEmpty()
             val number = tel.find(block)?.groupValues?.get(1)?.trim().orEmpty()
             val mine = name.equals("Me", ignoreCase = true)

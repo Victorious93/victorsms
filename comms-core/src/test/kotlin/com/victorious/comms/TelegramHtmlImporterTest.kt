@@ -79,4 +79,70 @@ class TelegramHtmlImporterTest {
         assertEquals(6, r.messages.size)
         assertEquals("telegram", r.providerGuess)
     }
+
+    private fun msg(id: String, stamp: String?, from: String?, inner: String, cls: String = "default clearfix") =
+        """<div class="message $cls" id="message$id"><div class="body">""" +
+            (stamp?.let { """<div class="pull_right date details" title="$it">x</div>""" } ?: "") +
+            (from?.let { """<div class="from_name">$it</div>""" } ?: "") + inner + "</div></div>\n"
+
+    private fun page(vararg rows: String) =
+        """<div class="page_header"><div class="content"><div class="text bold">Alice</div></div></div><div class="history">""" +
+            rows.joinToString("") + "</div>"
+
+    @Test fun anUnreadableOrImpossibleTimeIsReportedByIdAndTheRestIsKept() {
+        val text = page(
+            msg("1", "31.02.2020 10:00:00 UTC+00:00", "Alice", """<div class="text">hidden one</div>"""),
+            msg("2", "23.12.2020 10:00:00 UTC+99:00", "Alice", """<div class="text">hidden two</div>"""),
+            msg("3", null, "Alice", """<div class="text">hidden three</div>"""),
+            msg("4", "23.12.2020 10:00:00 UTC+00:00", "Alice", """<div class="text">kept</div>"""),
+        )
+        val r = TelegramHtmlImporter().parse(input(text), utc)
+        assertEquals(listOf("kept"), r.messages.map { it.body })
+        assertEquals(listOf(1, 2, 3), r.errors.map { it.line })
+        assertEquals(
+            listOf("Message 1 has no readable time.", "Message 2 has no readable time.", "Message 3 has no readable time."),
+            r.errors.map { it.message },
+        )
+        assertTrue(r.errors.none { it.message.contains("hidden") })
+    }
+
+    @Test fun aMessageWithNoSenderAndNoEarlierSenderIsAnErrorNotAGuess() {
+        val text = page(
+            msg("5", "23.12.2020 10:00:00 UTC+00:00", null, """<div class="text">orphan</div>""", "default clearfix joined"),
+            msg("6", "23.12.2020 10:01:00 UTC+00:00", "Bob", """<div class="text">first with a name</div>"""),
+        )
+        val r = TelegramHtmlImporter().parse(input(text), utc)
+        assertEquals(listOf("first with a name"), r.messages.map { it.body })
+        assertEquals("Bob", r.messages.single().sender)
+        assertEquals(1, r.errors.size)
+        assertEquals("Message 5 has no sender and none before it to continue from.", r.errors.single().message)
+        assertTrue(!r.errors.single().message.contains("orphan"))
+    }
+
+    @Test fun anEmptyTextWithoutMediaIsAnErrorNotABlankMessage() {
+        val text = page(
+            msg("7", "23.12.2020 10:00:00 UTC+00:00", "Alice", """<div class="text">   </div>"""),
+            msg("8", "23.12.2020 10:01:00 UTC+00:00", "Alice", ""),
+        )
+        val r = TelegramHtmlImporter().parse(input(text), utc)
+        assertTrue(r.messages.isEmpty())
+        assertEquals(listOf(1, 2), r.errors.map { it.line })
+        assertTrue(r.errors.all { it.message.endsWith("has no text and no recognised attachment.") })
+    }
+
+    @Test fun emptyInputAndInputWithoutMessageBlocksGiveNoMessagesAndOneError() {
+        for (t in listOf("", "<html><body><p>nothing here</p></body></html>")) {
+            val r = TelegramHtmlImporter().parse(input(t), utc)
+            assertTrue(r.messages.isEmpty())
+            assertEquals(listOf(0), r.errors.map { it.line })
+            assertEquals("No messages found.", r.errors.single().message)
+        }
+    }
+
+    @Test fun serviceOnlyFilesGiveNoMessagesAndNoError() {
+        val r = TelegramHtmlImporter().parse(input(page(msg("-1", null, null, """<div class="body details">x</div>""", "service"))), utc)
+        assertTrue(r.messages.isEmpty())
+        assertTrue(r.errors.isEmpty())
+        assertTrue(r.warnings.any { it.startsWith("1 service entries") })
+    }
 }

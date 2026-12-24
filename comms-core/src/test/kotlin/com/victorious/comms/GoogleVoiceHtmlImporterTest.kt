@@ -67,4 +67,52 @@ class GoogleVoiceHtmlImporterTest {
         assertEquals(2, e.commit(req).groups[0].added)
         assertEquals(0, e.commit(req.copy(force = true)).groups[0].added)
     }
+
+    private fun row(time: String?, inner: String) =
+        """<div class="message">""" + (time?.let { """<abbr class="dt" title="$it">x</abbr>: """ } ?: "") + inner + "</div>\n"
+
+    private fun page(vararg rows: String) = """<div class="hChatLog hfeed">""" + rows.joinToString("") + "</div>"
+
+    @Test fun anUnreadableTimeIsReportedByNumberAndTheRestIsKept() {
+        val text = page(
+            row("2021-13-45T00:00:00Z", "<q>hidden one</q>"),
+            row("2021-03-04T12:00:00", "<q>hidden two</q>"),  // no offset: not guessed
+            row(null, "<q>hidden three</q>"),
+            row("2021-03-04T12:00:00Z", "<q>kept</q>"),
+        )
+        val r = GoogleVoiceHtmlImporter().parse(input(text), utc)
+        assertEquals(listOf("kept"), r.messages.map { it.body })
+        assertEquals(listOf(1, 2, 3), r.errors.map { it.line })
+        assertTrue(r.errors.all { it.message.endsWith("has no readable time or text.") })
+        assertTrue(r.errors.none { it.message.contains("hidden") })
+    }
+
+    @Test fun aMessageWithoutTextAndWithoutMediaIsAnErrorNotABlankMessage() {
+        val text = page(row("2021-03-04T12:00:00Z", "<q></q>"), row("2021-03-04T12:01:00Z", "no quote at all"))
+        val r = GoogleVoiceHtmlImporter().parse(input(text), utc)
+        assertTrue(r.messages.isEmpty())
+        assertEquals(listOf(1, 2), r.errors.map { it.line })
+    }
+
+    @Test fun aPictureWithAnUnreadableTimeIsAnErrorNotACountedPicture() {
+        val text = page(row("nonsense", """<img src="a.jpg"/>"""), row("2021-03-04T12:00:00Z", "<q>kept</q>"))
+        val r = GoogleVoiceHtmlImporter().parse(input(text), utc)
+        assertEquals(1, r.messages.size)
+        assertEquals(listOf(1), r.errors.map { it.line })
+        assertTrue(r.warnings.none { it.contains("picture or media message") })
+    }
+
+    @Test fun emptyInputAndInputWithoutMessagesGiveNoMessagesAndOneError() {
+        for (t in listOf("", "<html><body><p>nothing</p></body></html>")) {
+            val r = GoogleVoiceHtmlImporter().parse(input(t), utc)
+            assertTrue(r.messages.isEmpty())
+            assertEquals(listOf(0), r.errors.map { it.line })
+            assertEquals("No messages found.", r.errors.single().message)
+        }
+    }
+
+    @Test fun anInvalidNumericEntityIsLeftAsWrittenAndAValidOneIsDecoded() {
+        val r = GoogleVoiceHtmlImporter().parse(input(page(row("2021-03-04T12:00:00Z", "<q>a &#1114112; b &#x1F600; c &#xZZ;</q>"))), utc)
+        assertEquals("a &#1114112; b \uD83D\uDE00 c &#xZZ;", r.messages.single().body)
+    }
 }
