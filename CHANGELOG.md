@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Tests (Skype importer bad input, roadmap 2, 24 December 2026)
+
+- `SkypeJsonImporterTest` gains 2 tests (5 in all, JVM, synthetic input): broken JSON, a non-object file, a missing or empty `conversations`, a missing `MessageList` each fail with one clear error and no messages; a non-object entry and a markup-only message are reported by position and the good message after them is kept. No behaviour change.
+- Run through a scratch Gradle project that includes only `:comms-core` (Google's Maven Central mirror): all 300 `:comms-core` tests pass. A temporary mutation that dropped the "not an object" error made the new test fail. The `:app` module, `mail-core` and CI were not run. Not tried on a phone.
+
 ### Added (search in a chat, roadmap 10e, 24 December 2026)
 
 - The SMS thread has a **Search** button. Type words to find the texts (and the text of picture messages) that hold all of them; case and accents are ignored. It shows "2 of 5"; **‹** goes to older matches and **›** to newer ones, scrolling to each and outlining it. Search runs on this phone only, over the messages the thread has loaded.

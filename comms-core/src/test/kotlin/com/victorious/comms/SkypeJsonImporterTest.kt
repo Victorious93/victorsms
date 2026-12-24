@@ -44,6 +44,30 @@ class SkypeJsonImporterTest {
         assertTrue(r.errors.single().message.contains("2 conversations"))
     }
 
+    @Test fun badInputFailsWithoutMessages() {
+        fun parse(text: String) = SkypeJsonImporter().parse(input(text), utc)
+        assertTrue(parse("[nope").errors.single().message.startsWith("Not valid JSON"))
+        assertTrue(parse("[]").errors.single().message.contains("Unexpected JSON shape"))
+        assertTrue(parse("""{"userId":"u"}""").errors.single().message.contains("No conversations array"))
+        assertTrue(parse("""{"conversations":[]}""").errors.single().message.contains("No conversation found"))
+        assertTrue(parse("""{"conversations":[1]}""").errors.single().message.contains("No conversation found"))
+        assertTrue(parse("""{"conversations":[{"id":"x"}]}""").errors.single().message.contains("No MessageList"))
+        assertTrue(listOf("[nope", "[]", """{"conversations":[]}""").all { parse(it).messages.isEmpty() })
+    }
+
+    @Test fun badEntriesAreReportedByPositionAndTheRestIsKept() {
+        val text = """{"conversations":[{"MessageList":[
+  7,
+  {"id":"1","originalarrivaltime":"2020-12-23T14:24:05.000Z","messagetype":"Text","from":"8:live:a","content":"<br/>"},
+  {"id":"2","originalarrivaltime":"2020-12-23T14:25:05.000Z","messagetype":"Text","from":"8:live:a","content":"kept"}
+]}]}"""
+        val r = SkypeJsonImporter().parse(input(text), utc)
+        assertEquals(listOf("kept"), r.messages.map { it.body })
+        assertEquals(listOf(1, 2), r.errors.map { it.line })
+        assertEquals("Element is not an object.", r.errors[0].message)
+        assertEquals("Message has no text.", r.errors[1].message)
+    }
+
     @Test fun sniffClaimsSkypeAndNotOtherJson() {
         assertTrue(SkypeJsonImporter().sniff(input(doc)) >= 90)
         assertEquals(0, SkypeJsonImporter().sniff(input("""{"messages":[{"sender_name":"a","timestamp_ms":1}]}""")))
