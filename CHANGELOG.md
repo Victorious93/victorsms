@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added (Skype export files, roadmap 2, 23 December 2026)
+
+- Import accepts a Skype "Export your data" `messages.json` that holds one conversation. Sender (display name, else Skype ID), text (markup and quoted replies removed, entities decoded), times (ISO, to the millisecond) and message IDs are read; pictures and files are noted by type only; calls, member changes and other events are skipped and counted. A file with several conversations is refused with a message asking for one at a time. Skype does not say which person is you, so the wizard asks.
+- Tests: `SkypeJsonImporterTest` (3, JVM, synthetic fixture). Gradle could not resolve plugins offline here, so the comms-core sources and importer tests were compiled with the Kotlin compiler and run with JUnit directly: the new tests and the other importer tests passed; the 4 tests that need the SQLite JDBC driver could not run. The layout is read from Skype's published shape and is not checked against a real export; the app module was not built locally.
+
 ### Added (archive chats, roadmap 9e, 23 December 2026)
 
 - Long-press a chat in the Inbox, **Archive**: it moves to an **Archived (n)** row and comes back by itself when a new message arrives. **Move to Inbox** brings it back sooner. Nothing is deleted; archiving a pinned chat unpins it. Kept on this phone only (inbox keys and times, no names or text).
