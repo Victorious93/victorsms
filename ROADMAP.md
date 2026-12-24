@@ -46,6 +46,11 @@ detail lives in `docs/ARCHITECTURE.md`; the cross-repo communications tracker is
 | 9c | Incognito keyboard (Signal) | built (not device-tested) | Built 23 Dec 2026, off by default: Settings, Incognito keyboard; asks the keyboard not to learn (IME_FLAG_NO_PERSONALIZED_LEARNING). Plan below. |
 | 9d | Copy a one-time code from its alert (Google Messages) | built (not device-tested) | Built 23 Dec 2026: with the opt-in alert details on, a text holding one verification code gets Copy code (unlocked phone only; clip marked sensitive on Android 13+). Plan below. |
 | 9e | Archive chats (Google Messages, Signal, Beeper) | built (not device-tested) | Built 23 Dec 2026: long-press a chat, Archive; Archived (n) row; a new message brings it back; kept on this phone. Plan below. |
+| 10a | Mute a chat's alerts and keep it in the Inbox (Signal, Google Messages, Beeper) | built (not device-tested) | Built 24 Dec 2026: long-press a chat in the Inbox, Mute alerts… (1 hour to until unmuted); 🔕 in the Inbox; SMS, MMS and Matrix alerts skipped; kept on this phone. Plan below. |
+| 10b | Mark a chat unread or read from the Inbox (Google Messages, Signal, Beeper) | next | Round 5. Plan below. |
+| 10c | Keep an unsent draft per chat, shown as "Draft:" in the Inbox (Signal, Google Messages) | queued | Round 5. Plan below. |
+| 10d | Show iPhone reactions ("Liked …") as reactions on the text they answer (Google Messages) | queued | Round 5. Plan below. |
+| 10e | Search inside one chat (Signal, Google Messages) | queued | Round 5. Plan below. |
 | R | Signed release with checksums | owner | Releases need the owner's OK. |
 
 ## Rival feature plans (Beeper, 2026-12-21)
@@ -156,6 +161,29 @@ Anything that would show more is opt-in; everything here is off by default.
   marked sensitive on Android 13+ so it is not previewed.
 - **9e. Archive chats (S).** Long-press a chat, Archive: it leaves the Inbox for an "Archived (n)" row and comes
   back when a new message arrives (Google Messages' behaviour **[Likely]**). Kept on this phone only, like pins.
+
+## Everyday gaps (round 5, 2026-12-24)
+
+Found by reading this repo against Signal, Google Messages and Beeper after round 4. Rival features are **[Likely]**:
+each is a long-standing, widely documented feature of that app, but the rivals' pages were not read through for this
+round. Clean-room: no rival source read. One PR each, in this order. Anything that changes what VictorSMS shows or
+sends is off by default; nothing here sends a message.
+
+- **10a. Mute a chat (S).** Today the only way to quiet a chat is snooze, which also hides it. Mute keeps the chat in
+  the Inbox with 🔕 and posts no alerts for it: 1 hour, 8 hours, 1 day, 1 week or until unmuted. Long-press in the
+  Inbox; kept on this phone (inbox keys and end times only), like pins. Messages are still stored and counted unread.
+- **10b. Mark unread / Mark read (S).** Long-press, **Mark as unread** keeps a dot on the chat until you open it;
+  **Mark as read** clears the unread state of SMS threads (provider) and Matrix rooms (private receipt unless read
+  receipts are shared, as `ReadPrivacy` already decides). The unread mark is kept on this phone.
+- **10c. Saved drafts (S/M).** Text typed in an SMS thread or a Matrix room stays when you leave and comes back when you
+  return; the Inbox shows "Draft: …". Stored encrypted (`ProtectedFiles`), capped, removed when sent or cleared. A
+  restored draft counts as not typed by you for teach mode, as other restored drafts already do.
+- **10d. iPhone reactions (S).** An iPhone that reacts to a text over SMS sends a text such as `Liked "see you at 3"`.
+  When **Settings, Show iPhone reactions as reactions** is on (off by default), the SMS thread shows the emoji under
+  the matching text instead of a separate bubble; anything that does not match stays a normal text. Detection is a
+  pure, tested function; nothing is changed in the phone's SMS store.
+- **10e. Search in a chat (S).** A Search button in the SMS thread finds texts (and MMS text) that contain the words,
+  shows "2 of 5" with previous and next, and scrolls to each match. Matching is a pure, tested function.
 
 ### Suggested order
 
