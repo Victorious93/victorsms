@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added (mark a chat unread or read, roadmap 10b, 24 December 2026)
+
+- Long-press a chat in the Inbox, **Mark as unread**: it keeps its dot (and counts on the Unread chip) until you open it. **Mark as read** clears an SMS thread's unread texts and picture messages and their alert, or a Matrix room's unread state (private read receipt unless you share read receipts). Matrix rooms also get the room's own unread flag, which other Matrix apps may show. An unread email cannot be marked read from here, so the button does not show for it. The marks stay on this phone (inbox keys and times only).
+- Tests: `MarkedUnreadTest` (3, JVM). The app module was not built locally (no Android SDK here); CI builds and tests it. Not tried on a phone or against a homeserver.
+
 ### Added (mute a chat, roadmap 10a, 24 December 2026)
 
 - Long-press a chat in the Inbox, **Mute alerts…**: 1 hour, 8 hours, 1 day, 1 week or until you unmute. A muted chat stays in the Inbox with 🔕; its texts, picture messages and Matrix messages are still stored and counted unread, but no alert is posted. Long-press again for **Unmute**. Snooze still hides and silences; mute only silences. Kept on this phone only (inbox keys and end times, no names or text).
