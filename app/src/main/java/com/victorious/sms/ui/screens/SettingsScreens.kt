@@ -176,6 +176,15 @@ fun SettingsScreen(onConnectedApps: () -> Unit, onPairedPhones: () -> Unit = {},
             }
             Switch(checked = smsDetails, onCheckedChange = { smsDetails = it; com.victorious.sms.sms.SmsAlertDetails.setEnabled(ctx, it) })
         }
+        var iphoneReactions by remember { mutableStateOf(com.victorious.sms.sms.IphoneReactions.enabled(ctx)) }
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Show iPhone reactions as reactions", color = MaterialTheme.colorScheme.onBackground)
+                Text("Off by default. On: a text like \"Liked “see you at 3”\" from an iPhone shows as 👍 under the text it quotes instead of its own bubble. Texts that match nothing stay as they are. Your stored texts are not changed.",
+                    color = Cyan.copy(alpha = 0.6f), fontSize = 12.sp)
+            }
+            Switch(checked = iphoneReactions, onCheckedChange = { iphoneReactions = it; com.victorious.sms.sms.IphoneReactions.setEnabled(ctx, it) })
+        }
         var sharesRead by remember { mutableStateOf(com.victorious.sms.matrix.ReadPrivacy.shares(ctx)) }
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
