@@ -990,6 +990,17 @@ marked read; source-unread chats only where VictorSMS can clear the source (SMS:
 `READ_PRIVATE` unless `ReadPrivacy` shares, then `setUnreadFlag(false)`); read chats can be marked unread (Matrix also
 `setUnreadFlag(true)`). Email and alias chats only get the local mark. The phone's SMS store is never set back to unread.
 
+## Saved drafts (roadmap 10c, 24 December 2026; JVM-tested rules; not tried on a phone)
+
+`ui/screens/ChatDrafts` keeps `inbox key -> {text, saved time}` as JSON in `filesDir/chat_drafts.json`, written with
+`AtRest.protectedFiles` (purpose `chat-drafts`, AES-GCM with the at-rest file key; with no key the write fails and the
+draft lives in memory for the run) and cached in memory. `ChatDraftRules` (pure): blank removes, 5,000-character cut,
+at most 200 entries (oldest dropped), 60-character one-line preview. `SmsThreadScreen` (threads with an id) and
+`RoomScreen` (main timeline, not while editing a sent message) restore the draft once when opened, save it 600 ms after
+the last change and again when the screen leaves. The restored SMS draft goes through `editDraft` without `typed`, so
+`manual` stays false (teach mode's fail-closed rule). The Inbox reads previews on `ChatDrafts.revisions` and shows
+"Draft: …" in place of the subtitle. Email drafts keep their own store (`MailDraftsScreen`).
+
 ## Reminders on single messages, with a Reminders list (roadmap 7b, 21 December 2026)
 
 Status: built for saved conversations, the SMS thread (texts and MMS) and Matrix rooms, and JVM-tested (MessageRemindersTest 8, MessageReminderMigrationTest 2, MessageRemindersAndroidTest 5, LiveMessageRemindersTest 5, ReminderPlaceTest 2, LiveMessageRemindersAndroidTest 4). Not tested on a phone.
