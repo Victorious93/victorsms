@@ -117,6 +117,32 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
         draft = text
         requestKey = UUID.randomUUID().toString()
     }
+    // Saved drafts (roadmap 10c): an unsent text comes back when the thread is opened again. A restored draft counts as not
+    // typed by the owner (editDraft without typed), like other restored drafts. Saving waits until the restore was tried.
+    var draftRestored by remember(threadId) { mutableStateOf(threadId <= 0) }
+    LaunchedEffect(threadId) {
+        if (threadId > 0) {
+            val saved = withContext(Dispatchers.IO) { ChatDrafts.get(ctx, smsInboxKey(threadId)) }
+            if (saved != null && draft.isEmpty()) editDraft(saved)
+            draftRestored = true
+        }
+    }
+    LaunchedEffect(threadId, draft, draftRestored) {
+        if (threadId > 0 && draftRestored) {
+            delay(600)
+            withContext(Dispatchers.IO) { ChatDrafts.save(ctx, smsInboxKey(threadId), draft) }
+        }
+    }
+    val latestDraft by androidx.compose.runtime.rememberUpdatedState(draft)
+    val latestRestored by androidx.compose.runtime.rememberUpdatedState(draftRestored)
+    androidx.compose.runtime.DisposableEffect(threadId) {
+        onDispose {
+            if (threadId > 0 && latestRestored) {
+                val text = latestDraft
+                kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { ChatDrafts.save(ctx.applicationContext, smsInboxKey(threadId), text) }
+            }
+        }
+    }
     LaunchedEffect(threadId, to, lifecycle) {
         msgs = emptyList()
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {

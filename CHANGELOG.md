@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added (saved drafts, roadmap 10c, 24 December 2026)
+
+- Text you type in an SMS thread or a Matrix room and do not send stays in the text box: leave the chat and it is there when you come back. The Inbox shows **Draft: …** under the chat instead of its last message. Sending or clearing the box removes the draft. Drafts are kept encrypted on this phone (up to 200 chats, 5,000 characters each) and are never sent anywhere. A restored draft counts as not typed by you for teach mode, like other restored drafts. Matrix thread views and the box while editing a sent message are not saved.
+- Tests: `ChatDraftRulesTest` (3, JVM). The app module was not built locally (no Android SDK here); CI builds and tests it. Not tried on a phone.
+
 ### Added (mark a chat unread or read, roadmap 10b, 24 December 2026)
 
 - Long-press a chat in the Inbox, **Mark as unread**: it keeps its dot (and counts on the Unread chip) until you open it. **Mark as read** clears an SMS thread's unread texts and picture messages and their alert, or a Matrix room's unread state (private read receipt unless you share read receipts). Matrix rooms also get the room's own unread flag, which other Matrix apps may show. An unread email cannot be marked read from here, so the button does not show for it. The marks stay on this phone (inbox keys and times only).
