@@ -53,7 +53,7 @@ Each comes from reading the code; none has been reproduced on a device.
 
 6. **Fixed in code (14 December 2026), not device-tested: a refused quick reply was dropped silently.** The "reply with text" service ignored the send result. It now raises a generic notice; the typed text is still not kept, and a failure the carrier reports later appears only in SMS activity.
 
-7. **Fixed in code (17 December 2026), not tested against a real provider: incoming email attachments had no size limit.** `ImapClient` buffered each attachment whole. It now omits any attachment over 25 MiB (`MAX_ATTACHMENT_BYTES`, a chosen ceiling) and records its name in `MailMessage.omittedAttachments`; the UI does not show that list yet. JVM-tested against GreenMail only.
+7. **Fixed in code (17 December 2026), not tested against a real provider: incoming email attachments had no size limit.** `ImapClient` buffered each attachment whole. It now omits any attachment over 25 MiB (`MAX_ATTACHMENT_BYTES`, a chosen ceiling) and records its name in `MailMessage.omittedAttachments`. Since 19 December 2026 the names are stored with the cached message, the reader shows a notice listing them (`OmittedAttachments.readerNotice`, `MailScreens.kt`), and forwarding such a message warns that they will not be included (CHANGELOG, "omitted email attachments shown"; #157). JVM-tested against GreenMail only; the notice itself was not tested on a phone.
 
 ## Not covered
 
