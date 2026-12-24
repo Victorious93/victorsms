@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added (iPhone reactions as reactions, roadmap 10d, 24 December 2026)
+
+- Settings, **Show iPhone reactions as reactions**, off by default. On: a text an iPhone sends when someone reacts to your text (`Liked “see you at 3”`, `Loved …`, `Laughed at …`, `Emphasized …`, `Questioned …`, `Disliked …`, and since iOS 18 `Reacted 🔥 to …`) shows as that emoji under the text it quotes, instead of its own bubble. "Removed a heart from …" and similar take the emoji back. The quote must match a text earlier in the thread (or its start, when the iPhone cut it with …); anything else stays an ordinary text. Only received texts count. Nothing in the phone's SMS store is changed.
+- Tests: `IphoneReactionsTest` (5, JVM). The wording is [Likely] Apple's, as widely reported; it was not checked against a real iPhone. The app module was not built locally (no Android SDK here); CI builds and tests it. Not tried on a phone.
+
 ### Added (saved drafts, roadmap 10c, 24 December 2026)
 
 - Text you type in an SMS thread or a Matrix room and do not send stays in the text box: leave the chat and it is there when you come back. The Inbox shows **Draft: …** under the chat instead of its last message. Sending or clearing the box removes the draft. Drafts are kept encrypted on this phone (up to 200 chats, 5,000 characters each) and are never sent anywhere. A restored draft counts as not typed by you for teach mode, like other restored drafts. Matrix thread views and the box while editing a sent message are not saved.
