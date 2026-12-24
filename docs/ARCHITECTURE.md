@@ -969,6 +969,50 @@ the Inbox then drops returned marks (`ArchivedChats.returned`). The Inbox hides 
 "Archived (n)" row and a view of them, and the long-press dialog (shared with snooze and pin) offers Archive or Move
 to Inbox; archiving unpins. Alerts are untouched: an archived chat that gets a message is no longer archived.
 
+## Muted chats (roadmap 10a, 24 December 2026; JVM- and Robolectric-tested; not tried on a phone)
+
+`sms/MutedChats` keeps `mute:<inbox key> -> end time` in `SharedPreferences("muted_chats")` (`Long.MAX_VALUE` = until
+unmuted; at most 500, the ones ending soonest forgotten first). No alarm: a mute whose time has passed is ignored by
+`isMuted` and dropped by `active`, which the Inbox calls on resume. `IncomingSmsNotifications.post` (texts and stored MMS)
+and `MatrixManager.alertNewMessages` skip the alert while the key is muted, right after the snooze check; storing and
+unread counts are untouched. The Inbox marks muted rows with 🔕 and the shared long-press dialog (`SnoozeDialog`,
+`canMute`) offers the five durations or Unmute. Email and alias (Twilio) chats have no alert path, so muting them only
+shows the mark. Bots cannot be muted.
+
+## Mark as unread / read (roadmap 10b, 24 December 2026; JVM-tested rules; not tried on a phone)
+
+`ui/screens/MarkedUnread` keeps `unread:<inbox key> -> mark time` in `SharedPreferences("marked_unread")` (at most 500).
+The Inbox shows a chat as unread when its source says so or it carries a mark (`shownUnread`); the dot, the bold title,
+the Unread filter and the chip counts all use that. Opening the chat from the Inbox, the SMS thread screen or the Matrix
+room's main timeline clears the mark. `MarkedUnread.action` picks the long-press button: marked chats can always be
+marked read; source-unread chats only where VictorSMS can clear the source (SMS: `markMmsReadThrough` then
+`IncomingSmsNotifications.markRead(thread, Long.MAX_VALUE)`, which also removes the alert; Matrix: `Room.markAsRead` with
+`READ_PRIVATE` unless `ReadPrivacy` shares, then `setUnreadFlag(false)`); read chats can be marked unread (Matrix also
+`setUnreadFlag(true)`). Email and alias chats only get the local mark. The phone's SMS store is never set back to unread.
+
+## Saved drafts (roadmap 10c, 24 December 2026; JVM-tested rules; not tried on a phone)
+
+`ui/screens/ChatDrafts` keeps `inbox key -> {text, saved time}` as JSON in `filesDir/chat_drafts.json`, written with
+`AtRest.protectedFiles` (purpose `chat-drafts`, AES-GCM with the at-rest file key; with no key the write fails and the
+draft lives in memory for the run) and cached in memory. `ChatDraftRules` (pure): blank removes, 5,000-character cut,
+at most 200 entries (oldest dropped), 60-character one-line preview. `SmsThreadScreen` (threads with an id) and
+`RoomScreen` (main timeline, not while editing a sent message) restore the draft once when opened, save it 600 ms after
+the last change and again when the screen leaves. The restored SMS draft goes through `editDraft` without `typed`, so
+`manual` stays false (teach mode's fail-closed rule). The Inbox reads previews on `ChatDrafts.revisions` and shows
+"Draft: …" in place of the subtitle. Email drafts keep their own store (`MailDraftsScreen`).
+
+## iPhone reactions over SMS (roadmap 10d, 24 December 2026; JVM-tested; not tried on a phone)
+
+Opt-in (`SharedPreferences("iphone_reactions")`, off). `sms/IphoneReactions.parse` (pure) reads the six classic forms
+(`Liked/Loved/Disliked/Laughed at/Emphasized/Questioned “…”`), their removals (`Removed a like/heart/dislike/laugh/an
+exclamation/a question mark from “…”`) and the iOS 18 forms `Reacted <emoji> to “…”` / `Removed <emoji> from “…”`
+(emoji part at most 16 chars, no letters, digits or spaces), with curly or straight quotes and a trailing … or ...
+marking a cut quote. `apply` walks the thread oldest first; for each received reaction text it picks the newest earlier
+non-reaction text whose folded body equals the quote (or starts with it when cut), adds or removes the emoji on it and
+hides the reaction text; no match leaves the text visible. `SmsThreadScreen` applies it to provider SMS rows (positive
+ids) only, filters hidden rows out of `mergeThread` and draws the emoji under the target bubble. MMS, alias (Twilio)
+texts and the Inbox snippet are untouched, and the SMS store is never written.
+
 ## Reminders on single messages, with a Reminders list (roadmap 7b, 21 December 2026)
 
 Status: built for saved conversations, the SMS thread (texts and MMS) and Matrix rooms, and JVM-tested (MessageRemindersTest 8, MessageReminderMigrationTest 2, MessageRemindersAndroidTest 5, LiveMessageRemindersTest 5, ReminderPlaceTest 2, LiveMessageRemindersAndroidTest 4). Not tested on a phone.

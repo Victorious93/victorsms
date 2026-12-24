@@ -87,6 +87,8 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
             com.victorious.sms.sms.SnoozeAlarms.active(ctx).firstOrNull { it.key == smsInboxKey(threadId) }?.untilMs
         }
     }
+    // Opening the thread ends an Inbox "Mark as unread" (roadmap 10b).
+    LaunchedEffect(threadId) { if (threadId > 0) withContext(Dispatchers.IO) { MarkedUnread.clear(ctx, smsInboxKey(threadId)) } }
     var translateText by remember { mutableStateOf<String?>(null) }
     var translateActionsFor by remember { mutableStateOf<String?>(null) }
     // Reminders on single messages (roadmap 7b): the thread is where tapping the reminder brings you back.
@@ -114,6 +116,32 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
         manual = text.isEmpty() || (typed && manual)
         draft = text
         requestKey = UUID.randomUUID().toString()
+    }
+    // Saved drafts (roadmap 10c): an unsent text comes back when the thread is opened again. A restored draft counts as not
+    // typed by the owner (editDraft without typed), like other restored drafts. Saving waits until the restore was tried.
+    var draftRestored by remember(threadId) { mutableStateOf(threadId <= 0) }
+    LaunchedEffect(threadId) {
+        if (threadId > 0) {
+            val saved = withContext(Dispatchers.IO) { ChatDrafts.get(ctx, smsInboxKey(threadId)) }
+            if (saved != null && draft.isEmpty()) editDraft(saved)
+            draftRestored = true
+        }
+    }
+    LaunchedEffect(threadId, draft, draftRestored) {
+        if (threadId > 0 && draftRestored) {
+            delay(600)
+            withContext(Dispatchers.IO) { ChatDrafts.save(ctx, smsInboxKey(threadId), draft) }
+        }
+    }
+    val latestDraft by androidx.compose.runtime.rememberUpdatedState(draft)
+    val latestRestored by androidx.compose.runtime.rememberUpdatedState(draftRestored)
+    androidx.compose.runtime.DisposableEffect(threadId) {
+        onDispose {
+            if (threadId > 0 && latestRestored) {
+                val text = latestDraft
+                kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { ChatDrafts.save(ctx.applicationContext, smsInboxKey(threadId), text) }
+            }
+        }
     }
     LaunchedEffect(threadId, to, lifecycle) {
         msgs = emptyList()
@@ -153,7 +181,16 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
             delay(30_000)
         }
     }
+    // iPhone reactions (roadmap 10d), opt-in: "Liked “…”" texts become an emoji under the text they quote. Only the phone's own
+    // SMS rows (positive ids) take part; alias texts and pending sends stay as they are.
+    val iphoneReactionsOn = remember { com.victorious.sms.sms.IphoneReactions.enabled(ctx) }
+    val reactionView = remember(msgs, iphoneReactionsOn) {
+        if (!iphoneReactionsOn) null
+        else com.victorious.sms.sms.IphoneReactions.apply(msgs.filter { it.id > 0 }.sortedWith(compareBy({ it.dateMs }, { it.id }))
+            .map { com.victorious.sms.sms.IphoneReactions.Msg(it.id, it.body, it.dateMs, incoming = !it.outgoing) })
+    }
     val shown = mergeThread((msgs + aliasMsgs).distinctBy { it.id }, mmsItems)
+        .filter { e -> val sms = e.sms; sms == null || reactionView?.hidden?.contains(sms.id) != true }
     val now = receiptClock(msgs.mapNotNull { it.receipt })
     Column(Modifier.fillMaxSize().background(Charcoal).safeDrawingPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -215,6 +252,9 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
                                 Text("Remind me", color = Cyan, fontSize = 12.sp)
                             }
                         }
+                    }
+                    reactionView?.reactions?.get(m.id)?.let { r ->
+                        Text(r.joinToString(" "), fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
                     }
                     reminders["sms:" + m.id]?.let { Text("Reminder: " + reminderWhen(it), color = Cyan, fontSize = 12.sp) }
                     m.receipt?.let { receipt ->

@@ -116,6 +116,20 @@ class IncomingSmsNotificationsTest {
         }
     }
 
+    @Test fun aMutedChatPostsNoAlertUntilUnmuted() {
+        MutedChats.mute(app, "sms:80", MutedChats.ALWAYS)
+        try {
+            post(seed(thread = 80))
+            assertTrue(manager.activeNotifications.none { it.tag.endsWith(":80") })
+            // A mute that has ended no longer silences the chat.
+            MutedChats.mute(app, "sms:80", System.currentTimeMillis() - 1)
+            post(seed(thread = 80))
+            assertEquals(1, manager.activeNotifications.count { it.tag.endsWith(":80") })
+        } finally {
+            MutedChats.unmute(app, "sms:80")
+        }
+    }
+
     @Test fun olderReadActionPreservesNewerMessagesOtherThreadsAndOutgoingRows() {
         val first = seed(thread = 10)
         post(first)

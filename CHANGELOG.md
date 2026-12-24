@@ -7,6 +7,26 @@
 - `SkypeJsonImporterTest` gains 2 tests (5 in all, JVM, synthetic input): broken JSON, a non-object file, a missing or empty `conversations`, a missing `MessageList` each fail with one clear error and no messages; a non-object entry and a markup-only message are reported by position and the good message after them is kept. No behaviour change.
 - Run through a scratch Gradle project that includes only `:comms-core` (Google's Maven Central mirror): all 300 `:comms-core` tests pass. A temporary mutation that dropped the "not an object" error made the new test fail. The `:app` module, `mail-core` and CI were not run. Not tried on a phone.
 
+### Added (iPhone reactions as reactions, roadmap 10d, 24 December 2026)
+
+- Settings, **Show iPhone reactions as reactions**, off by default. On: a text an iPhone sends when someone reacts to your text (`Liked “see you at 3”`, `Loved …`, `Laughed at …`, `Emphasized …`, `Questioned …`, `Disliked …`, and since iOS 18 `Reacted 🔥 to …`) shows as that emoji under the text it quotes, instead of its own bubble. "Removed a heart from …" and similar take the emoji back. The quote must match a text earlier in the thread (or its start, when the iPhone cut it with …); anything else stays an ordinary text. Only received texts count. Nothing in the phone's SMS store is changed.
+- Tests: `IphoneReactionsTest` (5, JVM). The wording is [Likely] Apple's, as widely reported; it was not checked against a real iPhone. The app module was not built locally (no Android SDK here); CI builds and tests it. Not tried on a phone.
+
+### Added (saved drafts, roadmap 10c, 24 December 2026)
+
+- Text you type in an SMS thread or a Matrix room and do not send stays in the text box: leave the chat and it is there when you come back. The Inbox shows **Draft: …** under the chat instead of its last message. Sending or clearing the box removes the draft. Drafts are kept encrypted on this phone (up to 200 chats, 5,000 characters each) and are never sent anywhere. A restored draft counts as not typed by you for teach mode, like other restored drafts. Matrix thread views and the box while editing a sent message are not saved.
+- Tests: `ChatDraftRulesTest` (3, JVM). The app module was not built locally (no Android SDK here); CI builds and tests it. Not tried on a phone.
+
+### Added (mark a chat unread or read, roadmap 10b, 24 December 2026)
+
+- Long-press a chat in the Inbox, **Mark as unread**: it keeps its dot (and counts on the Unread chip) until you open it. **Mark as read** clears an SMS thread's unread texts and picture messages and their alert, or a Matrix room's unread state (private read receipt unless you share read receipts). Matrix rooms also get the room's own unread flag, which other Matrix apps may show. An unread email cannot be marked read from here, so the button does not show for it. The marks stay on this phone (inbox keys and times only).
+- Tests: `MarkedUnreadTest` (3, JVM). The app module was not built locally (no Android SDK here); CI builds and tests it. Not tried on a phone or against a homeserver.
+
+### Added (mute a chat, roadmap 10a, 24 December 2026)
+
+- Long-press a chat in the Inbox, **Mute alerts…**: 1 hour, 8 hours, 1 day, 1 week or until you unmute. A muted chat stays in the Inbox with 🔕; its texts, picture messages and Matrix messages are still stored and counted unread, but no alert is posted. Long-press again for **Unmute**. Snooze still hides and silences; mute only silences. Kept on this phone only (inbox keys and end times, no names or text).
+- Tests: `MutedChatsTest` (4, JVM) and a new `IncomingSmsNotificationsTest` case (Robolectric). The app module was not built locally (no Android SDK here); CI builds and tests it. Not tried on a phone.
+
 ### Added (Skype export files, roadmap 2, 23 December 2026)
 
 - Import accepts a Skype "Export your data" `messages.json` that holds one conversation. Sender (display name, else Skype ID), text (markup and quoted replies removed, entities decoded), times (ISO, to the millisecond) and message IDs are read; pictures and files are noted by type only; calls, member changes and other events are skipped and counted. A file with several conversations is refused with a message asking for one at a time. Skype does not say which person is you, so the wizard asks.
