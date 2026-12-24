@@ -969,6 +969,16 @@ the Inbox then drops returned marks (`ArchivedChats.returned`). The Inbox hides 
 "Archived (n)" row and a view of them, and the long-press dialog (shared with snooze and pin) offers Archive or Move
 to Inbox; archiving unpins. Alerts are untouched: an archived chat that gets a message is no longer archived.
 
+## Muted chats (roadmap 10a, 24 December 2026; JVM- and Robolectric-tested; not tried on a phone)
+
+`sms/MutedChats` keeps `mute:<inbox key> -> end time` in `SharedPreferences("muted_chats")` (`Long.MAX_VALUE` = until
+unmuted; at most 500, the ones ending soonest forgotten first). No alarm: a mute whose time has passed is ignored by
+`isMuted` and dropped by `active`, which the Inbox calls on resume. `IncomingSmsNotifications.post` (texts and stored MMS)
+and `MatrixManager.alertNewMessages` skip the alert while the key is muted, right after the snooze check; storing and
+unread counts are untouched. The Inbox marks muted rows with 🔕 and the shared long-press dialog (`SnoozeDialog`,
+`canMute`) offers the five durations or Unmute. Email and alias (Twilio) chats have no alert path, so muting them only
+shows the mark. Bots cannot be muted.
+
 ## Reminders on single messages, with a Reminders list (roadmap 7b, 21 December 2026)
 
 Status: built for saved conversations, the SMS thread (texts and MMS) and Matrix rooms, and JVM-tested (MessageRemindersTest 8, MessageReminderMigrationTest 2, MessageRemindersAndroidTest 5, LiveMessageRemindersTest 5, ReminderPlaceTest 2, LiveMessageRemindersAndroidTest 4). Not tested on a phone.
