@@ -1,6 +1,7 @@
 package com.victorious.sms.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -191,6 +192,20 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
     }
     val shown = mergeThread((msgs + aliasMsgs).distinctBy { it.id }, mmsItems)
         .filter { e -> val sms = e.sms; sms == null || reactionView?.hidden?.contains(sms.id) != true }
+    // Search in this chat (roadmap 10e): every word must appear; matches newest first; ‹ › step through and scroll to them.
+    var searchOpen by remember(threadId) { mutableStateOf(false) }
+    var searchQuery by remember(threadId) { mutableStateOf("") }
+    var searchAt by remember(threadId) { mutableStateOf(0) }
+    val searchTexts = shown.map { e ->
+        e.sms?.body ?: e.mms?.parts.orEmpty().filter { it.kind == com.victorious.sms.sms.MmsPartKind.TEXT }.mapNotNull { it.text }.joinToString("\n")
+    }
+    val searchHits = if (searchOpen) ChatSearch.matches(searchTexts, searchQuery) else emptyList()
+    val currentHitKey = searchHits.getOrNull(searchAt.coerceAtMost((searchHits.size - 1).coerceAtLeast(0)))?.let { shown[it].key }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(currentHitKey) {
+        val idx = shown.indexOfFirst { it.key == currentHitKey }
+        if (idx >= 0) listState.animateScrollToItem(shown.size - 1 - idx)
+    }
     val now = receiptClock(msgs.mapNotNull { it.receipt })
     Column(Modifier.fillMaxSize().background(Charcoal).safeDrawingPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -203,6 +218,11 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
                 }) { Text("Block", color = Magenta) }
             }
             if (threadId >= 0) {
+                TextButton(onClick = { searchOpen = !searchOpen; if (!searchOpen) { searchQuery = ""; searchAt = 0 } }) {
+                    Text(if (searchOpen) "Close search" else "Search", color = Cyan)
+                }
+            }
+            if (threadId >= 0) {
                 TextButton(onClick = { showSnooze = true }) { Text(if (snoozedUntil != null) "Snoozed" else "Snooze", color = Cyan) }
             }
             TextButton(onClick = onBack) { Text("Back", color = Cyan) }
@@ -210,18 +230,29 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
         if (showSnooze && threadId >= 0) {
             SnoozeDialog(smsInboxKey(threadId), to, snoozedUntil, onClose = { showSnooze = false }, onChanged = { status = it })
         }
+        if (searchOpen && threadId >= 0) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(searchQuery, { searchQuery = it; searchAt = 0 }, placeholder = { Text("Search this chat") }, singleLine = true,
+                    modifier = Modifier.weight(1f))
+                ChatSearch.label(searchQuery, searchHits.size, searchAt)?.let { Text(it, color = Cyan, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 6.dp)) }
+                // ‹ goes to older matches, › to newer ones.
+                TextButton(enabled = searchHits.size > 1, onClick = { searchAt = ChatSearch.step(searchAt, searchHits.size, 1) }) { Text("‹", color = Cyan) }
+                TextButton(enabled = searchHits.size > 1, onClick = { searchAt = ChatSearch.step(searchAt, searchHits.size, -1) }) { Text("›", color = Cyan) }
+            }
+        }
         if (threadId < 0) {
             OutlinedTextField(to, { to = it; requestKey = UUID.randomUUID().toString() },
                 label = { Text("To") }, enabled = !sending, singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp))
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), reverseLayout = true) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, reverseLayout = true) {
             items(shown.asReversed(), key = { it.key }) { entry ->
                 val mmsItem = entry.mms
                 if (mmsItem != null) {
                     Column(Modifier.fillMaxWidth().clickable { translateActionsFor = if (translateActionsFor == entry.key) null else entry.key }
                         .padding(horizontal = 12.dp, vertical = 4.dp),
                         horizontalAlignment = if (mmsItem.outgoing) Alignment.End else Alignment.Start) {
+                        if (entry.key == currentHitKey) Text("Search match", color = Magenta, fontSize = 11.sp)
                         MmsBubble(mmsItem, mmsReader)
                         val mmsText = mmsItem.parts.filter { it.kind == com.victorious.sms.sms.MmsPartKind.TEXT }.mapNotNull { it.text }.filter { it.isNotBlank() }.joinToString("\n")
                         if (mmsText.isNotBlank()) TextButton(onClick = { translateText = mmsText }) { Text("Translate", color = Cyan, fontSize = 12.sp) }
@@ -241,6 +272,7 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
                     // Tapping a text opens a Translate button under it; tapping again closes it. Nothing is sent until Translate is tapped in the dialog.
                     Text(m.body, color = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.background(CharcoalSurface, RoundedCornerShape(12.dp))
+                            .then(if (entry.key == currentHitKey) Modifier.border(2.dp, Magenta, RoundedCornerShape(12.dp)) else Modifier)
                             .clickable { translateActionsFor = if (translateActionsFor == entry.key) null else entry.key }.padding(10.dp))
                     if (translateActionsFor == entry.key) Row {
                         if (m.body.isNotBlank()) {
