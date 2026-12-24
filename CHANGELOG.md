@@ -7,6 +7,11 @@
 - `SkypeJsonImporterTest` gains 2 tests (5 in all, JVM, synthetic input): broken JSON, a non-object file, a missing or empty `conversations`, a missing `MessageList` each fail with one clear error and no messages; a non-object entry and a markup-only message are reported by position and the good message after them is kept. No behaviour change.
 - Run through a scratch Gradle project that includes only `:comms-core` (Google's Maven Central mirror): all 300 `:comms-core` tests pass. A temporary mutation that dropped the "not an object" error made the new test fail. The `:app` module, `mail-core` and CI were not run. Not tried on a phone.
 
+### Added (search in a chat, roadmap 10e, 24 December 2026)
+
+- The SMS thread has a **Search** button. Type words to find the texts (and the text of picture messages) that hold all of them; case and accents are ignored. It shows "2 of 5"; **‹** goes to older matches and **›** to newer ones, scrolling to each and outlining it. Search runs on this phone only, over the messages the thread has loaded.
+- Tests: `ChatSearchTest` (2, JVM). The app module was not built locally (no Android SDK here); CI builds and tests it. Not tried on a phone.
+
 ### Added (iPhone reactions as reactions, roadmap 10d, 24 December 2026)
 
 - Settings, **Show iPhone reactions as reactions**, off by default. On: a text an iPhone sends when someone reacts to your text (`Liked “see you at 3”`, `Loved …`, `Laughed at …`, `Emphasized …`, `Questioned …`, `Disliked …`, and since iOS 18 `Reacted 🔥 to …`) shows as that emoji under the text it quotes, instead of its own bubble. "Removed a heart from …" and similar take the emoji back. The quote must match a text earlier in the thread (or its start, when the iPhone cut it with …); anything else stays an ordinary text. Only received texts count. Nothing in the phone's SMS store is changed.
