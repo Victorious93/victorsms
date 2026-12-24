@@ -256,6 +256,11 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
                         MmsBubble(mmsItem, mmsReader)
                         val mmsText = mmsItem.parts.filter { it.kind == com.victorious.sms.sms.MmsPartKind.TEXT }.mapNotNull { it.text }.filter { it.isNotBlank() }.joinToString("\n")
                         if (mmsText.isNotBlank()) TextButton(onClick = { translateText = mmsText }) { Text("Translate", color = Cyan, fontSize = 12.sp) }
+                        if (translateActionsFor == entry.key && mmsText.isNotBlank()) {
+                            TextButton(onClick = { status = if (MessageCopy.copy(ctx, mmsText)) "Copied." else "Nothing to copy."; translateActionsFor = null }) {
+                                Text("Copy text", color = Cyan, fontSize = 12.sp)
+                            }
+                        }
                         if (translateActionsFor == entry.key && reminderPlace != null && mmsItem.id > 0) {
                             TextButton(onClick = {
                                 remindFor = com.victorious.comms.MessageRef.MmsProviderMessage(mmsItem.id) to mmsText.ifBlank { "Picture message" }
@@ -277,6 +282,11 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
                     if (translateActionsFor == entry.key) Row {
                         if (m.body.isNotBlank()) {
                             TextButton(onClick = { translateText = m.body; translateActionsFor = null }) { Text("Translate", color = Cyan, fontSize = 12.sp) }
+                        }
+                        if (m.body.isNotBlank()) {
+                            TextButton(onClick = { status = if (MessageCopy.copy(ctx, m.body)) "Copied." else "Nothing to copy."; translateActionsFor = null }) {
+                                Text("Copy text", color = Cyan, fontSize = 12.sp)
+                            }
                         }
                         // Only rows of the phone's SMS store (positive ids) can be reminded about; pending sends and alias texts cannot.
                         if (reminderPlace != null && m.id > 0) {

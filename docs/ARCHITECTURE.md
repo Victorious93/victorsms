@@ -1022,6 +1022,14 @@ wraps. `SmsThreadScreen` adds a Search toggle in the header and a search row (fi
 `size - 1 - i`) to the current match and outlines it. Only what the thread has loaded is searched; the archive search
 (`ArchiveSearchScreen`) still covers saved conversations. Not built: search inside Matrix rooms and email threads.
 
+## Copy a text (roadmap 10f, 24 December 2026; JVM-tested helper; not tried on a phone)
+
+`ui/screens/MessageCopy`: `prepare` (pure) trims the text and caps it at 20,000 characters, returning null for blank or
+missing text; `copy` puts it on the clipboard as plain text and, on Android 13+, sets `EXTRA_IS_SENSITIVE`. In
+`SmsThreadScreen` the existing tap-to-open action row (Translate, Remind me) gains **Copy text** for SMS rows and for
+the text part of MMS rows. It is owner-tapped, reads nothing back from the clipboard and sends nothing. Not built: copy
+in Matrix rooms or email threads; selecting part of a text.
+
 ## Reminders on single messages, with a Reminders list (roadmap 7b, 21 December 2026)
 
 Status: built for saved conversations, the SMS thread (texts and MMS) and Matrix rooms, and JVM-tested (MessageRemindersTest 8, MessageReminderMigrationTest 2, MessageRemindersAndroidTest 5, LiveMessageRemindersTest 5, ReminderPlaceTest 2, LiveMessageRemindersAndroidTest 4). Not tested on a phone.
