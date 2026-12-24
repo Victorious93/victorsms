@@ -181,7 +181,16 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
             delay(30_000)
         }
     }
+    // iPhone reactions (roadmap 10d), opt-in: "Liked “…”" texts become an emoji under the text they quote. Only the phone's own
+    // SMS rows (positive ids) take part; alias texts and pending sends stay as they are.
+    val iphoneReactionsOn = remember { com.victorious.sms.sms.IphoneReactions.enabled(ctx) }
+    val reactionView = remember(msgs, iphoneReactionsOn) {
+        if (!iphoneReactionsOn) null
+        else com.victorious.sms.sms.IphoneReactions.apply(msgs.filter { it.id > 0 }.sortedWith(compareBy({ it.dateMs }, { it.id }))
+            .map { com.victorious.sms.sms.IphoneReactions.Msg(it.id, it.body, it.dateMs, incoming = !it.outgoing) })
+    }
     val shown = mergeThread((msgs + aliasMsgs).distinctBy { it.id }, mmsItems)
+        .filter { e -> val sms = e.sms; sms == null || reactionView?.hidden?.contains(sms.id) != true }
     val now = receiptClock(msgs.mapNotNull { it.receipt })
     Column(Modifier.fillMaxSize().background(Charcoal).safeDrawingPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -243,6 +252,9 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
                                 Text("Remind me", color = Cyan, fontSize = 12.sp)
                             }
                         }
+                    }
+                    reactionView?.reactions?.get(m.id)?.let { r ->
+                        Text(r.joinToString(" "), fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
                     }
                     reminders["sms:" + m.id]?.let { Text("Reminder: " + reminderWhen(it), color = Cyan, fontSize = 12.sp) }
                     m.receipt?.let { receipt ->

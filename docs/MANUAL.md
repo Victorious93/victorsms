@@ -155,6 +155,14 @@ replies appear on WhatsApp, Signal and the rest (built, not tested against a rea
 Long-press a chat in the Inbox and choose **Pin to top** to keep it above the rest; it shows 📌. Long-press it
 again and choose **Unpin** to put it back in date order. You can pin up to 10 chats. Pins stay on this phone.
 
+### Reactions from iPhones (built, not tested on a phone)
+
+When someone on an iPhone reacts to your text, their phone sends you a text such as *Liked “see you at 3”*. Turn on
+**Settings → Show iPhone reactions as reactions** to see these as an emoji (👍 ❤️ 😂 ‼️ ❓ 👎, or the emoji they
+picked) under the text they react to, instead of as a separate text. If VictorSMS cannot find the text being
+reacted to, the reaction stays a normal text. Your stored texts are not changed, so turning it off shows them all
+again. It is off by default.
+
 ### Unsent drafts (built, not tested on a phone)
 
 If you type a text or a Matrix message and leave the chat without sending, it is kept. The Inbox shows **Draft:**
