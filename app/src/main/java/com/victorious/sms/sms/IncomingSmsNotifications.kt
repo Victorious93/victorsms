@@ -163,6 +163,8 @@ internal object IncomingSmsNotifications {
         val notifications = manager(context)
         // A snoozed chat stays quiet; the message is still stored and counted as unread.
         if (entry.threadId > 0 && SnoozeAlarms.isSnoozed(context, "sms:" + entry.threadId)) return
+        // A muted chat (roadmap 10a) stays in the Inbox but posts no alert either.
+        if (entry.threadId > 0 && MutedChats.isMuted(context, "sms:" + entry.threadId)) return
         if (!entry.unread || entry.threadId <= 0 || entry.address.isBlank()) return
         createChannel(context)
         if (notifications.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE) return

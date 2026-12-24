@@ -47,6 +47,10 @@ internal fun snoozeChoices(now: Long): List<Pair<String, Long>> {
     return out
 }
 
+/** "Muted until …", or "Muted until you unmute" for a mute with no end (roadmap 10a). */
+internal fun muteLabel(untilMs: Long): String =
+    if (untilMs == com.victorious.sms.sms.MutedChats.ALWAYS) "Muted until you unmute." else "Muted until " + snoozeWhen(untilMs) + "."
+
 internal fun snoozeWhen(ts: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(ts))
 
 /** Asks until when to snooze a chat, or offers to unsnooze it. Snoozing only hides and silences the chat; nothing is sent. */
@@ -57,10 +61,15 @@ fun SnoozeDialog(
     pinned: Boolean? = null, onTogglePin: () -> Unit = {},
     /** Set from the Inbox only (roadmap 9e): null hides the archive button. */
     archived: Boolean? = null, onToggleArchive: () -> Unit = {},
+    /** Set from the Inbox only (roadmap 10a): false hides the mute buttons. [onMute] gets an end time, or null to unmute. */
+    /** Set from the Inbox only (roadmap 10b): null hides the button. */
+    unreadAction: MarkedUnread.Action? = null, onUnreadAction: (MarkedUnread.Action) -> Unit = {},
+    canMute: Boolean = false, mutedUntil: Long? = null, onMute: (Long?) -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var error by remember { mutableStateOf<String?>(null) }
+    var showMute by remember { mutableStateOf(false) }
     fun snooze(until: Long) = scope.launch {
         val r = withContext(Dispatchers.IO) { runCatching { SnoozeAlarms.snooze(ctx, inboxKey, until) } }
         r.fold({ onChanged("Snoozed until " + snoozeWhen(it.untilMs) + "."); onClose() }, { error = it.message ?: "The chat could not be snoozed." })
@@ -87,6 +96,20 @@ fun SnoozeDialog(
                 Text(title, color = MaterialTheme.colorScheme.onBackground, fontSize = 13.sp)
                 if (pinned != null) TextButton(onClick = onTogglePin) { Text(if (pinned) "Unpin" else "Pin to top", color = Cyan) }
                 if (archived != null) TextButton(onClick = onToggleArchive) { Text(if (archived) "Move to Inbox" else "Archive", color = Cyan) }
+                unreadAction?.let { a -> TextButton(onClick = { onUnreadAction(a) }) { Text(a.label, color = Cyan) } }
+                if (canMute) {
+                    if (mutedUntil != null) {
+                        Text(muteLabel(mutedUntil), color = MaterialTheme.colorScheme.onBackground, fontSize = 12.sp)
+                        TextButton(onClick = { onMute(null) }) { Text("Unmute", color = Magenta) }
+                    } else if (!showMute) {
+                        TextButton(onClick = { showMute = true }) { Text("Mute alerts…", color = Cyan) }
+                    } else {
+                        Text("Keep this chat in the Inbox but post no alerts for:", color = MaterialTheme.colorScheme.onBackground, fontSize = 12.sp)
+                        com.victorious.sms.sms.MutedChats.choices(System.currentTimeMillis()).forEach { (label, at) ->
+                            TextButton(onClick = { onMute(at) }) { Text("Mute " + label.replaceFirstChar { it.lowercase() }, color = Cyan) }
+                        }
+                    }
+                }
                 if (snoozedUntil != null) {
                     Text("Snoozed until " + snoozeWhen(snoozedUntil) + ".", color = MaterialTheme.colorScheme.onBackground, fontSize = 12.sp)
                     TextButton(onClick = { unsnooze() }) { Text("Unsnooze now", color = Magenta) }
