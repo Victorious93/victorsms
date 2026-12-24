@@ -49,8 +49,8 @@ detail lives in `docs/ARCHITECTURE.md`; the cross-repo communications tracker is
 | 10a | Mute a chat's alerts and keep it in the Inbox (Signal, Google Messages, Beeper) | built (not device-tested) | Built 24 Dec 2026: long-press a chat in the Inbox, Mute alerts… (1 hour to until unmuted); 🔕 in the Inbox; SMS, MMS and Matrix alerts skipped; kept on this phone. Plan below. |
 | 10b | Mark a chat unread or read from the Inbox (Google Messages, Signal, Beeper) | built (not device-tested) | Built 24 Dec 2026: long-press a chat in the Inbox, Mark as unread (kept until opened) or Mark as read (SMS provider and alert; Matrix private receipt and unread flag). Plan below. |
 | 10c | Keep an unsent draft per chat, shown as "Draft:" in the Inbox (Signal, Google Messages) | built (not device-tested) | Built 24 Dec 2026: SMS threads and Matrix rooms keep unsent text (encrypted file, 200 chats); the Inbox shows "Draft: …". Plan below. |
-| 10d | Show iPhone reactions ("Liked …") as reactions on the text they answer (Google Messages) | next | Round 5. Plan below. |
-| 10e | Search inside one chat (Signal, Google Messages) | queued | Round 5. Plan below. |
+| 10d | Show iPhone reactions ("Liked …") as reactions on the text they answer (Google Messages) | built (not device-tested) | Built 24 Dec 2026, off by default: Settings, Show iPhone reactions as reactions; classic and iOS 18 forms, removals, cut quotes; unmatched texts stay. Plan below. |
+| 10e | Search inside one chat (Signal, Google Messages) | next | Round 5. Plan below. |
 | R | Signed release with checksums | owner | Releases need the owner's OK. |
 
 ## Rival feature plans (Beeper, 2026-12-21)

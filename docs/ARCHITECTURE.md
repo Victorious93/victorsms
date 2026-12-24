@@ -1001,6 +1001,18 @@ the last change and again when the screen leaves. The restored SMS draft goes th
 `manual` stays false (teach mode's fail-closed rule). The Inbox reads previews on `ChatDrafts.revisions` and shows
 "Draft: …" in place of the subtitle. Email drafts keep their own store (`MailDraftsScreen`).
 
+## iPhone reactions over SMS (roadmap 10d, 24 December 2026; JVM-tested; not tried on a phone)
+
+Opt-in (`SharedPreferences("iphone_reactions")`, off). `sms/IphoneReactions.parse` (pure) reads the six classic forms
+(`Liked/Loved/Disliked/Laughed at/Emphasized/Questioned “…”`), their removals (`Removed a like/heart/dislike/laugh/an
+exclamation/a question mark from “…”`) and the iOS 18 forms `Reacted <emoji> to “…”` / `Removed <emoji> from “…”`
+(emoji part at most 16 chars, no letters, digits or spaces), with curly or straight quotes and a trailing … or ...
+marking a cut quote. `apply` walks the thread oldest first; for each received reaction text it picks the newest earlier
+non-reaction text whose folded body equals the quote (or starts with it when cut), adds or removes the emoji on it and
+hides the reaction text; no match leaves the text visible. `SmsThreadScreen` applies it to provider SMS rows (positive
+ids) only, filters hidden rows out of `mergeThread` and draws the emoji under the target bubble. MMS, alias (Twilio)
+texts and the Inbox snippet are untouched, and the SMS store is never written.
+
 ## Reminders on single messages, with a Reminders list (roadmap 7b, 21 December 2026)
 
 Status: built for saved conversations, the SMS thread (texts and MMS) and Matrix rooms, and JVM-tested (MessageRemindersTest 8, MessageReminderMigrationTest 2, MessageRemindersAndroidTest 5, LiveMessageRemindersTest 5, ReminderPlaceTest 2, LiveMessageRemindersAndroidTest 4). Not tested on a phone.
