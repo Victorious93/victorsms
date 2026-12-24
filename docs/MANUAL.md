@@ -155,6 +155,13 @@ replies appear on WhatsApp, Signal and the rest (built, not tested against a rea
 Long-press a chat in the Inbox and choose **Pin to top** to keep it above the rest; it shows 📌. Long-press it
 again and choose **Unpin** to put it back in date order. You can pin up to 10 chats. Pins stay on this phone.
 
+### Marking a chat unread or read (built, not tested on a phone)
+
+Long-press a chat in the Inbox and choose **Mark as unread** to come back to it later: it keeps its dot until you
+open it. **Mark as read** clears the dot without opening the chat. For texts it also clears the alert. For Matrix
+chats it tells the server privately that you have read it (publicly only if you share read receipts in Settings).
+An unread email has no Mark as read here; open it instead. The marks stay on this phone.
+
 ### Muting a chat (built, not tested on a phone)
 
 Long-press a chat in the Inbox and choose **Mute alerts…**, then 1 hour, 8 hours, 1 day, 1 week or **Until I

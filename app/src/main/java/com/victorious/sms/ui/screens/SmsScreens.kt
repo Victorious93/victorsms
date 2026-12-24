@@ -87,6 +87,8 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
             com.victorious.sms.sms.SnoozeAlarms.active(ctx).firstOrNull { it.key == smsInboxKey(threadId) }?.untilMs
         }
     }
+    // Opening the thread ends an Inbox "Mark as unread" (roadmap 10b).
+    LaunchedEffect(threadId) { if (threadId > 0) withContext(Dispatchers.IO) { MarkedUnread.clear(ctx, smsInboxKey(threadId)) } }
     var translateText by remember { mutableStateOf<String?>(null) }
     var translateActionsFor by remember { mutableStateOf<String?>(null) }
     // Reminders on single messages (roadmap 7b): the thread is where tapping the reminder brings you back.
