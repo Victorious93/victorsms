@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Tests and fix (Telegram HTML and Google Voice importers, bad input, roadmap 2, 24 December 2026)
+
+- `TelegramHtmlImporterTest` gains 5 tests and `GoogleVoiceHtmlImporterTest` gains 5 (JVM, synthetic input): impossible or missing times are reported by message number without echoing the text and the rest is kept; a message with no sender and none before it is an error, not a guess; empty or non-message input gives one "No messages found." error; a service-only Telegram file gives no messages and no error; a Google Voice picture with an unreadable time is an error, not a counted picture; invalid numeric entities stay as written.
+- Fix: a Google Voice message whose `<q></q>` is empty and has no picture was imported as a blank message. It is now reported as "has no readable time or text", as the Telegram importers already do.
+- Run: the two test classes (18 tests, minus the 2 archive-save tests that need sqlite-jdbc) were compiled with the Kotlin 2.4.10 compiler from Gradle's lib directory and run with JUnit 4.13.2 outside Gradle; all pass. The Gradle build could not resolve plugins here (no network to the plugin repositories), so the full `:comms-core` suite, `:mail-core`, `:app` and CI were not run. No mutation check was run beyond the empty `<q>` case failing before the fix. Nothing was tried on a real export or a device.
+
 ### Added (copy a text, roadmap 10f, 24 December 2026)
 
 - In the SMS thread, tapping a text (or a picture message with text) now also offers **Copy text**. It copies to the phone's clipboard only, marked sensitive on Android 13 and later, capped at 20,000 characters; nothing is sent.
