@@ -1013,6 +1013,15 @@ hides the reaction text; no match leaves the text visible. `SmsThreadScreen` app
 ids) only, filters hidden rows out of `mergeThread` and draws the emoji under the target bubble. MMS, alias (Twilio)
 texts and the Inbox snippet are untouched, and the SMS store is never written.
 
+## Search in a chat (roadmap 10e, 24 December 2026; JVM-tested; not tried on a phone)
+
+`ui/screens/ChatSearch` (pure): the query is folded (NFD, combining marks removed, lower case) and split into distinct
+words; a message matches when its folded text contains every word; `matches` returns positions newest first, `step`
+wraps. `SmsThreadScreen` adds a Search toggle in the header and a search row (field, "n of m", ‹ older, › newer) over
+`mergeThread`'s entries (text bodies and MMS text parts), then scrolls its `LazyListState` (reverse layout, so index
+`size - 1 - i`) to the current match and outlines it. Only what the thread has loaded is searched; the archive search
+(`ArchiveSearchScreen`) still covers saved conversations. Not built: search inside Matrix rooms and email threads.
+
 ## Reminders on single messages, with a Reminders list (roadmap 7b, 21 December 2026)
 
 Status: built for saved conversations, the SMS thread (texts and MMS) and Matrix rooms, and JVM-tested (MessageRemindersTest 8, MessageReminderMigrationTest 2, MessageRemindersAndroidTest 5, LiveMessageRemindersTest 5, ReminderPlaceTest 2, LiveMessageRemindersAndroidTest 4). Not tested on a phone.
