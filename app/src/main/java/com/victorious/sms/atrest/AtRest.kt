@@ -88,6 +88,7 @@ object AtRest {
         const val SPAM = "spam-folder"
         const val MMS_RECOVERY = "mms-recovery"
         const val VOICE_NOTES = "voice-notes"
+        const val CHAT_DRAFTS = "chat-drafts"
     }
 }
 
