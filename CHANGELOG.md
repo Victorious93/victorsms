@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Tests (LINE importer bad input, roadmap 2, 24 December 2026)
+
+- `LineTextImporterTest` gains 2 tests (6 in all, JVM, synthetic input): an empty file, a header-only file and a file of undated prose give no messages (prose lines are reported by line number as "not a dated message row"); an unreadable time is reported by line number and the messages after it are kept, while a row with no sender or an empty body is counted as a skipped service row, not an error.
+- Run through a scratch Gradle project that includes only `:comms-core` (Google's Maven Central mirror): all 302 `:comms-core` tests pass. No mutation check was run. The `:app` module, `mail-core` and CI were not run. Not tried on a phone.
+
 ### Tests (Skype importer bad input, roadmap 2, 24 December 2026)
 
 - `SkypeJsonImporterTest` gains 2 tests (5 in all, JVM, synthetic input): broken JSON, a non-object file, a missing or empty `conversations`, a missing `MessageList` each fail with one clear error and no messages; a non-object entry and a markup-only message are reported by position and the good message after them is kept. No behaviour change.
