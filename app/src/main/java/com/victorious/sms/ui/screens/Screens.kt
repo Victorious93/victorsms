@@ -216,7 +216,12 @@ fun RoomListScreen(
     val mailEntries = mailRows.map { InboxEntry.Mail(it) }
     val allEntries: List<InboxEntry> = smsThreads.map { InboxEntry.Sms(it) } + aliasEntries + mailEntries + roomsByAccount.values.flatten().map { InboxEntry.Matrix(it) }
     // Unread conversations per source, shown on the filter chips ("SMS (3)"). "all" stays plain; "unread" carries the total.
-    val unreadCounts = UnreadCounts.of(allEntries.map { e -> (when (e) { is InboxEntry.Sms -> "sim"; is InboxEntry.Alias -> "alias"; is InboxEntry.Mail -> "mail"; is InboxEntry.Matrix -> "matrix"; else -> "other" }) to e.unread })
+    // Mark as unread (roadmap 10b): a chat with a mark shows as unread until it is opened or marked read.
+    val unreadRev by MarkedUnread.revisions.collectAsState()
+    var unreadMarks by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
+    LaunchedEffect(unreadRev) { unreadMarks = withContext(Dispatchers.IO) { MarkedUnread.all(ctx) } }
+    val isUnread: (InboxEntry) -> Boolean = { MarkedUnread.shownUnread(it.unread, unreadMarks, it.key) }
+    val unreadCounts = UnreadCounts.of(allEntries.map { e -> (when (e) { is InboxEntry.Sms -> "sim"; is InboxEntry.Alias -> "alias"; is InboxEntry.Mail -> "mail"; is InboxEntry.Matrix -> "matrix"; else -> "other" }) to isUnread(e) })
     val q = query.trim().lowercase()
     // Chat snooze: snoozed chats leave the Inbox until their time or until unsnoozed. The "Snoozed (n)" row lists them.
     val snoozeRev by com.victorious.sms.sms.SnoozeAlarms.revisions.collectAsState()
@@ -260,7 +265,7 @@ fun RoomListScreen(
     }
     val sortedEntries = PinnedChats.order(visibleEntries.filter { e ->
         showSnoozed || showArchived || when (filter) {
-            "sim" -> e is InboxEntry.Sms; "alias" -> e is InboxEntry.Alias; "mail" -> e is InboxEntry.Mail; "matrix" -> e is InboxEntry.Matrix; "unread" -> e.unread; else -> true
+            "sim" -> e is InboxEntry.Sms; "alias" -> e is InboxEntry.Alias; "mail" -> e is InboxEntry.Mail; "matrix" -> e is InboxEntry.Matrix; "unread" -> isUnread(e); else -> true
         } && (q.isEmpty() || listOf(e.title, e.subtitle, e.accountLabel, e.badge).any { it.lowercase().contains(q) })
     }, { it.key }, { it.dateMs }, if (showSnoozed || showArchived) emptyMap() else pinned)
     val pinnedShown = sortedEntries.count { it.key in pinned && !showSnoozed && !showArchived }
@@ -319,6 +324,8 @@ fun RoomListScreen(
             items(entries, key = { it.key }) { e ->
                 Row(
                     Modifier.fillMaxWidth().combinedClickable(onLongClick = { if (e !is InboxEntry.Bot) snoozeTarget = e }, onClick = {
+                        // Opening a chat ends its "Mark as unread" (roadmap 10b).
+                        if (e.key in unreadMarks) scope.launch(Dispatchers.IO) { MarkedUnread.clear(ctx, e.key) }
                         when (e) {
                             is InboxEntry.Sms -> onOpenSms(e.t.threadId, e.t.address)
                             is InboxEntry.Matrix -> onOpen(e.r.accountId, e.r.id)
@@ -331,7 +338,7 @@ fun RoomListScreen(
                 ) {
                     Column(Modifier.weight(1f)) {
                         val until = snoozed[e.key]
-                        Text((if (e.key in pinned) "📌 " else "") + (if (e.key in muted) "🔕 " else "") + (if (e.unread) "● " else "") + e.title, color = MaterialTheme.colorScheme.onBackground, fontWeight = if (e.unread) FontWeight.ExtraBold else FontWeight.SemiBold, maxLines = 1)
+                        Text((if (e.key in pinned) "📌 " else "") + (if (e.key in muted) "🔕 " else "") + (if (isUnread(e)) "● " else "") + e.title, color = MaterialTheme.colorScheme.onBackground, fontWeight = if (isUnread(e)) FontWeight.ExtraBold else FontWeight.SemiBold, maxLines = 1)
                         if (until != null) Text("Snoozed until " + snoozeWhen(until), color = Magenta, fontSize = 11.sp)
                         Text(e.subtitle, color = Cyan.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1)
                         if (e.accountLabel.isNotBlank()) Text(e.accountLabel, color = Magenta.copy(alpha = 0.7f), fontSize = 11.sp, maxLines = 1)
@@ -371,6 +378,15 @@ fun RoomListScreen(
             t.key, t.title, snoozed[t.key], onClose = { snoozeTarget = null }, onChanged = { snoozeNote = it },
             pinned = t.key in pinned,
             archived = isArchived(t),
+            unreadAction = MarkedUnread.action(t.unread, t.key in unreadMarks, t is InboxEntry.Sms || t is InboxEntry.Matrix),
+            onUnreadAction = { action ->
+                scope.launch {
+                    val r = withContext(Dispatchers.IO) { runCatching { applyUnreadAction(ctx, t, action, smsRepo) } }
+                    snoozeNote = r.fold({ if (action == MarkedUnread.Action.MARK_READ) "Marked as read." else "Marked as unread. Opening it clears the mark." },
+                        { it.message ?: "The chat could not be changed." })
+                    snoozeTarget = null
+                }
+            },
             canMute = true,
             mutedUntil = muted[t.key],
             onMute = { until ->
@@ -412,6 +428,42 @@ fun RoomListScreen(
                 }
             },
         )
+    }
+}
+
+/**
+ * Applies the Inbox's Mark as read / Mark as unread (roadmap 10b). Marking read clears the local mark and, for SMS threads,
+ * the provider's unread state (texts and MMS) and the thread's alert; for Matrix rooms it sends the read receipt the owner's
+ * privacy setting allows (private by default) and clears the room's unread flag. Marking unread adds the local mark and, for
+ * Matrix, sets the room's unread flag. Nothing is sent to a person.
+ */
+internal suspend fun applyUnreadAction(ctx: android.content.Context, entry: InboxEntry, action: MarkedUnread.Action, smsRepo: SmsRepository) {
+    val matrixRoom = (entry as? InboxEntry.Matrix)?.let { e ->
+        runCatching { MatrixManager.get(ctx).client(e.r.accountId)?.getRoom(e.r.id) }.getOrNull()
+    }
+    when (action) {
+        MarkedUnread.Action.MARK_READ -> {
+            MarkedUnread.clear(ctx, entry.key)
+            when (entry) {
+                is InboxEntry.Sms -> {
+                    smsRepo.markMmsReadThrough(entry.t.threadId, Long.MAX_VALUE)
+                    com.victorious.sms.sms.IncomingSmsNotifications.markRead(ctx, entry.t.threadId, Long.MAX_VALUE)
+                }
+                is InboxEntry.Matrix -> {
+                    val receipt = when (com.victorious.sms.matrix.ReadPrivacy.receiptFor(com.victorious.sms.matrix.ReadPrivacy.shares(ctx))) {
+                        com.victorious.sms.matrix.ReadPrivacy.Receipt.PUBLIC -> org.matrix.rustcomponents.sdk.ReceiptType.READ
+                        com.victorious.sms.matrix.ReadPrivacy.Receipt.PRIVATE -> org.matrix.rustcomponents.sdk.ReceiptType.READ_PRIVATE
+                    }
+                    runCatching { matrixRoom?.markAsRead(receipt) }
+                    runCatching { matrixRoom?.setUnreadFlag(false) }
+                }
+                else -> Unit
+            }
+        }
+        MarkedUnread.Action.MARK_UNREAD -> {
+            MarkedUnread.mark(ctx, entry.key)
+            runCatching { matrixRoom?.setUnreadFlag(true) }
+        }
     }
 }
 
@@ -480,6 +532,8 @@ fun RoomScreen(
             if (shares) kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch { runCatching { room?.typingNotice(false) } }
         }
     }
+    // Opening the room ends an Inbox "Mark as unread" (roadmap 10b); the room's own flag is cleared with the read receipt below.
+    LaunchedEffect(accountId, roomId) { if (threadRoot == null) withContext(Dispatchers.IO) { MarkedUnread.clear(ctx, matrixInboxKey(accountId, roomId)) } }
     val roomName = room?.displayName() ?: roomId
     Page(if (threadRoot == null) roomName else "Thread · $roomName", actions = {
         // Snooze belongs to the room, not to one thread (roadmap 7a).

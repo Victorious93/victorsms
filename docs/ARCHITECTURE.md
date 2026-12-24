@@ -979,6 +979,17 @@ unread counts are untouched. The Inbox marks muted rows with 🔕 and the shared
 `canMute`) offers the five durations or Unmute. Email and alias (Twilio) chats have no alert path, so muting them only
 shows the mark. Bots cannot be muted.
 
+## Mark as unread / read (roadmap 10b, 24 December 2026; JVM-tested rules; not tried on a phone)
+
+`ui/screens/MarkedUnread` keeps `unread:<inbox key> -> mark time` in `SharedPreferences("marked_unread")` (at most 500).
+The Inbox shows a chat as unread when its source says so or it carries a mark (`shownUnread`); the dot, the bold title,
+the Unread filter and the chip counts all use that. Opening the chat from the Inbox, the SMS thread screen or the Matrix
+room's main timeline clears the mark. `MarkedUnread.action` picks the long-press button: marked chats can always be
+marked read; source-unread chats only where VictorSMS can clear the source (SMS: `markMmsReadThrough` then
+`IncomingSmsNotifications.markRead(thread, Long.MAX_VALUE)`, which also removes the alert; Matrix: `Room.markAsRead` with
+`READ_PRIVATE` unless `ReadPrivacy` shares, then `setUnreadFlag(false)`); read chats can be marked unread (Matrix also
+`setUnreadFlag(true)`). Email and alias chats only get the local mark. The phone's SMS store is never set back to unread.
+
 ## Reminders on single messages, with a Reminders list (roadmap 7b, 21 December 2026)
 
 Status: built for saved conversations, the SMS thread (texts and MMS) and Matrix rooms, and JVM-tested (MessageRemindersTest 8, MessageReminderMigrationTest 2, MessageRemindersAndroidTest 5, LiveMessageRemindersTest 5, ReminderPlaceTest 2, LiveMessageRemindersAndroidTest 4). Not tested on a phone.
