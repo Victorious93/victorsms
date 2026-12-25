@@ -201,7 +201,7 @@ done until the owner reports a phone result.
 - [ ] P1. Show a filtered preview and destination (built 25 Dec 2026 for Draft reply: review dialog, Send to PC re-checks the destination; CI-tested only, not on a phone). Respect local-only mode on retries. Separate draft approval, handoff, sent and confirmed delivery (built 25 Dec 2026 for SMS: AI drafts recorded as BOT_APPROVED or BOT_EDITED and labelled ahead of Sending, Sent, Delivered or Delivery unconfirmed; Matrix and alias sends not yet). A missing receipt stays unverified and must never trigger a resend.
 - [ ] Keep bodies and recipient details out of Pilot receipts, logs and Night School. Teach Mode remains a separate owner decision.
 
-Quoted-text and forwarded-block secrets are pinned in `DraftFilterQuotedTest` (25 Dec 2026, JVM). Still to do: test previews with a recording provider, offline fallback, delayed receipts and restart after handoff. Require zero secret matches in outbound requests and logs, and at most one send per approval.
+Quoted-text and forwarded-block secrets are pinned in `DraftFilterQuotedTest` (25 Dec 2026, JVM). Hyphenated `sk-` keys, JWTs, other-script digits and spaced-apart codes are caught and pinned in `DraftFilterObfuscationTest` (25 Dec 2026, JVM); words-only codes, keyword-less passwords and `Bearer` tokens are still not caught. Still to do: test previews with a recording provider, offline fallback, delayed receipts and restart after handoff. Require zero secret matches in outbound requests and logs, and at most one send per approval.
 
 Reference — [OpenUltron review](https://github.com/codeWithNitish01/OpenUltron/tree/81de965a08a1bfbfb7838745d6d1d7ab04ad233a).
 
