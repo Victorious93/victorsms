@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed (draft filter missed hyphenated keys, JWTs, other-script digits and spaced codes, roadmap "Private AI drafts" P0, 25 December 2026)
+
+- Probing `DraftFilter` with invented values showed five misses: `sk-ant-api03-…` style keys (the old pattern stopped at the second hyphen), JSON Web Tokens (`eyJ….….…`), a code or card written in full-width or Arabic-Indic digits, a phone number in full-width digits, and a code written as spaced single digits ("4 8 2 9 1 3"). All five went to the PC model unchanged. Now: keys starting `sk-` with 20+ key characters and JWT-shaped tokens leave the whole message out as a credential; digits of other scripts are read as ASCII digits for every check and for masking (a masked line shows ASCII text); single digits separated by spaces, dots or hyphens are joined before the code check.
+- Still not caught: a code with no code word next to it ("use 482913 to sign in"), a code or password written in words, passwords with no keyword ("wifi key: correct-horse-…"), `Bearer …` tokens that are not JWTs, and national ID numbers (an SSN-shaped number is only masked as a phone number). Patterns err toward leaving a message out but cannot recognise every secret.
+- Tests: `DraftFilterObfuscationTest` (7, JVM, comms-core) plus the existing `DraftFilterTest` and `DraftFilterQuotedTest` (21 in all) compiled with Kotlin 2.4.10 and run with JUnit 4.13.2 outside Gradle; all pass. Gradle itself could not run here (the Android plugin could not be resolved). Not tried with a real PC model or on a phone.
+
 ### Added (bad-input tests for the Messenger / Instagram JSON reader, roadmap 2, 25 December 2026)
 
 - `MessengerJsonImporterTest` (4, JVM, comms-core) pins what the reader does with broken files: invalid JSON, wrong top-level shape and a missing `messages` array fail with no messages; bad entries (not an object, no sender, unreadable or too-small timestamp, no text) are reported by position and the good ones are kept; calls, group changes and unsent messages are skipped and counted; the encoding repair only changes text that decodes cleanly. Error messages never contain message text. No reader code changed.

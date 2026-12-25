@@ -36,33 +36,39 @@ object DraftFilter {
         "(?i)\\b(password|passwd|pwd|passphrase|api[ _-]?key|secret key|access token|auth token|private key|seed phrase|recovery phrase|mnemonic)\\b",
     )
     private val tokenLike = Regex(
-        "-----BEGIN [A-Z ]*PRIVATE KEY-----|\\b(?:sk|pk|rk)[-_](?:live|test|proj|ant)?[-_]?[A-Za-z0-9]{16,}\\b|\\bgh[pousr]_[A-Za-z0-9]{20,}\\b|\\bxox[abposr]-[A-Za-z0-9-]{10,}\\b|\\bAKIA[0-9A-Z]{16}\\b|\\bAIza[0-9A-Za-z_-]{30,}\\b",
+        "-----BEGIN [A-Z ]*PRIVATE KEY-----|\\bsk-[A-Za-z0-9_-]{20,}|\\beyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}|\\b(?:sk|pk|rk)[-_](?:live|test|proj|ant)?[-_]?[A-Za-z0-9]{16,}\\b|\\bgh[pousr]_[A-Za-z0-9]{20,}\\b|\\bxox[abposr]-[A-Za-z0-9-]{10,}\\b|\\bAKIA[0-9A-Z]{16}\\b|\\bAIza[0-9A-Za-z_-]{30,}\\b",
     )
     private val cardCandidate = Regex("(?<![\\d])(?:\\d[ -]?){12,18}\\d(?![\\d])")
     private val cardSecurity = Regex("(?i)\\b(cvv|cvc|cvv2|card security code|expiry|exp\\.? date)\\b")
     private val bankWords = Regex("(?i)\\b(account (number|no\\.?)|acct\\.? ?(no\\.?|#)|routing (number|no\\.?)|sort code|iban|swift|bic)\\b")
     private val ibanCandidate = Regex("\\b[A-Z]{2}\\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\\b")
     private val someDigits = Regex("\\d{3,}")
+    /** Single digits written apart ("4 8 2 9 1 3", "4-8-2-9"): joined before the code check so spacing does not hide a code. */
+    private val spacedDigits = Regex("(?<!\\d)\\d(?:[ .-]\\d){3,9}(?!\\d)")
 
     private val email = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
     private val phone = Regex("(?<![\\w])\\+?\\d[\\d ().-]{5,}\\d(?![\\w])")
 
     /** Why [text] must stay out of a model request, or null when it may go (after masking). */
-    fun check(text: String): Reason? {
+    fun check(raw: String): Reason? {
+        val text = asciiDigits(raw)
         if (tokenLike.containsMatchIn(text)) return Reason.CREDENTIAL
         if (credentialWords.containsMatchIn(text)) return Reason.CREDENTIAL
         if (cardCandidate.findAll(text).any { luhn(it.value.filter(Char::isDigit)) }) return Reason.PAYMENT
         if (cardSecurity.containsMatchIn(text) && someDigits.containsMatchIn(text)) return Reason.PAYMENT
         if (bankWords.containsMatchIn(text) && someDigits.containsMatchIn(text)) return Reason.PAYMENT
         if (ibanCandidate.findAll(text).any { iban(it.value.replace(" ", "")) }) return Reason.PAYMENT
-        if (codeWords.containsMatchIn(text) && codeToken.containsMatchIn(text)) return Reason.CODE
+        if (codeWords.containsMatchIn(text)) {
+            val joined = spacedDigits.replace(text) { m -> m.value.filter(Char::isDigit) }
+            if (codeToken.containsMatchIn(joined)) return Reason.CODE
+        }
         return null
     }
 
     /** [text] with email addresses and phone numbers (7 to 15 digits) replaced, and how many were replaced. */
-    fun mask(text: String): Pair<String, Int> {
+    fun mask(raw: String): Pair<String, Int> {
         var n = 0
-        val noMail = email.replace(text) { n++; "[email]" }
+        val noMail = email.replace(asciiDigits(raw)) { n++; "[email]" }
         val noPhone = phone.replace(noMail) { m ->
             val digits = m.value.count(Char::isDigit)
             if (digits in 7..15) { n++; "[phone]" } else m.value
@@ -103,6 +109,20 @@ object DraftFilter {
         }
         if (r.masked > 0) parts += "${r.masked} phone number${if (r.masked == 1) "" else "s"} or email address${if (r.masked == 1) "" else "es"} masked"
         return if (parts.isEmpty()) null else parts.joinToString("; ") + "."
+    }
+
+    /** Digits of other scripts (full-width, Arabic-Indic, maths bold...) as ASCII, so the digit patterns still match. */
+    private fun asciiDigits(s: String): String {
+        if (s.all { it.code < 128 }) return s
+        val sb = StringBuilder(s.length)
+        var i = 0
+        while (i < s.length) {
+            val cp = s.codePointAt(i)
+            val d = if (cp > 127) Character.digit(cp, 10) else -1
+            if (d >= 0) sb.append('0' + d) else sb.appendCodePoint(cp)
+            i += Character.charCount(cp)
+        }
+        return sb.toString()
     }
 
     private fun luhn(digits: String): Boolean {
