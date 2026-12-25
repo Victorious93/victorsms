@@ -329,7 +329,21 @@ object Drafter {
     /** The draft text and, when something was left out or masked before sending, one sentence saying so. */
     data class Outcome(val text: String, val filterNote: String?)
 
-    fun draft(context: Context, contactLabel: String, history: List<Pair<Boolean, String>>): Outcome {
+    /** A checked request that has not been sent: where it would go, exactly what it holds, and what the check did. */
+    data class Prepared(
+        val destination: PcLlm.Destination,
+        val messages: List<ChatMsg>,
+        val filterNote: String?,
+        val personaChars: Int,
+    )
+
+    /**
+     * Builds the checked request without sending anything, so the owner can see it first. Throws [NothingSafeToSend]
+     * when every recent message was left out, and IllegalArgumentException when no PC is set up.
+     */
+    fun prepare(context: Context, contactLabel: String, history: List<Pair<Boolean, String>>): Prepared {
+        val settings = PcSettings(context)
+        require(settings.llmUrl.startsWith("http")) { "Set the PC LLM URL in Settings → Assistant & persona" }
         val persona = PersonaStore(context).text().takeLast(24_000)
         val checked = com.victorious.comms.DraftFilter.filter(history.takeLast(20))
         if (checked.nothingLeft) {
@@ -337,9 +351,27 @@ object Drafter {
                 "The recent messages look like codes, passwords or payment details, so nothing was sent to your PC. Write this reply yourself.",
             )
         }
-        val text = PcLlm.chat(PcSettings(context), prompt(persona, com.victorious.comms.DraftFilter.label(contactLabel), checked.lines))
-        return Outcome(text, com.victorious.comms.DraftFilter.summary(checked))
+        return Prepared(
+            PcLlm.Destination(settings.llmUrl, settings.pinnedModel ?: settings.llmModel),
+            prompt(persona, com.victorious.comms.DraftFilter.label(contactLabel), checked.lines),
+            com.victorious.comms.DraftFilter.summary(checked),
+            persona.length,
+        )
     }
+
+    /** Sends exactly [p]. Refuses if the PC URL or model changed after the owner reviewed it. */
+    fun send(context: Context, p: Prepared): Outcome {
+        val settings = PcSettings(context)
+        val pinned = settings.pinnedModel
+        check(settings.llmUrl == p.destination.url && (pinned ?: settings.llmModel) == p.destination.model) {
+            "PC settings changed after you reviewed the request. Tap Draft reply again."
+        }
+        val text = PcLlm.chat(settings, p.messages, approved = if (pinned != null) p.destination else null)
+        return Outcome(text, p.filterNote)
+    }
+
+    /** What the review screen shows: the conversation part as it will be sent. The persona is summarised by length. */
+    fun previewText(p: Prepared): String = p.messages.lastOrNull { it.role == "user" }?.content.orEmpty()
 
     internal fun prompt(persona: String, contactLabel: String, history: List<Pair<Boolean, String>>): List<ChatMsg> {
         val sys = "Draft one short text reply for the phone owner. Match their writing style and stated preferences. " +

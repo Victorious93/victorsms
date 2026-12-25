@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (review a draft request before it goes, roadmap "Private AI drafts" P1 part 1, 25 December 2026)
+
+- Draft reply no longer sends straight away. `Drafter.prepare` builds the checked request and the thread shows "Send this to your PC?" with the model and address it goes to, the filter note, the persona's length and the conversation exactly as it will be sent. **Send to PC** sends that request (`Drafter.send`), which refuses if the PC address or model changed after the review; **Cancel** sends nothing.
+- Not built yet (rest of P1): local-only mode on retries, and separating draft approval, handoff, sent and confirmed delivery.
+- Tests: `DraftPrepareTest` (2, app JVM) runs in CI only; the app module is not built here. Not tried with a real PC model or on a phone.
+
 ### Added (draft requests checked on the phone first, roadmap "Private AI drafts" P0 part 1, 25 December 2026)
 
 - Draft reply and Shadow Mode now pass the conversation through `DraftFilter` (comms-core, pure Kotlin) before the request to the PC is built. A message that looks like a verification code, a password or key, or payment details (Luhn-checked card numbers, CVV/expiry, bank account or sort code, mod-97-checked IBAN) is left out whole and replaced by "[message left out on this phone]"; email addresses and phone numbers (7 to 15 digits) in the rest are masked. A contact label that is a number or an address becomes "Contact". The draft's status line says how many were left out or masked. If every message is left out, nothing is sent and the owner is told to write the reply themselves. The stored conversation is not changed.
