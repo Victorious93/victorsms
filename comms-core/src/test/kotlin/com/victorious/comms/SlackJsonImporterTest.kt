@@ -53,4 +53,28 @@ class SlackJsonImporterTest {
         val obj = SlackJsonImporter().parse(input("""{"a":1}"""), utc)
         assertTrue(obj.messages.isEmpty() && obj.errors.single().message.contains("Unexpected JSON shape"))
     }
+
+    @Test fun emptyOrNonJsonInputGivesOneErrorAndNoMessages() {
+        for (text in listOf("", "   ", "plain text", "7")) {
+            val r = SlackJsonImporter().parse(input(text), utc)
+            assertTrue(r.messages.isEmpty())
+            assertEquals(1, r.errors.size)
+        }
+        val empty = SlackJsonImporter().parse(input("[]"), utc)
+        assertTrue(empty.messages.isEmpty() && empty.errors.isEmpty())
+    }
+
+    @Test fun badEntriesAreReportedByPositionAndTheGoodOnesAreKept() {
+        val text = """[
+          "x",
+          {"type":"message","user":"U1","text":"","ts":"1608732245.000200"},
+          {"type":"message","user":"U1","text":"no time at all"},
+          {"type":"message","user":"U1","text":"too short","ts":"12345"},
+          {"type":"message","user":"U1","text":"kept","ts":"1608732245.000200"}
+        ]"""
+        val r = SlackJsonImporter().parse(input(text), utc)
+        assertEquals(listOf("kept"), r.messages.map { it.body })
+        assertEquals(listOf(1, 2, 3, 4), r.errors.map { it.line })
+        assertTrue("errors never echo the body", r.errors.none { it.message.contains("no time") || it.message.contains("too short") })
+    }
 }
