@@ -1056,3 +1056,10 @@ Status: built and JVM-tested (SnoozesTest 6, SnoozeMigrationTest 2, SnoozeAlarms
 - Wake: one inexact alarm (setAndAllowWhileIdle) is set for the next snooze end, re-armed at boot, app update and app start by a non-exported receiver. When a snooze ends, the chat returns to the Inbox with its unread count. There is no "snooze ended" notification. The Inbox re-reads snoozes when it resumes and whenever they change.
 - Locked archive: snoozing and unsnoozing are refused with a message, and nothing is written to the temporary archive. Reading returns no snoozes, so no chat is hidden by mistake, and the stored snoozes are still there when the archive unlocks.
 - Nothing is sent. No new permission. Keys are never logged.
+
+### Matrix store encrypted for new logins (25 December 2026)
+
+- Victorious said "Start it" (24 December 2026). `MatrixManager.login` makes `StoreProtection.newPassphrase()` (32 random bytes, Base64 without padding), builds the client with `ClientBuilder.sqliteStore(SqliteStoreBuilder(data, cache).passphrase(p))` (matrix-rust-sdk Android 26.10.15) and, after the login, clears the account's `matrix_session_<key>` file, saves the passphrase with `commit()` and then the session. `restoreOne` opens the store with the saved passphrase, or with `sessionPaths` (no passphrase) when there is none: those are stores from older logins (`MatrixStoreMode.PLAIN_OLDER_LOGIN`). Nothing re-keys or deletes a store; `remove` already deletes the store and the session file together.
+- Settings: `matrixStoreProtectionLines(MatrixManager.storeModes())` names the accounts still on an unencrypted store and the cost of fixing it (remove and log in again).
+- Status: `StoreProtectionTest` (4, JVM) passes outside Gradle; the app code compiles in CI only; not tried against a homeserver or on a phone. Still not encrypted: stores from logins before this change, mail attachment files listed above, and the short-lived plain upload copy in cacheDir/matrix_audio_send.
+
