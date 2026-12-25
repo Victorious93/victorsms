@@ -205,5 +205,14 @@ Test synthetic secrets in quoted text and previews with a recording provider, of
 
 Reference — [OpenUltron review](https://github.com/codeWithNitish01/OpenUltron/tree/81de965a08a1bfbfb7838745d6d1d7ab04ad233a).
 
+## Victorious Continuity
+
+Planned under the [shared fleet roadmap](https://github.com/Victorious93/fleet-manifest/blob/main/ROADMAP.md#victorious-continuity). Phase numbers follow the fleet plan.
+
+- [ ] **Phases 2–3.** Let a selected peer view approved conversation previews and return a draft or notification reply. Require both a peer grant and conversation scope. Hide private previews and verification codes. Keep final recipient, SIM and content review on the sending phone.
+- [ ] Bind the draft to its conversation, request ID and expiry. Drop stale, duplicate or revoked offers. Preserve local edits and let the user decline without affecting the thread.
+
+Use synthetic messages to verify one draft after reconnect, no send on receipt or decline, and no thread access from a second paired device.
+
 ---
 _Victorious Framework · VictorSMS_
