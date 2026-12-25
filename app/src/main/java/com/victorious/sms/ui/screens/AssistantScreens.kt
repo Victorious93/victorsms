@@ -4,6 +4,10 @@ import android.content.Intent
 import android.media.MediaPlayer
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -245,14 +249,42 @@ fun AssistBar(contact: String, history: () -> List<Pair<Boolean, String>>, draft
     var note by remember { mutableStateOf<File?>(null) }
     var confirmRoom by remember { mutableStateOf(false) }
     var translateDraft by remember { mutableStateOf<String?>(null) }
+    var review by remember { mutableStateOf<Drafter.Prepared?>(null) }
+    review?.let { p ->
+        AlertDialog(
+            onDismissRequest = { review = null },
+            title = { Text("Send this to your PC?") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text("To: " + p.destination.model + " at " + p.destination.url, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    p.filterNote?.let { Text(it, fontSize = 12.sp, color = Cyan) }
+                    Text("Also sent: your persona text (" + p.personaChars + " characters) and the drafting instructions.", fontSize = 12.sp)
+                    Text(Drafter.previewText(p), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    review = null
+                    busy = true
+                    scope.launch {
+                        runCatching { withContext(Dispatchers.IO) { Drafter.send(ctx, p) } }
+                            .onSuccess { onDraft(it.text); info = "Draft ready. Review and edit before sending." + (it.filterNote?.let { n -> " $n" } ?: "") }
+                            .onFailure { info = "Draft failed: ${it.message ?: it.javaClass.simpleName}" }
+                        busy = false
+                    }
+                }) { Text("Send to PC", color = Cyan) }
+            },
+            dismissButton = { TextButton(onClick = { review = null; info = "Nothing was sent." }) { Text("Cancel") } },
+        )
+    }
     val voices = remember { VoiceRegistry(ctx).all() }
     translateDraft?.let { d -> TranslateDialog(d, draftMode = true, onUse = { onDraft(it) }, onDismiss = { translateDraft = null }) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         TextButton(enabled = !busy, onClick = {
             busy = true
             scope.launch {
-                runCatching { withContext(Dispatchers.IO) { Drafter.draft(ctx, contact, history()) } }
-                    .onSuccess { onDraft(it.text); info = "Draft ready. Review and edit before sending." + (it.filterNote?.let { n -> " $n" } ?: "") }
+                runCatching { withContext(Dispatchers.IO) { Drafter.prepare(ctx, contact, history()) } }
+                    .onSuccess { review = it; info = null }
                     .onFailure {
                         info = if (it is Drafter.NothingSafeToSend) it.message else "Draft failed: ${it.message ?: it.javaClass.simpleName}"
                     }
@@ -302,7 +334,7 @@ fun AssistBar(contact: String, history: () -> List<Pair<Boolean, String>>, draft
     val matrixTarget = voiceTarget as? VoiceTarget.Matrix
     val noteToSend = note
     if (confirmRoom && matrixTarget != null && noteToSend != null) {
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { confirmRoom = false },
             title = { Text("Send this voice note?") },
             text = { Text("It will be uploaded to " + matrixTarget.roomName + ". Everyone in the room can hear it, and in a bridged room it reaches the chat on the other side too.") },
