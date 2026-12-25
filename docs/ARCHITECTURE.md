@@ -1073,3 +1073,8 @@ Status: built and JVM-tested (SnoozesTest 6, SnoozeMigrationTest 2, SnoozeAlarms
 - `Drafter.prepare(context, label, history)` returns `Prepared(destination, messages, filterNote, personaChars)` without sending; `AssistBar` shows it in an AlertDialog; `Drafter.send(context, prepared)` re-reads `PcSettings` and refuses when the URL or the model (pinned or legacy) differs from the reviewed destination, then calls `PcLlm.chat` with `approved` set when a model is pinned. `Drafter.previewText` is the user message as sent; the persona is shown only by length.
 - Status: `DraftPrepareTest` (2) runs in CI only; not tried with a real PC model or on a phone.
 
+### AI draft origin on SMS sends (25 December 2026)
+
+- `SmsThreadScreen` keeps `aiDraft`, the text the AssistBar last put in the composer; `editDraft` clears it unless the change is typed into a non-empty box. On Send, `DraftProvenance.author(aiDraft, text)` picks `OWNER`, `BOT_APPROVED` (trimmed text unchanged) or `BOT_EDITED`, and that author goes to `SmsRepository.send`, the send journal and `LiveArchive.recordOutgoing`. The receipt line prefixes `DraftProvenance.label(author)` to the existing `statusLabel`.
+- Status: `DraftProvenanceTest` (2) passes outside Gradle; the screen wiring compiles in CI only; not tried on a phone.
+

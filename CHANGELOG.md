@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Fixed (AI drafts recorded as AI drafts, roadmap "Private AI drafts" P1 part 2, 25 December 2026)
+
+- A text sent from the SMS thread after Draft reply was recorded as written by the owner. It is now recorded as `BOT_APPROVED` when sent unchanged and `BOT_EDITED` when the owner changed it (`DraftProvenance`, comms-core). Typing keeps the draft's origin; clearing the box, Copy to draft or a restored saved draft does not count as an AI draft. The owner's Send press is still the only approval and nothing sends by itself.
+- The thread's status line now shows the stages one after another: "AI draft you sent as written" (or "you edited"), then Sending, Sent, Delivered or Delivery unconfirmed, as the send journal already tracked them. A text whose outcome is unknown still says "Check before resending"; nothing resends on a missing receipt.
+- Effects: unchanged AI drafts no longer teach the persona style as if the owner wrote them (the archive already teaches only from `OWNER` and `BOT_EDITED`), and Shadow Mode no longer offers AI drafts as replies to predict.
+- Not covered: Matrix and Twilio alias sends (neither goes through the SMS send journal), and a restored saved draft loses its AI origin. There is no local-only mode in VictorSMS yet, so "respect local-only mode on retries" has nothing to apply to.
+- Tests: `DraftProvenanceTest` (2, JVM) compiled with Kotlin 2.3.21 and run with JUnit 4.13.2 outside Gradle; both pass. The thread wiring compiles in CI only. Not tried on a phone.
+
 ### Added (review a draft request before it goes, roadmap "Private AI drafts" P1 part 1, 25 December 2026)
 
 - Draft reply no longer sends straight away. `Drafter.prepare` builds the checked request and the thread shows "Send this to your PC?" with the model and address it goes to, the filter note, the persona's length and the conversation exactly as it will be sent. **Send to PC** sends that request (`Drafter.send`), which refuses if the PC address or model changed after the review; **Cancel** sends nothing.
