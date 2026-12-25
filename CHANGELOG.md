@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added (bad-input tests for the Messenger / Instagram JSON reader, roadmap 2, 25 December 2026)
+
+- `MessengerJsonImporterTest` (4, JVM, comms-core) pins what the reader does with broken files: invalid JSON, wrong top-level shape and a missing `messages` array fail with no messages; bad entries (not an object, no sender, unreadable or too-small timestamp, no text) are reported by position and the good ones are kept; calls, group changes and unsent messages are skipped and counted; the encoding repair only changes text that decodes cleanly. Error messages never contain message text. No reader code changed.
+- Tests: compiled with Kotlin 2.4.10 and run with JUnit 4.13.2 outside Gradle (4 tests, all pass). Gradle itself could not run here (plugin resolution failed offline). Not tried on a phone or against a real export.
+
 ### Added (quoted-secret tests for draft requests, roadmap "Private AI drafts" test item, 25 December 2026)
 
 - `DraftFilterQuotedTest` (7, JVM, comms-core) pins that invented secrets inside quoted replies, forwarded blocks and on the line after their keyword never survive `DraftFilter.filter`: codes, passwords, card numbers and tokens leave the whole message out, and quoted phone numbers and email addresses are masked. No behaviour change; all seven passed against the existing filter.
