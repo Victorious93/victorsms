@@ -28,6 +28,11 @@
 - Not covered yet (rest of P0/P1): quoted replies and attachment previews (the drafter does not send either today), the persona samples, Translate (the owner picks that exact text), a filtered preview before Draft reply, and delivery evidence.
 - Tests: `DraftFilterTest` (7, JVM, synthetic secrets) compiled with Kotlin 2.3.21 and run with JUnit 4.13.2 outside Gradle; all pass. The app wiring (`Drafter`, `ReplyHistory`, `AssistBar`) compiles in CI only. Not tried with a real PC model or on a phone.
 
+### Tests (Discord and Slack importers, bad input, roadmap 2, 25 December 2026)
+
+- `DiscordJsonImporterTest` and `SlackJsonImporterTest` each gain 2 tests (5 and 5 in all, JVM, synthetic input): empty, blank, non-JSON or wrong-shape files give one error and no messages (an empty message list is not an error); a non-object entry, a message with no text, a missing or unreadable time are reported by position without echoing the text, and the good message after them is kept. No behaviour change.
+- Run through a scratch Gradle project that includes only `:comms-core` (Google's Maven Central mirror; Maven Central answered 429): all 332 `:comms-core` tests pass. No mutation check was run. The `:app` module, `mail-core` and CI were not run locally. Not tried on a real export or a phone.
+
 ### Added (Matrix store encrypted for new logins, at-rest protection, 25 December 2026)
 
 - Victorious said "Start it" to encrypting the saved Matrix chat data (24 December 2026). A Matrix login made by this version creates its SDK store (rooms, saved history, end-to-end keys) with a random 32-byte passphrase, through the pinned SDK's `SqliteStoreBuilder(...).passphrase(...)`. The passphrase is kept in that account's existing encrypted session file (EncryptedSharedPreferences, Android Keystore) and is never shown, logged or exported.
