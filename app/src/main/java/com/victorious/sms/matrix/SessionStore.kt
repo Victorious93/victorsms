@@ -9,7 +9,7 @@ import org.matrix.rustcomponents.sdk.SlidingSyncVersion
 
 /**
  * Stores the Matrix session in EncryptedSharedPreferences (AES-256, key in Android Keystore).
- * One encrypted file per account. The access token is never logged.
+ * One encrypted file per account. The access token and the store passphrase are never logged.
  */
 class SessionStore(context: Context, accountId: String) {
     private val prefs: SharedPreferences = EncryptedSharedPreferences.create(
@@ -47,5 +47,15 @@ class SessionStore(context: Context, accountId: String) {
         )
     }
 
+    /** The passphrase of this account's SDK store, or null for a store created before VictorSMS set one. */
+    fun storePassphrase(): String? = prefs.getString(KEY_STORE_PASSPHRASE, null)
+
+    /** Written with commit() so the passphrase is on disk before the store it opens is used. */
+    fun saveStorePassphrase(passphrase: String): Boolean = prefs.edit().putString(KEY_STORE_PASSPHRASE, passphrase).commit()
+
     fun clear() = prefs.edit().clear().apply()
+
+    private companion object {
+        const val KEY_STORE_PASSPHRASE = "storePassphrase"
+    }
 }
