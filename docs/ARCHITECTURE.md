@@ -1067,6 +1067,7 @@ Status: built and JVM-tested (SnoozesTest 6, SnoozeMigrationTest 2, SnoozeAlarms
 
 - `comms-core` `DraftFilter.filter(history)` returns the lines with any that look like a code (code words plus a 4–10 digit token), a credential (password and key words; token shapes such as `sk-…`, `ghp_…`, `xox?-…`, `AKIA…`, `AIza…`, PEM private keys) or payment details (Luhn-valid 13–19 digit runs, CVV/expiry words with digits, bank account words with digits, mod-97-valid IBANs) replaced by a fixed placeholder, and masks emails and 7–15 digit phone numbers in the rest. `Drafter.draft` filters the last 20 lines, masks a number-or-address contact label, throws `NothingSafeToSend` when no line is left, and returns `Outcome(text, filterNote)`. `ReplyHistory.replay` filters its six earlier texts and returns null when none is left.
 - Status: `DraftFilterTest` (7, JVM) passes outside Gradle; app wiring compiles in CI only; not tried with a real PC model or on a phone. Persona samples and Translate are not filtered.
+- 25 December 2026 (later): `check` and `mask` first turn digits of other scripts into ASCII digits; `sk-` keys with 20+ key characters and JWT-shaped tokens count as credentials; single digits spaced apart are joined before the code check. `DraftFilterObfuscationTest` (7, JVM) passes outside Gradle with the two older suites (21). Known misses are listed in `CHANGELOG.md`.
 
 ### Draft request review before sending (25 December 2026)
 
