@@ -66,4 +66,31 @@ class DiscordJsonImporterTest {
         val none = DiscordJsonImporter().parse(input("""{"guild":{},"channel":{}}"""), utc)
         assertTrue(none.messages.isEmpty() && none.errors.single().message.contains("No messages"))
     }
+
+    @Test fun nonObjectFileAndMissingMessagesArrayEachGiveOneError() {
+        for (text in listOf("""[1,2]""", "", "   ")) {
+            val r = DiscordJsonImporter().parse(input(text), utc)
+            assertTrue(r.messages.isEmpty())
+            assertEquals(1, r.errors.size)
+        }
+        val shape = DiscordJsonImporter().parse(input("""[{"messages":[]}]"""), utc)
+        assertTrue(shape.errors.single().message.contains("Unexpected JSON shape"))
+        val notArray = DiscordJsonImporter().parse(input("""{"messages":{"a":1}}"""), utc)
+        assertTrue(notArray.errors.single().message.contains("No messages array"))
+        val empty = DiscordJsonImporter().parse(input("""{"messages":[]}"""), utc)
+        assertTrue(empty.messages.isEmpty() && empty.errors.isEmpty())
+    }
+
+    @Test fun badEntriesAreReportedByPositionAndTheGoodOnesAreKept() {
+        val text = """{"messages":[
+          7,
+          {"id":"1","type":"Default","timestamp":"2020-12-23T14:07:00Z","content":"","author":{"name":"a"}},
+          {"id":"2","type":"Default","content":"no time at all","author":{"name":"a"}},
+          {"id":"3","type":"Default","timestamp":"2020-12-23T14:08:00Z","content":"kept","author":{"name":"a"}}
+        ]}"""
+        val r = DiscordJsonImporter().parse(input(text), utc)
+        assertEquals(listOf("kept"), r.messages.map { it.body })
+        assertEquals(listOf(1, 2, 3), r.errors.map { it.line })
+        assertTrue("errors never echo the body", r.errors.none { it.message.contains("no time at all") })
+    }
 }
