@@ -195,5 +195,15 @@ sends is off by default; nothing here sends a message.
 bump) → 7c (largest, needs the SDK check and a homeserver). Nothing above is device-tested, and nothing is called
 done until the owner reports a phone result.
 
+## Private AI drafts and delivery evidence (2026-12-24, planned)
+
+- [ ] P0. Check selected thread excerpts, quoted replies and attachment previews **before** building a model request. Exclude verification codes, credentials and payment details. Mask identifiers locally. If content cannot be safely filtered, keep it out of the request and offer manual drafting. Preserve the original conversation.
+- [ ] P1. Show a filtered preview and destination. Respect local-only mode on retries. Separate draft approval, handoff, sent and confirmed delivery. A missing receipt stays unverified and must never trigger a resend.
+- [ ] Keep bodies and recipient details out of Pilot receipts, logs and Night School. Teach Mode remains a separate owner decision.
+
+Test synthetic secrets in quoted text and previews with a recording provider, offline fallback, delayed receipts and restart after handoff. Require zero secret matches in outbound requests and logs, and at most one send per approval.
+
+Reference — [OpenUltron review](https://github.com/codeWithNitish01/OpenUltron/tree/81de965a08a1bfbfb7838745d6d1d7ab04ad233a).
+
 ---
 _Victorious Framework · VictorSMS_
