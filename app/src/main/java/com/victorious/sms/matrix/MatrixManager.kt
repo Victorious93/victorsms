@@ -15,6 +15,7 @@ import org.matrix.rustcomponents.sdk.ClientBuilder
 import org.matrix.rustcomponents.sdk.Membership
 import org.matrix.rustcomponents.sdk.Room
 import org.matrix.rustcomponents.sdk.SlidingSyncVersionBuilder
+import org.matrix.rustcomponents.sdk.SqliteStoreBuilder
 import org.matrix.rustcomponents.sdk.SyncService
 import java.io.File
 import java.net.HttpURLConnection
@@ -40,7 +41,8 @@ private class Account(val id: String, val client: Client, val sync: SyncService,
 
 /**
  * Several Matrix accounts at once. Each has its own homeserver, encrypted session file and
- * SDK store directory. Logout/remove affects one account only.
+ * SDK store directory. A login made by this version gives the store a random passphrase kept in the session
+ * file; a store from an older login stays as it was (see [MatrixStoreMode]). Logout/remove affects one account only.
  */
 class MatrixManager(private val context: Context) {
     private val registry = AccountRegistry(context)
@@ -112,11 +114,17 @@ class MatrixManager(private val context: Context) {
     private fun dirs(key: String) =
         File(context.filesDir, "matrix/$key") to File(context.cacheDir, "matrix/$key")
 
-    private fun builder(key: String): ClientBuilder {
+    /** With [storePassphrase] the SDK store is encrypted; null opens a store created before passphrases (older login). */
+    private fun builder(key: String, storePassphrase: String?): ClientBuilder {
         val (data, cache) = dirs(key)
         data.mkdirs(); cache.mkdirs()
-        return ClientBuilder()
-            .sessionPaths(data.absolutePath, cache.absolutePath)
+        val b = ClientBuilder()
+        if (storePassphrase != null) {
+            b.sqliteStore(SqliteStoreBuilder(data.absolutePath, cache.absolutePath).passphrase(storePassphrase))
+        } else {
+            b.sessionPaths(data.absolutePath, cache.absolutePath)
+        }
+        return b
             .slidingSyncVersionBuilder(SlidingSyncVersionBuilder.DISCOVER_NATIVE)
             .userAgent("VictorSMS/0.1")
     }
@@ -124,13 +132,17 @@ class MatrixManager(private val context: Context) {
     /** Adds (logs in) an account and makes it current. */
     suspend fun login(homeserver: String, user: String, password: String) {
         val tmpKey = "pending_" + UUID.randomUUID().toString().take(8)
-        val c = builder(tmpKey).serverNameOrHomeserverUrl(homeserver.trim()).build()
+        val passphrase = StoreProtection.newPassphrase()
+        val c = builder(tmpKey, passphrase).serverNameOrHomeserverUrl(homeserver.trim()).build()
         c.login(user.trim(), password, "VictorSMS", null)
         val session = c.session()
         val id = session.userId
         val key = AccountRegistry.key(id)
         // Move the store to the final per-account directory: rebuild from the saved session.
-        SessionStore(context, key).save(session)
+        val store = SessionStore(context, key)
+        store.clear()
+        check(store.saveStorePassphrase(passphrase)) { "could not save the Matrix store key" }
+        store.save(session)
         registry.add(id)
         registry.setCurrent(id)
         runCatching { c.close() }
@@ -150,8 +162,10 @@ class MatrixManager(private val context: Context) {
 
     private suspend fun restoreOne(id: String) {
         val key = AccountRegistry.key(id)
-        val s = SessionStore(context, key).load() ?: return
-        val c = builder(key).homeserverUrl(s.homeserverUrl).build()
+        val store = SessionStore(context, key)
+        val s = store.load() ?: return
+        val passphrase = store.storePassphrase()?.takeIf(StoreProtection::isUsable)
+        val c = builder(key, passphrase).homeserverUrl(s.homeserverUrl).build()
         c.restoreSession(s)
         val svc = c.syncService().finish()
         svc.start()
@@ -180,6 +194,10 @@ class MatrixManager(private val context: Context) {
         _accountIds.value = accounts.keys.toList()
         _current.value = registry.current()?.takeIf { it in accounts } ?: accounts.keys.firstOrNull()
     }
+
+    /** How each stored account's SDK store is kept. Reads the session files only; opens no store. */
+    fun storeModes(): Map<String, MatrixStoreMode> =
+        registry.ids().associateWith { id -> StoreProtection.modeFor(SessionStore(context, AccountRegistry.key(id)).storePassphrase()) }
 
     fun switchTo(id: String) { registry.setCurrent(id); publish() }
 

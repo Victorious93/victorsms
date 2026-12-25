@@ -124,6 +124,7 @@ fun SettingsScreen(onConnectedApps: () -> Unit, onPairedPhones: () -> Unit = {},
         var smsJournal by remember { mutableStateOf<ArchiveRuntime.Status?>(null) }
         var mailCache by remember { mutableStateOf<ArchiveRuntime.Status?>(null) }
         var mmsJournal by remember { mutableStateOf<ArchiveRuntime.Status?>(null) }
+        var matrixStores by remember { mutableStateOf<Map<String, com.victorious.sms.matrix.MatrixStoreMode>?>(null) }
         LaunchedEffect(Unit) {
             withContext(Dispatchers.IO) {
                 smsJournal = runCatching { com.victorious.sms.atrest.ProtectedJournals.open(ctx, com.victorious.sms.atrest.ProtectedJournals.Kind.SMS).status }.getOrNull()
@@ -131,6 +132,7 @@ fun SettingsScreen(onConnectedApps: () -> Unit, onPairedPhones: () -> Unit = {},
                 storage = runCatching { ArchiveRuntime.protection(ctx) }.getOrNull()
                 filesKeyReplaced = AtRest.filesKeyWasReplaced(ctx)
                 mailCache = runCatching { com.victorious.sms.mail.MailStore.protection(ctx) }.getOrNull()
+                matrixStores = runCatching { com.victorious.sms.matrix.MatrixManager.get(ctx).storeModes() }.getOrNull()
             }
         }
         storageProtectionLines(storage, filesKeyReplaced).forEachIndexed { i, line ->
@@ -146,6 +148,12 @@ fun SettingsScreen(onConnectedApps: () -> Unit, onPairedPhones: () -> Unit = {},
             )
         }
         mailCacheProtectionLines(mailCache).forEachIndexed { i, line ->
+            Text(
+                line, color = if (i == 0) MaterialTheme.colorScheme.onBackground else Magenta, fontSize = if (i == 0) 14.sp else 12.sp,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+        com.victorious.sms.matrix.matrixStoreProtectionLines(matrixStores).forEachIndexed { i, line ->
             Text(
                 line, color = if (i == 0) MaterialTheme.colorScheme.onBackground else Magenta, fontSize = if (i == 0) 14.sp else 12.sp,
                 modifier = Modifier.padding(top = 2.dp),
