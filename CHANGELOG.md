@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (quoted-secret tests for draft requests, roadmap "Private AI drafts" test item, 25 December 2026)
+
+- `DraftFilterQuotedTest` (7, JVM, comms-core) pins that invented secrets inside quoted replies, forwarded blocks and on the line after their keyword never survive `DraftFilter.filter`: codes, passwords, card numbers and tokens leave the whole message out, and quoted phone numbers and email addresses are masked. No behaviour change; all seven passed against the existing filter.
+- Not covered: the recording-provider, offline-fallback, delayed-receipt and restart-after-handoff cases in the same roadmap item, and a log scan (needs the `:app` module, which CI builds).
+- Tests: compiled with Kotlin 2.4.10 and run with JUnit 4.13.2 outside Gradle together with `DraftFilterTest` (14 tests, all pass). Gradle itself could not run here (Maven Central answered 429). Not tried on a phone.
+
 ### Fixed (AI drafts recorded as AI drafts, roadmap "Private AI drafts" P1 part 2, 25 December 2026)
 
 - A text sent from the SMS thread after Draft reply was recorded as written by the owner. It is now recorded as `BOT_APPROVED` when sent unchanged and `BOT_EDITED` when the owner changed it (`DraftProvenance`, comms-core). Typing keeps the draft's origin; clearing the box, Copy to draft or a restored saved draft does not count as an AI draft. The owner's Send press is still the only approval and nothing sends by itself.
