@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (draft requests checked on the phone first, roadmap "Private AI drafts" P0 part 1, 25 December 2026)
+
+- Draft reply and Shadow Mode now pass the conversation through `DraftFilter` (comms-core, pure Kotlin) before the request to the PC is built. A message that looks like a verification code, a password or key, or payment details (Luhn-checked card numbers, CVV/expiry, bank account or sort code, mod-97-checked IBAN) is left out whole and replaced by "[message left out on this phone]"; email addresses and phone numbers (7 to 15 digits) in the rest are masked. A contact label that is a number or an address becomes "Contact". The draft's status line says how many were left out or masked. If every message is left out, nothing is sent and the owner is told to write the reply themselves. The stored conversation is not changed.
+- Not covered yet (rest of P0/P1): quoted replies and attachment previews (the drafter does not send either today), the persona samples, Translate (the owner picks that exact text), a filtered preview before Draft reply, and delivery evidence.
+- Tests: `DraftFilterTest` (7, JVM, synthetic secrets) compiled with Kotlin 2.3.21 and run with JUnit 4.13.2 outside Gradle; all pass. The app wiring (`Drafter`, `ReplyHistory`, `AssistBar`) compiles in CI only. Not tried with a real PC model or on a phone.
+
 ### Added (Matrix store encrypted for new logins, at-rest protection, 25 December 2026)
 
 - Victorious said "Start it" to encrypting the saved Matrix chat data (24 December 2026). A Matrix login made by this version creates its SDK store (rooms, saved history, end-to-end keys) with a random 32-byte passphrase, through the pinned SDK's `SqliteStoreBuilder(...).passphrase(...)`. The passphrase is kept in that account's existing encrypted session file (EncryptedSharedPreferences, Android Keystore) and is never shown, logged or exported.

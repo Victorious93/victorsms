@@ -12,7 +12,10 @@ internal object ReplyHistory {
         return receipt.author == Author.OWNER && receipt.state() == SmsSubmissionState.SENT
     }
 
-    /** No address, contact label, target row, later row or ambiguous timestamp in the replay. */
+    /**
+     * No address, contact label, target row, later row or ambiguous timestamp in the replay. Earlier texts pass through
+     * DraftFilter first: codes, credentials and payment details are left out and numbers and addresses are masked.
+     */
     fun replay(rows: List<SmsMessage>, target: SmsMessage, persona: String): List<ChatMsg>? {
         if (!candidate(target) || target !in rows) return null
         val context = rows.asSequence()
@@ -20,6 +23,8 @@ internal object ReplyHistory {
             .filter { !it.outgoing || candidate(it) }
             .sortedBy { it.dateMs }.toList().takeLast(6)
             .map { it.outgoing to it.body.take(2000) }
+            .let { com.victorious.comms.DraftFilter.filter(it) }
+            .takeUnless { it.nothingLeft }?.lines ?: return null
         if (context.isEmpty()) return null
         val prompt = Drafter.prompt(persona.takeLast(24_000), "Other", context)
         // Conservative holdout. Repeated short replies can also trigger this guard.
