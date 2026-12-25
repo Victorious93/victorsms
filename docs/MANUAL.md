@@ -409,7 +409,9 @@ Needs your PC on the mesh running an Ollama-compatible LLM (and optionally a voi
    address, what was left out or masked, the size of your persona text, and the conversation as it will be sent.
    Tap **Send to PC** to send exactly that, or **Cancel** to send nothing. If you change the PC address or model in
    the meantime, nothing is sent and you tap Draft reply again. The draft then appears in the message box. **Review
-   and edit it; it is never sent automatically.**
+   and edit it; it is never sent automatically.** After you send it, the text's status line starts with "AI draft
+   you sent as written" or "AI draft you edited", then shows Sending, Sent, and Delivered or Delivery unconfirmed.
+   VictorSMS never resends a text because no delivery report came.
 4. **Voice notes:** enter the voice URL (e.g. `http://100.64.0.2:8765/tts`), register the voice on the PC
    with `voicectl.py` (the PC also refuses voices without recorded consent), then add the same voice id here. You must declare it is **your own
    voice** or that the person gave **explicit consent** (who, how and when). No other voices can be used.

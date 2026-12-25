@@ -113,8 +113,11 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
     var mediaUrl by remember { mutableStateOf("") }
     // Paid action pending confirmation: (title, price text, action)
     var confirm by remember { mutableStateOf<AliasConfirm?>(null) }
+    // The text Draft reply last put in the composer; typing keeps it so an edited draft is recorded as one.
+    var aiDraft by remember(threadId, to) { mutableStateOf<String?>(null) }
     fun editDraft(text: String, typed: Boolean = false) {
         manual = text.isEmpty() || (typed && manual)
+        if (!typed || text.isEmpty()) aiDraft = null
         draft = text
         requestKey = UUID.randomUUID().toString()
     }
@@ -300,7 +303,8 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
                     }
                     reminders["sms:" + m.id]?.let { Text("Reminder: " + reminderWhen(it), color = Cyan, fontSize = 12.sp) }
                     m.receipt?.let { receipt ->
-                        Text("${receipt.statusLabel(now)} · ${receipt.sim.label}", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        val made = com.victorious.comms.DraftProvenance.label(receipt.author)?.let { "$it · " }.orEmpty()
+                        Text("$made${receipt.statusLabel(now)} · ${receipt.sim.label}", color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 3.dp), fontSize = 12.sp)
                         if (!sending && draft.isBlank() && receipt.state(now) in setOf(
                                 SmsSubmissionState.FAILED, SmsSubmissionState.PARTIAL, SmsSubmissionState.UNKNOWN,
@@ -325,7 +329,7 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
         if (!teach.takeover) androidx.compose.runtime.key(threadId, to) {
             val revision = requestKey
             AssistBar(to, { msgs.map { it.outgoing to it.body } }, draft, VoiceTarget.Mms { mmsInitial = listOf(it); showMms = true }) {
-                if (!sending && !teach.takeover && revision == requestKey) editDraft(it)
+                if (!sending && !teach.takeover && revision == requestKey) { editDraft(it); aiDraft = it }
             }
         }
         // Identity in use, always visible. Tap to change for this thread.
@@ -383,6 +387,7 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
                 val key = requestKey
                 val started = teach.session
                 val typedByOwner = manual
+                val author = com.victorious.comms.DraftProvenance.author(aiDraft, text)
                 sending = true
                 scope.launch {
                     try {
@@ -400,7 +405,7 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
                             }
                         } else {
                             when (val result = withContext(Dispatchers.IO) {
-                                repo.send(dest, text, com.victorious.comms.Author.OWNER, sim, key)
+                                repo.send(dest, text, author, sim, key)
                             }) {
                                 is SmsSubmission.Tracked -> {
                                     teach = teach.submitted(started, result.receipt, typedByOwner)
