@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (Matrix store encrypted for new logins, at-rest protection, 25 December 2026)
+
+- Victorious said "Start it" to encrypting the saved Matrix chat data (24 December 2026). A Matrix login made by this version creates its SDK store (rooms, saved history, end-to-end keys) with a random 32-byte passphrase, through the pinned SDK's `SqliteStoreBuilder(...).passphrase(...)`. The passphrase is kept in that account's existing encrypted session file (EncryptedSharedPreferences, Android Keystore) and is never shown, logged or exported.
+- Accounts that logged in before keep their store as it is: the SDK cannot re-key an existing store, and VictorSMS does not delete it. Settings now has a "Matrix chats" line that names those accounts and says that removing the account and logging in again encrypts it, and what that costs (saved history and this phone's Matrix keys are deleted; encrypted-room history can stay unreadable without key backup or another verified session).
+- Tests: `StoreProtectionTest` (4, JVM) for the passphrase, the mode check and the Settings lines, compiled with Kotlin 2.3.21 and run with JUnit 4.13.2 outside Gradle; all pass. `MatrixManager`, `SessionStore` and the Settings screen were not compiled here (no Android SDK); CI builds them. Not tried against a homeserver or on a phone.
+
 ### Tests and fix (Telegram HTML and Google Voice importers, bad input, roadmap 2, 24 December 2026)
 
 - `TelegramHtmlImporterTest` gains 5 tests and `GoogleVoiceHtmlImporterTest` gains 5 (JVM, synthetic input): impossible or missing times are reported by message number without echoing the text and the rest is kept; a message with no sender and none before it is an error, not a guess; empty or non-message input gives one "No messages found." error; a service-only Telegram file gives no messages and no error; a Google Voice picture with an unreadable time is an error, not a counted picture; invalid numeric entities stay as written.
