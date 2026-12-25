@@ -405,8 +405,11 @@ Needs your PC on the mesh running an Ollama-compatible LLM (and optionally a voi
    You can also **Import** your `persona.md`, chat exports, or a `.zip` of them. Optionally **Save current as**
    a named persona; you can **Switch** or **Delete** saved personas later. Switching replaces the
    active persona; if the current text was never saved, it is kept in a new autosave first. Existing saved personas and earlier autosaves are not replaced.
-3. In a thread, tap **Draft reply**. The draft appears in the message box. **Review and edit it;
-   it is never sent automatically.**
+3. In a thread, tap **Draft reply**. VictorSMS first shows what it will send and where: the PC model and
+   address, what was left out or masked, the size of your persona text, and the conversation as it will be sent.
+   Tap **Send to PC** to send exactly that, or **Cancel** to send nothing. If you change the PC address or model in
+   the meantime, nothing is sent and you tap Draft reply again. The draft then appears in the message box. **Review
+   and edit it; it is never sent automatically.**
 4. **Voice notes:** enter the voice URL (e.g. `http://100.64.0.2:8765/tts`), register the voice on the PC
    with `voicectl.py` (the PC also refuses voices without recorded consent), then add the same voice id here. You must declare it is **your own
    voice** or that the person gave **explicit consent** (who, how and when). No other voices can be used.
