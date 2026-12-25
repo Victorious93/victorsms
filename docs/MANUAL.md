@@ -549,7 +549,12 @@ phone keypad, call screen and approval screens. Some phones also block casting V
   by config export.
 
 - Draft reply sends the persona text and the last 20 messages of that thread to **your PC URL
-  only**, and only when you tap it. Voice notes send only the draft text and the voice id.
+  only**, and only when you tap it. Before that, VictorSMS checks those messages on the phone: a message that looks
+  like a verification code, a password or key, or payment details (a card number, CVV, bank account or IBAN) is left
+  out, and phone numbers and email addresses in the rest are masked. The message under the draft says what was left
+  out. If every message is left out, nothing is sent and you write the reply yourself. The check is pattern-based:
+  it errs toward leaving a message out, but it can't catch every secret (a code written out in words, for example).
+  Your saved conversation is not changed. Shadow Mode's earlier texts get the same check. Voice notes send only the draft text and the voice id.
 
 - Twilio credentials (if you add them) are stored encrypted on the phone and used only to talk to
   Twilio over HTTPS. Alias texts and masked calls go through Twilio's servers. The app never

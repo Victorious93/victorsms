@@ -252,8 +252,10 @@ fun AssistBar(contact: String, history: () -> List<Pair<Boolean, String>>, draft
             busy = true
             scope.launch {
                 runCatching { withContext(Dispatchers.IO) { Drafter.draft(ctx, contact, history()) } }
-                    .onSuccess { onDraft(it); info = "Draft ready. Review and edit before sending." }
-                    .onFailure { info = "Draft failed: ${it.message ?: it.javaClass.simpleName}" }
+                    .onSuccess { onDraft(it.text); info = "Draft ready. Review and edit before sending." + (it.filterNote?.let { n -> " $n" } ?: "") }
+                    .onFailure {
+                        info = if (it is Drafter.NothingSafeToSend) it.message else "Draft failed: ${it.message ?: it.javaClass.simpleName}"
+                    }
                 busy = false
             }
         }) { Text(if (busy) "Drafting…" else "Draft reply", color = Cyan, fontSize = 12.sp) }

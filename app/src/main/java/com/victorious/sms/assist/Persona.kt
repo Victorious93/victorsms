@@ -323,9 +323,22 @@ class VoiceRegistry(context: Context) {
 
 /** Builds the prompt for a reply draft. The draft is only ever placed in the composer. */
 object Drafter {
-    fun draft(context: Context, contactLabel: String, history: List<Pair<Boolean, String>>): String {
+    /** Thrown when every recent message had to be left out, so no request is sent. */
+    class NothingSafeToSend(message: String) : Exception(message)
+
+    /** The draft text and, when something was left out or masked before sending, one sentence saying so. */
+    data class Outcome(val text: String, val filterNote: String?)
+
+    fun draft(context: Context, contactLabel: String, history: List<Pair<Boolean, String>>): Outcome {
         val persona = PersonaStore(context).text().takeLast(24_000)
-        return PcLlm.chat(PcSettings(context), prompt(persona, contactLabel, history))
+        val checked = com.victorious.comms.DraftFilter.filter(history.takeLast(20))
+        if (checked.nothingLeft) {
+            throw NothingSafeToSend(
+                "The recent messages look like codes, passwords or payment details, so nothing was sent to your PC. Write this reply yourself.",
+            )
+        }
+        val text = PcLlm.chat(PcSettings(context), prompt(persona, com.victorious.comms.DraftFilter.label(contactLabel), checked.lines))
+        return Outcome(text, com.victorious.comms.DraftFilter.summary(checked))
     }
 
     internal fun prompt(persona: String, contactLabel: String, history: List<Pair<Boolean, String>>): List<ChatMsg> {
