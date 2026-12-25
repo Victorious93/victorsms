@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added (bad-input tests for the Signal text reader, roadmap 2, 25 December 2026)
+
+- `SignalTextImporterTest` (6, JVM, comms-core) pins what the reader does with empty or unrelated text (no messages, one error per stray line, no detection), service lines (skipped and counted), continuation lines, the Markdown "Me" sender, empty and attachment-only Markdown entries, unreadable times (reported by line, no message text in the error) and the assumed-time-zone warning. No reader code changed.
+- Tests: compiled with Kotlin 2.4.10 and run with JUnit 4.13.2 outside Gradle (6 tests, all pass). Gradle itself could not run here (the Android plugin could not be resolved offline). Not tried on a phone or against a real export.
+
 ### Fixed (draft filter missed hyphenated keys, JWTs, other-script digits and spaced codes, roadmap "Private AI drafts" P0, 25 December 2026)
 
 - Probing `DraftFilter` with invented values showed five misses: `sk-ant-api03-…` style keys (the old pattern stopped at the second hyphen), JSON Web Tokens (`eyJ….….…`), a code or card written in full-width or Arabic-Indic digits, a phone number in full-width digits, and a code written as spaced single digits ("4 8 2 9 1 3"). All five went to the PC model unchanged. Now: keys starting `sk-` with 20+ key characters and JWT-shaped tokens leave the whole message out as a credential; digits of other scripts are read as ASCII digits for every check and for masking (a masked line shows ASCII text); single digits separated by spaces, dots or hyphens are joined before the code check.
