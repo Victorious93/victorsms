@@ -1,6 +1,7 @@
 package com.victorious.sms.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -571,15 +572,29 @@ fun RoomScreen(
     // Opening the room ends an Inbox "Mark as unread" (roadmap 10b); the room's own flag is cleared with the read receipt below.
     LaunchedEffect(accountId, roomId) { if (threadRoot == null) withContext(Dispatchers.IO) { MarkedUnread.clear(ctx, matrixInboxKey(accountId, roomId)) } }
     val roomName = room?.displayName() ?: roomId
+    // Search in this room (roadmap 10e, extended to Matrix): searches the messages loaded on screen.
+    var searchOpen by remember(roomId, threadRoot) { mutableStateOf(false) }
+    var searchQuery by remember(roomId, threadRoot) { mutableStateOf("") }
+    var searchAt by remember(roomId, threadRoot) { mutableStateOf(0) }
     Page(if (threadRoot == null) roomName else "Thread · $roomName", actions = {
         // Snooze belongs to the room, not to one thread (roadmap 7a).
         if (threadRoot == null) SnoozeHeaderButton(matrixInboxKey(accountId, roomId), roomName)
+        TextButton(onClick = { searchOpen = !searchOpen; if (!searchOpen) { searchQuery = ""; searchAt = 0 } }) {
+            Text(if (searchOpen) "Close search" else "Search", color = Cyan)
+        }
         TextButton(onClick = onBack) { Text("Back", color = Cyan) }
     }) {
         if (model == null) {
             Text("Room not available.", color = Magenta, modifier = Modifier.padding(24.dp)); return@Page
         }
         val msgs by model.messages.collectAsState()
+        val searchHits = if (searchOpen) ChatSearch.matches(msgs.map { if (it.deleted) "" else it.body }, searchQuery) else emptyList()
+        val currentHitKey = searchHits.getOrNull(searchAt.coerceAtMost((searchHits.size - 1).coerceAtLeast(0)))?.let { msgs[it].key }
+        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+        LaunchedEffect(currentHitKey) {
+            val idx = msgs.indexOfFirst { it.key == currentHitKey }
+            if (idx >= 0) listState.animateScrollToItem(msgs.size - 1 - idx)
+        }
         val originEntries = remember(originsRev, msgs) { com.victorious.sms.assist.DraftOrigins.read(ctx) }
         val aiLabels = remember(originEntries, msgs) { com.victorious.sms.assist.matrixLabels(roomId, msgs, originEntries) }
         // Reading the chat marks it read: a private receipt unless the owner chose to share read state.
@@ -600,12 +615,25 @@ fun RoomScreen(
             }
         }
         Column(Modifier.fillMaxSize().imePadding()) {
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), reverseLayout = true) {
+            if (searchOpen) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(searchQuery, { searchQuery = it; searchAt = 0 }, placeholder = { Text("Search this chat") }, singleLine = true,
+                        modifier = Modifier.weight(1f))
+                    ChatSearch.label(searchQuery, searchHits.size, searchAt)?.let { Text(it, color = Cyan, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 6.dp)) }
+                    // ‹ goes to older matches, › to newer ones.
+                    TextButton(enabled = searchHits.size > 1, onClick = { searchAt = ChatSearch.step(searchAt, searchHits.size, 1) }) { Text("‹", color = Cyan) }
+                    TextButton(enabled = searchHits.size > 1, onClick = { searchAt = ChatSearch.step(searchAt, searchHits.size, -1) }) { Text("›", color = Cyan) }
+                }
+                Text("Searches the messages loaded in this room. Use Load older to include earlier messages.", color = Cyan, fontSize = 11.sp,
+                    modifier = Modifier.padding(horizontal = 12.dp))
+            }
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, reverseLayout = true) {
                 items(msgs.asReversed(), key = { it.key }) { m ->
                     Column(
                         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                         horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start,
                     ) {
+                        if (m.key == currentHitKey) Text("Search match", color = Magenta, fontSize = 11.sp)
                         Text(m.sender, color = if (m.mine) Cyan else Magenta, fontSize = 11.sp)
                         m.replyTo?.let { q ->
                             Text(
@@ -628,6 +656,7 @@ fun RoomScreen(
                         else if ((m.image == null && m.audio == null && m.file == null) || m.body.isNotBlank()) Text(
                             m.body, color = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier.background(CharcoalSurface, RoundedCornerShape(12.dp))
+                                .then(if (m.key == currentHitKey) Modifier.border(2.dp, Magenta, RoundedCornerShape(12.dp)) else Modifier)
                                 .clickable { actionsFor = if (actionsFor == m.key) null else m.key }.padding(10.dp),
                         )
                         else TextButton(onClick = { actionsFor = if (actionsFor == m.key) null else m.key }) {
