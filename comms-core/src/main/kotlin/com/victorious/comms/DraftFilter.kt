@@ -43,6 +43,18 @@ object DraftFilter {
     private val bankWords = Regex("(?i)\\b(account (number|no\\.?)|acct\\.? ?(no\\.?|#)|routing (number|no\\.?)|sort code|iban|swift|bic)\\b")
     private val ibanCandidate = Regex("\\b[A-Z]{2}\\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\\b")
     private val someDigits = Regex("\\d{3,}")
+    /**
+     * "Bearer <token>" (an Authorization header or a pasted one). The word "bearer" alone is ordinary English ("the bearer of
+     * this letter"), so it counts only when what follows looks like a token: 16+ token characters with at least one digit, or
+     * 32+ token characters. A following plain word never matches.
+     */
+    private val bearerToken = Regex("""(?i)\bbearer\s+["']?([A-Za-z0-9\-._~+/=]{16,})""")
+
+    private fun bearer(text: String): Boolean = bearerToken.findAll(text).any { m ->
+        val t = m.groupValues[1].trimEnd('.', ',', ';')
+        t.length >= 32 || (t.length >= 16 && t.any(Char::isDigit))
+    }
+
     /** Single digits written apart ("4 8 2 9 1 3", "4-8-2-9"): joined before the code check so spacing does not hide a code. */
     private val spacedDigits = Regex("(?<!\\d)\\d(?:[ .-]\\d){3,9}(?!\\d)")
 
@@ -54,6 +66,7 @@ object DraftFilter {
         val text = asciiDigits(raw)
         if (tokenLike.containsMatchIn(text)) return Reason.CREDENTIAL
         if (credentialWords.containsMatchIn(text)) return Reason.CREDENTIAL
+        if (bearer(text)) return Reason.CREDENTIAL
         if (cardCandidate.findAll(text).any { luhn(it.value.filter(Char::isDigit)) }) return Reason.PAYMENT
         if (cardSecurity.containsMatchIn(text) && someDigits.containsMatchIn(text)) return Reason.PAYMENT
         if (bankWords.containsMatchIn(text) && someDigits.containsMatchIn(text)) return Reason.PAYMENT
