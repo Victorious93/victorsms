@@ -7,6 +7,13 @@
 - `SignalTextImporterTest` (6, JVM, comms-core) pins what the reader does with empty or unrelated text (no messages, one error per stray line, no detection), service lines (skipped and counted), continuation lines, the Markdown "Me" sender, empty and attachment-only Markdown entries, unreadable times (reported by line, no message text in the error) and the assumed-time-zone warning. No reader code changed.
 - Tests: compiled with Kotlin 2.4.10 and run with JUnit 4.13.2 outside Gradle (6 tests, all pass). Gradle itself could not run here (the Android plugin could not be resolved offline). Not tried on a phone or against a real export.
 
+### Added (search inside a Matrix room and an email conversation, roadmap 10e, 25 December 2026)
+
+- Matrix rooms (and thread views) and email conversations get the Search button, "n of m" with older/newer, scroll and outline that SMS threads got in #197, using the same `ChatSearch` matcher.
+- Matrix searches loaded messages only and says so; email searches subject, body (HTML stripped when there is no plain text) and attachment names. Nothing leaves the phone.
+- `ChatSearchExtendedTest` (5). JVM-tested; not tried on a phone.
+
+
 ### Fixed (bodies and recipient details kept out of Pilot receipts and logs, roadmap "Private AI drafts", 25 December 2026)
 
 - A refused bridge request no longer stores the caller-chosen op text in the audit log unless it is an op this node offers; otherwise the op is logged as "unknown".
