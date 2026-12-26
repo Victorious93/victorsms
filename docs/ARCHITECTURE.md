@@ -1167,3 +1167,10 @@ Status: built. Not run locally because the shared box was overloaded; verificati
 - While Local-only mode is on, `CallerLookup` does not contact the owner's PC for a caller name. The check runs before the connection is opened, so the caller's number is not sent. Contacts and the local blocklist still name the caller.
 - When Local-only mode is off, PC caller lookup works as before.
 - Tests: `CallerLookupLocalOnlyTest` (2), with a local recording stand-in. Not run locally: the app build needs Android Build Tools 36.0.0, which this machine did not resolve. CI runs the tests. Not tried on a phone.
+
+
+### Voice notes checked before the PC speaks them (26 December 2026)
+
+- `PcTts.synthesize` refuses text that looks like a verification code, a password or payment details, after the Local-only check and before any connection. The message is: "This text looks like a verification code, a password or payment details, so it was not sent to your PC for a voice note."
+- Phone numbers and email addresses are not masked here, because the voice note should say what the owner wrote.
+- Tests: `VoiceNoteFilterTest` (2). Local `:comms-core:test`: 368 passed, 0 failed. Not tried on a phone.
