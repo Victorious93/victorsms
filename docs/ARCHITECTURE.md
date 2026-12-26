@@ -1112,3 +1112,14 @@ Already clean:
 - Teach Mode lessons are a separate owner decision: stored encrypted in noBackupFilesDir, exported only when the owner exports them, and never written to the audit log. Unchanged.
 
 Tests: PilotPrivacyAuditTest (6, Robolectric) seeds an invented body, phone number, email address and recipient name and checks the audit log, draft status receipts and Robolectric's captured logs.
+
+
+## Search in a Matrix room and an email conversation (roadmap 10e extension, 25 December 2026)
+
+Status: built and compiled; matcher JVM-tested. Not tried on a phone or against a homeserver or mail server.
+
+- The Matrix room screen (including a thread view) and the email conversation screen get the same **Search** / **Close search** button, "Search this chat" box, "n of m" label and older/newer arrows as the SMS thread from #197. They reuse the pure matcher `ChatSearch` (every word, case and accents ignored). The current match is outlined in magenta and marked "Search match", and the list scrolls to it.
+- Matrix: searches the text of messages loaded in the room. Deleted messages are not searched. The screen says: "Searches the messages loaded in this room. Use Load older to include earlier messages."
+- Email: searches each email's subject, plain-text body (or the HTML with tags, scripts and styles removed when there is no plain text) and attachment file names. Sender and recipient addresses are not searched. Only emails stored on this phone are searched. The list is oldest first, so scrolling uses the match position directly.
+- Nothing leaves the phone, nothing is stored, no schema change, no new permission.
+- Tests: `ChatSearchExtendedTest` (5).
