@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed (Local-only mode also stops PC caller lookup, 26 December 2026)
+
+- While Local-only mode is on, caller lookup does not contact your PC, so the caller's number is not sent there. Contacts and the blocklist still apply.
+- CallerLookupLocalOnlyTest (2). Not tried on a phone.
+
+
 ### Changed (persona samples checked before PC draft requests, 26 December 2026)
 
 - Draft reply and Shadow Mode now leave out persona lines that look like verification codes, passwords or payment details, and mask phone numbers and email addresses in the persona, before the PC request.

@@ -252,7 +252,7 @@ fun SettingsScreen(onConnectedApps: () -> Unit, onPairedPhones: () -> Unit = {},
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Local-only mode", color = MaterialTheme.colorScheme.onBackground)
-                Text("Off by default. On: VictorSMS does not contact your PC for Draft reply, Shadow Mode, the summarizer, translation, search by meaning, voice notes or the PC check. You can still write replies yourself, and search on this phone keeps working.",
+                Text("Off by default. On: VictorSMS does not contact your PC for Draft reply, Shadow Mode, the summarizer, translation, search by meaning, voice notes, the PC check or caller lookup on your PC. You can still write replies yourself, and search on this phone keeps working.",
                     color = Cyan.copy(alpha = 0.6f), fontSize = 12.sp)
             }
             Switch(checked = localOnly, onCheckedChange = { localOnly = it; com.victorious.sms.assist.LocalOnlyMode.setEnabled(ctx, it) })
