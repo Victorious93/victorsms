@@ -52,7 +52,7 @@ class LocalOnlyModeTest {
     }
 
     private val history = listOf(false to "Are we still on for 7?", true to "yes")
-    private val voice = ConsentedVoice("v1", "Mine", VoiceOwnership.OWN)
+    private val voice = ConsentedVoice("v1", "Mine", VoiceOwnership.OWN, "", "", 0L)
 
     private fun draftOnce() = runCatching { Drafter.send(ctx, Drafter.prepare(ctx, "Ana", history)) }
 
