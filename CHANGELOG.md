@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed (DraftFilter catches codes written in words and labelled passwords, 25 December 2026)
+
+- Draft reply and Shadow Mode now leave out a verification code written in number words next to a code word, and a password given with a short label such as "pw", "pass", "login" or "wifi".
+- A password with no label and no recognisable shape is still not caught.
+- DraftFilterWordsTest (5). Not tried on a phone.
+
+
 ### Added (opt-in Local-only mode, Private AI drafts P1, 25 December 2026)
 
 - New Settings switch **Local-only mode**, off by default, stored in its own preferences and not configurable through config import.
