@@ -1135,3 +1135,11 @@ Status: built. Not run locally because the shared box was overloaded; verificati
 - Manual drafting, on-device archive search and SMS/MMS/Matrix/mail are unchanged. The Draft reply preview is built on the phone and sends nothing, so it still opens.
 - Not covered: caller-ID lookup against the owner's PC (CallerLookup) is not an AI request and is not blocked by this switch. Model downloads from VictorModels come from the internet, not the PC, and are unchanged.
 - Tests: LocalOnlyModeTest (5), using a local recording HTTP stand-in.
+
+
+### Codes written in words, and passwords with a short label (25 December 2026)
+
+- `DraftFilter.check` now also leaves out a line that has a code word (code, OTP, PIN, passcode, verification and the other code words already used) together with four or more number words in a row ("four eight two nine one three", "seven, seven, two, one"). Number words without a code word stay.
+- It also leaves out a line with a short label (pw, pass, pwd, login, log in, sign in, wifi, wi-fi, wlan, router) followed by "is", ":" or "=" and a value of 6 to 64 characters that has a letter and either a digit or a symbol. "login is tomorrow" and "wifi is down again" stay.
+- Still not caught: a password with no label and no recognisable token shape. The summarizer bot and Translate still send the owner's text as typed; they are not passed through `DraftFilter`.
+- Tests: `DraftFilterWordsTest` (5). The comms-core tests ran locally: 351 passed, 0 failed. Not tried on a phone.
