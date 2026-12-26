@@ -742,6 +742,11 @@
 - These come from apps you have not approved, so they are rate-limited: at most 10 lines per 10 minutes, then one counted *suppressed_over_budget* line. A flood of refused requests cannot push your real history out of the log. The operation name in a refused line is whatever that app sent, cut to 64 characters; no numbers, message text or setting values are recorded.
 - 9 JVM tests (`RefusalAuditTest`), passing in CI with the rest of the app suite (275 tests, 0 failures). Not run on a device.
 
+### Added (bad-input tests for the Signal text reader, roadmap 2, 25 December 2026)
+
+- `SignalTextImporterTest` (6, JVM, comms-core) pins what the reader does with empty or unrelated text (no messages, one error per stray line, no detection), service lines (skipped and counted), continuation lines, the Markdown "Me" sender, empty and attachment-only Markdown entries, unreadable times (reported by line, no message text in the error) and the assumed-time-zone warning. No reader code changed.
+- Tests: compiled with Kotlin 2.4.10 and run with JUnit 4.13.2 outside Gradle (6 tests, all pass). Gradle itself could not run here (the Android plugin could not be resolved offline). Not tried on a phone or against a real export.
+
 ## 0.4.0 — debug-signed pre-release, 3 December 2026 (commit `2e0672a`)
 
 Everything below shipped in this pre-release. Nothing in it has run on a real device.
