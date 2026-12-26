@@ -8,10 +8,7 @@ import org.junit.Test
 
 class PcPromptFilterTest {
     @Test fun summarizerLeavesOutSecretLinesAndMasksIdentifiers() {
-        val r = PcPromptFilter.forSummarizer("Your verification code is 482913
-Call me on +15552018899
-wifi is Bluebird42
-Dinner at 7?")
+        val r = PcPromptFilter.forSummarizer("Your verification code is 482913\nCall me on +15552018899\nwifi is Bluebird42\nDinner at 7?")
         val out = r.text!!
         assertFalse(out.contains("482913"))
         assertFalse(out.contains("Bluebird42"))
@@ -22,8 +19,7 @@ Dinner at 7?")
     }
 
     @Test fun summarizerSendsNothingWhenEveryLineIsASecret() {
-        val r = PcPromptFilter.forSummarizer("Your code is four eight two nine
-password is sunflower42")
+        val r = PcPromptFilter.forSummarizer("Your code is four eight two nine\npassword is sunflower42")
         assertNull(r.text)
         assertEquals(PcPromptFilter.SUMMARY_NOTHING_LEFT, r.note)
     }
@@ -36,8 +32,7 @@ password is sunflower42")
 
     @Test fun translationIsBlockedForSecrets() {
         assertEquals(PcPromptFilter.TRANSLATE_BLOCKED, PcPromptFilter.translationBlock("Your OTP is 1234"))
-        assertEquals(PcPromptFilter.TRANSLATE_BLOCKED, PcPromptFilter.translationBlock("hola
-password is sunflower42"))
+        assertEquals(PcPromptFilter.TRANSLATE_BLOCKED, PcPromptFilter.translationBlock("hola\npassword is sunflower42"))
         assertNull(PcPromptFilter.translationBlock("See you at 7 by the station"))
     }
 
