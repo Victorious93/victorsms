@@ -105,8 +105,9 @@ internal fun ReplyReview(messages: List<SmsMessage>) {
                                             preview = null
                                         } catch (cancel: CancellationException) {
                                             throw cancel
-                                        } catch (_: Exception) {
-                                            notice = "Test failed. Check your PC and selected model."
+                                        } catch (e: Exception) {
+                                            notice = if (e is com.victorious.sms.assist.LocalOnlyException) com.victorious.sms.assist.LocalOnlyMode.MESSAGE
+                                                else "Test failed. Check your PC and selected model."
                                             preview = null
                                         } finally { busy = false }
                                     }

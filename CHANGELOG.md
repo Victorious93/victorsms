@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added (opt-in Local-only mode, Private AI drafts P1, 25 December 2026)
+
+- New Settings switch **Local-only mode**, off by default, stored in its own preferences and not configurable through config import.
+- While on, Draft reply, Shadow Mode, the summarizer, translation, the model list, search by meaning, voice notes and the PC node check are refused before any connection, including retries and turning it on after the preview. The message says to turn it off in Settings or draft manually.
+- LocalOnlyModeTest (5). Not run locally because the shared box was overloaded; CI runs the tests. Not tried on a phone.
+
+
 ### Added (search inside a Matrix room and an email conversation, roadmap 10e, 25 December 2026)
 
 - Matrix rooms (and thread views) and email conversations get the Search button, "n of m" with older/newer, scroll and outline that SMS threads got in #197, using the same `ChatSearch` matcher.

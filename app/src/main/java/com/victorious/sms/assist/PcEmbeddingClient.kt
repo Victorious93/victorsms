@@ -29,6 +29,7 @@ class PcEmbeddingClient(context: Context) : EmbeddingTransport {
     }
 
     private fun open(path: String, post: Boolean): HttpURLConnection {
+        LocalOnlyMode.check(settings.appContext)
         val c = URL(base() + path).openConnection() as HttpURLConnection
         c.instanceFollowRedirects = false
         c.connectTimeout = 5_000
@@ -64,6 +65,8 @@ class PcEmbeddingClient(context: Context) : EmbeddingTransport {
             }
             val j = JSONObject(read(c, 64 * 1024))
             return j.optBoolean("enabled", false) to j.optBoolean("model_installed", false)
+        } catch (e: LocalOnlyException) {
+            throw EmbeddingException(LocalOnlyMode.MESSAGE)
         } catch (e: EmbeddingException) {
             throw e
         } catch (e: Exception) {
@@ -98,6 +101,8 @@ class PcEmbeddingClient(context: Context) : EmbeddingTransport {
             if (out.map { it.size }.distinct().size > 1) throw EmbeddingException("Your PC returned vectors of different sizes.")
             j.optString("model").takeIf { it.isNotBlank() }?.let { model = it }
             return out
+        } catch (e: LocalOnlyException) {
+            throw EmbeddingException(LocalOnlyMode.MESSAGE)
         } catch (e: EmbeddingException) {
             throw e
         } catch (e: Exception) {

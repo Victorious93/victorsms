@@ -247,6 +247,16 @@ fun SettingsScreen(onConnectedApps: () -> Unit, onPairedPhones: () -> Unit = {},
             }
             Switch(checked = screenSecure, onCheckedChange = { screenSecure = it; com.victorious.sms.lock.ScreenSecurity.setEnabled(ctx, it) })
         }
+        // Local-only mode (Private AI drafts P1). Off by default. Kept in its own preferences, not in config export or import.
+        var localOnly by remember { mutableStateOf(com.victorious.sms.assist.LocalOnlyMode.enabled(ctx)) }
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Local-only mode", color = MaterialTheme.colorScheme.onBackground)
+                Text("Off by default. On: VictorSMS does not contact your PC for Draft reply, Shadow Mode, the summarizer, translation, search by meaning, voice notes or the PC check. You can still write replies yourself, and search on this phone keeps working.",
+                    color = Cyan.copy(alpha = 0.6f), fontSize = 12.sp)
+            }
+            Switch(checked = localOnly, onCheckedChange = { localOnly = it; com.victorious.sms.assist.LocalOnlyMode.setEnabled(ctx, it) })
+        }
         Text("Connected apps", color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.fillMaxWidth().clickable(onClick = onConnectedApps).padding(vertical = 12.dp))
         Text("Paired phones", color = MaterialTheme.colorScheme.onBackground,
