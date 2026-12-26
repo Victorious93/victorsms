@@ -68,8 +68,8 @@ class RefusalAuditTest {
         AuditTrail.attach(log)
         AuditTrail.recordRefused("com.example.stranger", "x\n".repeat(100), "not_paired", t0)
         val op = log.recent().single().op
-        assertTrue(op.length <= AuditLog.MAX_FIELD)
-        assertFalse(op.any { it.isISOControl() })
+        // Since the privacy audit an op this node does not offer is logged as "unknown", so caller text never lands in the log.
+        assertEquals("unknown", op)
     }
 
     @Test fun refusalsStillCoalesceWhenIdenticalAndConsecutive() {
