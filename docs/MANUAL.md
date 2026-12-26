@@ -938,3 +938,8 @@ Translate does not send a message to your PC when it looks like a code, a passwo
 ## Persona text is checked before it goes to your PC
 
 Draft reply and Shadow Mode send your persona text to your PC along with the conversation. VictorSMS now leaves out persona lines that look like verification codes, passwords or payment details, and masks phone numbers and email addresses in it. Your saved persona on the phone is not changed.
+
+
+## Local-only mode and caller lookup
+
+When Local-only mode is on, VictorSMS also does not ask your PC who is calling. Contacts and the blocklist on the phone still show a name when they know one.
