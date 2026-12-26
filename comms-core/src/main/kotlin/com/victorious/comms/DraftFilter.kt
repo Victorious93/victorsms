@@ -8,8 +8,10 @@ package com.victorious.comms
  * in the lines that remain are masked here on the phone. The stored conversation is never changed: this works on a
  * copy. Pure Kotlin, no Android types.
  *
- * The checks are pattern-based and err toward leaving a message out. They cannot recognise every secret; a code
- * written in words, for example, is not caught.
+ * The checks are pattern-based and err toward leaving a message out. They cannot recognise every secret. Since
+ * 25 December 2026 a code written in number words ("four eight two nine") next to a code word, and a password-looking
+ * value given with a short label such as "pw", "pass", "login" or "wifi", are left out too. A password with no label
+ * and no recognisable shape is still not caught.
  */
 object DraftFilter {
     enum class Reason(val plain: String) {
@@ -58,6 +60,28 @@ object DraftFilter {
     /** Single digits written apart ("4 8 2 9 1 3", "4-8-2-9"): joined before the code check so spacing does not hide a code. */
     private val spacedDigits = Regex("(?<!\\d)\\d(?:[ .-]\\d){3,9}(?!\\d)")
 
+    /** Number words, for codes written out ("four eight two nine one three"). */
+    private val numberWord = "(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)"
+    private val spelledCode = Regex("(?i)\\b$numberWord(?:[\\s,.-]+(?:and[\\s,.-]+)?$numberWord){3,}\\b")
+
+    /**
+     * A short label that usually introduces a password, followed by "is", ":" or "=" and a value. The value counts as a
+     * password only when it looks like one: 6 to 64 characters with a letter and either a digit or a symbol. "login is tomorrow" and "wifi is down" do not match.
+     */
+    private val labelledSecret = Regex(
+        """(?i)\b(pw|pass|pwd|login|log[ -]?in|sign[ -]?in|wifi|wi-fi|wlan|router)\b[\s]*(?:is|:|=)[\s]*(\S{4,64})""",
+    )
+
+    private fun labelledPassword(text: String): Boolean = labelledSecret.findAll(text).any { m ->
+        val v = m.groupValues[2].trimEnd('.', ',', ';', '!', '?')
+        if (v.length < 6) return@any false
+        val letter = v.any(Char::isLetter)
+        val digit = v.any(Char::isDigit)
+        val symbol = v.any { !it.isLetterOrDigit() }
+        val mixedCase = v.any(Char::isUpperCase) && v.any(Char::isLowerCase)
+        letter && (digit || symbol)
+    }
+
     private val email = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
     private val phone = Regex("(?<![\\w])\\+?\\d[\\d ().-]{5,}\\d(?![\\w])")
 
@@ -74,7 +98,9 @@ object DraftFilter {
         if (codeWords.containsMatchIn(text)) {
             val joined = spacedDigits.replace(text) { m -> m.value.filter(Char::isDigit) }
             if (codeToken.containsMatchIn(joined)) return Reason.CODE
+            if (spelledCode.containsMatchIn(text)) return Reason.CODE
         }
+        if (labelledPassword(text)) return Reason.CREDENTIAL
         return null
     }
 

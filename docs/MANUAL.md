@@ -921,3 +921,8 @@ In a Matrix room, only messages already loaded are searched. Tap **Load older** 
 Settings has a **Local-only mode** switch, off by default. When it is on, VictorSMS does not contact your PC for Draft reply, Shadow Mode, the summarizer, translation, search by meaning, voice notes or the PC check. You see: "Local-only mode is on. Turn it off in Settings to contact your PC, or draft manually."
 
 You can still write replies yourself. Search on this phone keeps working. Turning the switch off lets PC requests work again. Importing settings from another app cannot turn Local-only mode off.
+
+
+## Draft reply leaves out more secrets
+
+Before a Draft reply or Shadow Mode request goes to your PC, VictorSMS leaves out messages that look like secrets. It now also leaves out a verification code written in words ("your code is four eight two nine") and a password given with a short label such as "pw: hunter2" or "wifi is Bluebird42". A password with no label can still slip through, so check the preview before you tap Send to PC.
