@@ -7,6 +7,7 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -142,16 +143,43 @@ fun MailThreadScreen(accountId: String, threadKey: String, onReply: (mode: Strin
 
     val acct = remember { repo.storedAccounts().firstOrNull { it.id == accountId } }
     LaunchedEffect(Unit) { msgs.filter { !it.seen }.forEach { m -> repo.db.markSeen(m.accountId, m.folder, m.uid); scope.launch(Dispatchers.IO) { runCatching { repo.account(accountId)?.let { ImapClient(it).setSeen(m.folder, m.uid, true) } } } } }
+    // Search in this conversation (roadmap 10e, extended to email): subject, body and attachment names of the emails on this phone.
+    var searchOpen by remember(accountId, threadKey) { mutableStateOf(false) }
+    var searchQuery by remember(accountId, threadKey) { mutableStateOf("") }
+    var searchAt by remember(accountId, threadKey) { mutableStateOf(0) }
+    val searchTexts = msgs.map { ChatSearch.mailText(it.subject, it.text, it.html, it.attachments.map { a -> a.filename }) }
+    val searchHits = if (searchOpen) ChatSearch.matches(searchTexts, searchQuery) else emptyList()
+    val currentHitKey = searchHits.getOrNull(searchAt.coerceAtMost((searchHits.size - 1).coerceAtLeast(0)))?.let { i -> msgs[i].let { "${it.folder}/${it.uid}" } }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(currentHitKey) {
+        val idx = msgs.indexOfFirst { "${it.folder}/${it.uid}" == currentHitKey }
+        if (idx >= 0) listState.animateScrollToItem(idx)
+    }
     Page(msgs.firstOrNull()?.subject ?: "Email", actions = {
         SnoozeHeaderButton(mailInboxKey(accountId, threadKey), msgs.firstOrNull()?.subject ?: "Email")
+        TextButton(onClick = { searchOpen = !searchOpen; if (!searchOpen) { searchQuery = ""; searchAt = 0 } }) {
+            Text(if (searchOpen) "Close search" else "Search", color = Cyan)
+        }
         TextButton(onClick = onBack) { Text("Back", color = Cyan) }
     }) {
         Column(Modifier.fillMaxSize()) {
+            if (searchOpen) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(searchQuery, { searchQuery = it; searchAt = 0 }, placeholder = { Text("Search this chat") }, singleLine = true,
+                        modifier = Modifier.weight(1f))
+                    ChatSearch.label(searchQuery, searchHits.size, searchAt)?.let { Text(it, color = Cyan, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 6.dp)) }
+                    TextButton(enabled = searchHits.size > 1, onClick = { searchAt = ChatSearch.step(searchAt, searchHits.size, 1) }) { Text("‹", color = Cyan) }
+                    TextButton(enabled = searchHits.size > 1, onClick = { searchAt = ChatSearch.step(searchAt, searchHits.size, -1) }) { Text("›", color = Cyan) }
+                }
+            }
             Text("Account: ${acct?.address ?: accountId} (replies go out from this account)", color = Cyan, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             attachmentStatus?.let { Text(it, color = Cyan, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp)) }
-            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState) {
                 items(msgs, key = { "${it.folder}/${it.uid}" }) { m ->
-                    Column(Modifier.fillMaxWidth().padding(10.dp).background(CharcoalSurface, RoundedCornerShape(10.dp)).padding(10.dp)) {
+                    val hit = "${m.folder}/${m.uid}" == currentHitKey
+                    if (hit) Text("Search match", color = Magenta, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 12.dp))
+                    Column(Modifier.fillMaxWidth().padding(10.dp).background(CharcoalSurface, RoundedCornerShape(10.dp))
+                        .then(if (hit) Modifier.border(2.dp, Magenta, RoundedCornerShape(10.dp)) else Modifier).padding(10.dp)) {
                         Text(m.from.joinToString(), color = Magenta, fontSize = 12.sp)
                         Text("To: ${m.to.joinToString()}" + if (m.cc.isNotEmpty()) "  Cc: ${m.cc.joinToString()}" else "", color = Cyan.copy(alpha = .7f), fontSize = 11.sp)
                         val html = m.html

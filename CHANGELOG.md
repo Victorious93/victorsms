@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added (search inside a Matrix room and an email conversation, roadmap 10e, 25 December 2026)
+
+- Matrix rooms (and thread views) and email conversations get the Search button, "n of m" with older/newer, scroll and outline that SMS threads got in #197, using the same `ChatSearch` matcher.
+- Matrix searches loaded messages only and says so; email searches subject, body (HTML stripped when there is no plain text) and attachment names. Nothing leaves the phone.
+- `ChatSearchExtendedTest` (5). JVM-tested; not tried on a phone.
+
+
 ### Fixed (bodies and recipient details kept out of Pilot receipts and logs, roadmap "Private AI drafts", 25 December 2026)
 
 - A refused bridge request no longer stores the caller-chosen op text in the audit log unless it is an op this node offers; otherwise the op is logged as "unknown".
