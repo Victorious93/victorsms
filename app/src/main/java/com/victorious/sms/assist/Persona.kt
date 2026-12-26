@@ -344,7 +344,7 @@ object Drafter {
     fun prepare(context: Context, contactLabel: String, history: List<Pair<Boolean, String>>): Prepared {
         val settings = PcSettings(context)
         require(settings.llmUrl.startsWith("http")) { "Set the PC LLM URL in Settings → Assistant & persona" }
-        val persona = PersonaStore(context).text().takeLast(24_000)
+        val persona = personaForPc(PersonaStore(context).text().takeLast(24_000))
         val checked = com.victorious.comms.DraftFilter.filter(history.takeLast(20))
         if (checked.nothingLeft) {
             throw NothingSafeToSend(
@@ -353,9 +353,9 @@ object Drafter {
         }
         return Prepared(
             PcLlm.Destination(settings.llmUrl, settings.pinnedModel ?: settings.llmModel),
-            prompt(persona, com.victorious.comms.DraftFilter.label(contactLabel), checked.lines),
-            com.victorious.comms.DraftFilter.summary(checked),
-            persona.length,
+            prompt(persona.text ?: "", com.victorious.comms.DraftFilter.label(contactLabel), checked.lines),
+            joinNotes(com.victorious.comms.DraftFilter.summary(checked), persona.note?.let { "Persona: $it" }),
+            (persona.text ?: "").length,
         )
     }
 
@@ -372,6 +372,11 @@ object Drafter {
 
     /** What the review screen shows: the conversation part as it will be sent. The persona is summarised by length. */
     fun previewText(p: Prepared): String = p.messages.lastOrNull { it.role == "user" }?.content.orEmpty()
+
+    /** Persona text filtered for a PC request. The saved persona file is not changed. */
+    internal fun personaForPc(persona: String) = com.victorious.comms.PcPromptFilter.forPersona(persona)
+
+    internal fun joinNotes(a: String?, b: String?): String? = listOfNotNull(a, b).joinToString(" ").ifBlank { null }
 
     internal fun prompt(persona: String, contactLabel: String, history: List<Pair<Boolean, String>>): List<ChatMsg> {
         val sys = "Draft one short text reply for the phone owner. Match their writing style and stated preferences. " +

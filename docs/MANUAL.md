@@ -933,3 +933,8 @@ Before a Draft reply or Shadow Mode request goes to your PC, VictorSMS leaves ou
 The Summarizer / triage bot now checks what you paste before it goes to your PC. Messages that look like verification codes, passwords or payment details are left out, and phone numbers and email addresses are masked. If everything was left out, nothing is sent.
 
 Translate does not send a message to your PC when it looks like a code, a password or payment details. Other messages have phone numbers and email addresses masked first, so the translation can show [phone] or [email].
+
+
+## Persona text is checked before it goes to your PC
+
+Draft reply and Shadow Mode send your persona text to your PC along with the conversation. VictorSMS now leaves out persona lines that look like verification codes, passwords or payment details, and masks phone numbers and email addresses in it. Your saved persona on the phone is not changed.
