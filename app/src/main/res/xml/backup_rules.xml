@@ -15,6 +15,7 @@
     <exclude domain="database" path="archive-encrypted.db.tmp" />
     <exclude domain="file" path="originals/" />
     <exclude domain="file" path="chat_drafts.json" />
+    <exclude domain="file" path="draft_origins.json" />
     <exclude domain="file" path="personas/" />
     <exclude domain="file" path="persona.txt" />
     <exclude domain="file" path="voices.json" />
