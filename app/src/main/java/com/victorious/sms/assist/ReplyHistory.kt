@@ -26,7 +26,7 @@ internal object ReplyHistory {
             .let { com.victorious.comms.DraftFilter.filter(it) }
             .takeUnless { it.nothingLeft }?.lines ?: return null
         if (context.isEmpty()) return null
-        val prompt = Drafter.prompt(persona.takeLast(24_000), "Other", context)
+        val prompt = Drafter.prompt(Drafter.personaForPc(persona.takeLast(24_000)).text ?: "", "Other", context)
         // Conservative holdout. Repeated short replies can also trigger this guard.
         val answer = target.body.trim()
         if (persona.takeLast(24_000).contains(answer, ignoreCase = true) ||
