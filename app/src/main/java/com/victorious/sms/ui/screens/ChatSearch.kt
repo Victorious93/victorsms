@@ -30,4 +30,19 @@ object ChatSearch {
 
     /** Next position after [current] when stepping to older (+1) or newer (-1) matches, wrapping around. */
     fun step(current: Int, count: Int, delta: Int): Int = if (count == 0) 0 else Math.floorMod(current + delta, count)
+
+    /**
+     * Text searched in one email of a conversation: subject, plain text, or the HTML with tags removed when there is no
+     * plain text, plus attachment file names. Sender and recipient addresses are not searched.
+     */
+    fun mailText(subject: String, text: String?, html: String?, attachmentNames: List<String>): String {
+        val body = if (!text.isNullOrBlank()) text else html?.let { htmlText(it) }.orEmpty()
+        return (listOf(subject, body) + attachmentNames).filter { it.isNotBlank() }.joinToString("\n")
+    }
+
+    private val hiddenHtml = Regex("""(?is)<(script|style)\b.*?</\1>""")
+    private val tags = Regex("""(?s)<[^>]*>""")
+
+    internal fun htmlText(html: String): String = tags.replace(hiddenHtml.replace(html, " "), " ")
+        .replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
 }
