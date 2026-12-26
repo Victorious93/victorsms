@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed (voice notes refuse secrets before the PC request, 26 December 2026)
+
+- A voice note is not sent to the PC when the text looks like a verification code, a password or payment details.
+- Phone numbers stay in the text, so the voice note says them.
+- VoiceNoteFilterTest (2). Not tried on a phone.
+
+
 ### Changed (Local-only mode also stops PC caller lookup, 26 December 2026)
 
 - While Local-only mode is on, caller lookup does not contact your PC, so the caller's number is not sent there. Contacts and the blocklist still apply.

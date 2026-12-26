@@ -43,4 +43,11 @@ object PcPromptFilter {
         if (checked.nothingLeft) return SummaryInput(PERSONA_ALL_LEFT, note)
         return SummaryInput(checked.lines.joinToString("\n") { it.second }, note)
     }
+
+    const val VOICE_BLOCKED =
+        "This text looks like a verification code, a password or payment details, so it was not sent to your PC for a voice note."
+
+    /** Why [text] must not be spoken by the PC, or null when it may go. Phone numbers are left as they are, so the voice note says them. */
+    fun voiceBlock(text: String): String? =
+        if (text.split("\n").any { DraftFilter.check(it) != null } || DraftFilter.check(text) != null) VOICE_BLOCKED else null
 }
