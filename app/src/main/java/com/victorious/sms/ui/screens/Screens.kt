@@ -488,6 +488,9 @@ fun RoomScreen(
     val scope = rememberCoroutineScope()
     var draft by remember { mutableStateOf("") }
     var actionsFor by remember(roomId) { mutableStateOf<String?>(null) }
+    // The text Draft reply last put in the composer, so a sent AI draft is recorded as BOT_APPROVED or BOT_EDITED (#206 pattern).
+    var aiDraft by remember(roomId, threadRoot) { mutableStateOf<String?>(null) }
+    var originsRev by remember { mutableStateOf(0) }
     var replyingTo by remember(roomId) { mutableStateOf<com.victorious.sms.matrix.UiMessage?>(null) }
     // Editing and deleting the owner's own messages (roadmap 8a). Delete asks once before it goes out.
     var editing by remember(roomId) { mutableStateOf<com.victorious.sms.matrix.UiMessage?>(null) }
@@ -577,6 +580,8 @@ fun RoomScreen(
             Text("Room not available.", color = Magenta, modifier = Modifier.padding(24.dp)); return@Page
         }
         val msgs by model.messages.collectAsState()
+        val originEntries = remember(originsRev, msgs) { com.victorious.sms.assist.DraftOrigins.read(ctx) }
+        val aiLabels = remember(originEntries, msgs) { com.victorious.sms.assist.matrixLabels(roomId, msgs, originEntries) }
         // Reading the chat marks it read: a private receipt unless the owner chose to share read state.
         LaunchedEffect(msgs.lastOrNull()?.key) {
             if (msgs.isEmpty()) return@LaunchedEffect
@@ -686,6 +691,9 @@ fun RoomScreen(
                         m.eventId?.let { ev -> reminders["matrix:$roomId|$ev"] }?.let {
                             Text("Reminder: " + reminderWhen(it), color = Cyan, fontSize = 11.sp)
                         }
+                        aiLabels[m.key]?.let { a ->
+                            com.victorious.comms.DraftProvenance.label(a)?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp) }
+                        }
                     }
                 }
                 item { TextButton(onClick = { scope.launch(Dispatchers.IO) { model.loadMore() } }) { Text("Load older", color = Cyan) } }
@@ -693,7 +701,7 @@ fun RoomScreen(
             AssistBar(
                 room?.displayName() ?: roomId, { msgs.map { it.mine to it.body } }, draft,
                 VoiceTarget.Matrix(room?.displayName() ?: roomId) { bytes -> model.sendAudio(ctx.cacheDir, bytes) },
-            ) { draft = it }
+            ) { draft = it; aiDraft = it }
             typingLine?.let { Text(it, fontSize = 11.sp, color = Cyan, modifier = Modifier.padding(horizontal = 16.dp)) }
             reminderNote?.let { Text(it, fontSize = 11.sp, color = Magenta, modifier = Modifier.padding(horizontal = 16.dp)) }
             editNote?.let { Text(it, fontSize = 11.sp, color = Magenta, modifier = Modifier.padding(horizontal = 16.dp)) }
@@ -715,6 +723,7 @@ fun RoomScreen(
             }
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(draft, { text ->
+                    if (text.isEmpty()) aiDraft = null
                     draft = text
                     val now = System.currentTimeMillis()
                     if (com.victorious.sms.matrix.ReadPrivacy.shouldSendTyping(shares, text, lastTypingSent, now)) {
@@ -726,6 +735,8 @@ fun RoomScreen(
                 Spacer(Modifier.padding(4.dp))
                 Button(enabled = draft.isNotBlank(), onClick = {
                     val text = draft; draft = ""
+                    val author = com.victorious.comms.DraftProvenance.author(aiDraft, text); aiDraft = null
+                    val sentAt = System.currentTimeMillis()
                     if (shares) { lastTypingSent = 0L; scope.launch(Dispatchers.IO) { runCatching { room?.typingNotice(false) } } }
                     val edit = editing; editing = null
                     if (edit != null) {
@@ -736,7 +747,14 @@ fun RoomScreen(
                         }
                     } else {
                         val answers = replyingTo?.eventId; replyingTo = null
-                        scope.launch(Dispatchers.IO) { runCatching { if (answers != null) model.reply(text, answers) else model.send(text) } }
+                        scope.launch(Dispatchers.IO) {
+                            val ok = runCatching { if (answers != null) model.reply(text, answers) else model.send(text) }.isSuccess
+                            // Record the AI-draft origin for the label only when the send was handed to the SDK. Never resends.
+                            if (ok && author != com.victorious.comms.Author.OWNER) {
+                                com.victorious.sms.assist.DraftOrigins.record(ctx, com.victorious.sms.assist.DraftOrigins.matrixKey(roomId, text), author, sentAt)
+                                withContext(Dispatchers.Main) { originsRev++ }
+                            }
+                        }
                     }
                 }) { Text(if (editing != null) "Save" else "Send") }
             }

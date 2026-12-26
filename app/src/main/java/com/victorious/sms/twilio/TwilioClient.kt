@@ -221,14 +221,14 @@ class TwilioClient(private val creds: TwilioCredentials) {
     }
 }
 
-data class AliasMessage(val sid: String, val alias: String, val peer: String, val body: String, val dateMs: Long, val outgoing: Boolean, val numMedia: Int) {
+data class AliasMessage(val sid: String, val alias: String, val peer: String, val body: String, val dateMs: Long, val outgoing: Boolean, val numMedia: Int, val status: String = "") {
     companion object {
         private val fmt get() = java.text.SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss Z", java.util.Locale.US)
         fun fromJson(alias: String, j: JSONObject): AliasMessage {
             val outgoing = j.optString("direction").startsWith("outbound")
             val date = j.optString("date_sent").ifBlank { j.optString("date_created") }
             return AliasMessage(j.optString("sid"), alias, if (outgoing) j.optString("to") else j.optString("from"),
-                j.optString("body"), runCatching { fmt.parse(date)!!.time }.getOrDefault(0L), outgoing, j.optString("num_media").toIntOrNull() ?: 0)
+                j.optString("body"), runCatching { fmt.parse(date)!!.time }.getOrDefault(0L), outgoing, j.optString("num_media").toIntOrNull() ?: 0, j.optString("status"))
         }
     }
 }
@@ -248,4 +248,22 @@ internal fun sentMessages(owned: String, page: JSONObject): List<SentMessage> {
             SentMessage(owned, j.optString("to"), if (j.isNull("body")) "" else j.optString("body"),
                 runCatching { fmt.parse(created)!!.time }.getOrDefault(0L))
         }
+}
+
+/**
+ * Delivery words for an alias message, from the status Twilio reports. Only "delivered" counts as confirmed; anything
+ * missing or not final stays "Delivery unconfirmed". Nothing here resends.
+ */
+object AliasDelivery {
+    fun label(outgoing: Boolean, status: String): String? {
+        if (!outgoing) return null
+        return when (status.lowercase()) {
+            "delivered", "read" -> "Delivered"
+            "sent" -> "Sent · Delivery unconfirmed"
+            "undelivered" -> "Sent · Not delivered"
+            "failed" -> "Failed to send"
+            "queued", "accepted", "scheduled", "sending" -> "Sending"
+            else -> "Delivery unconfirmed"
+        }
+    }
 }
