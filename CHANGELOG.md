@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed (persona samples checked before PC draft requests, 26 December 2026)
+
+- Draft reply and Shadow Mode now leave out persona lines that look like verification codes, passwords or payment details, and mask phone numbers and email addresses in the persona, before the PC request.
+- The saved persona is not changed. If every persona line is left out, a short placeholder is sent instead.
+- PersonaPromptFilterTest (4). Not tried on a phone.
+
+
 ### Changed (summarizer and Translate check secrets before contacting the PC, 26 December 2026)
 
 - Summarizer / triage leaves out lines that look like verification codes, passwords or payment details, and masks phone numbers and email addresses, before the PC request. If nothing is left, nothing is sent.
