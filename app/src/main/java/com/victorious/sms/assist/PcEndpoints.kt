@@ -11,6 +11,7 @@ import java.net.URL
 
 /** PC endpoints over the Victorious Mesh. All empty (off) by default. */
 class PcSettings(context: Context) {
+    internal val appContext: Context = context.applicationContext
     private val p = context.getSharedPreferences("pc_endpoints", Context.MODE_PRIVATE)
     /** Ollama-compatible base URL, e.g. http://100.64.0.2:11434 */
     var llmUrl: String get() = p.getString("llmUrl", "").orEmpty(); set(v) = p.edit().putString("llmUrl", v.trim().trimEnd('/')).apply()
@@ -58,6 +59,7 @@ data class ChatMsg(val role: String, val content: String)
 object PcLlm {
     fun models(s: PcSettings, base: String): List<String> {
         require(base == s.llmUrl && base.startsWith("http"))
+        LocalOnlyMode.check(s.appContext)
         val c = URL(base + "/v1/draft-models").openConnection() as HttpURLConnection
         c.instanceFollowRedirects = false
         c.connectTimeout = 5_000
@@ -85,6 +87,7 @@ object PcLlm {
         val path = if (pinned == null) "/api/chat" else "/v1/draft-chat"
         val body = JSONObject().put("model", pinned ?: s.llmModel).put("stream", false)
             .put("messages", JSONArray().apply { messages.forEach { put(JSONObject().put("role", it.role).put("content", it.content)) } })
+        LocalOnlyMode.check(s.appContext)
         val c = URL(base + path).openConnection() as HttpURLConnection
         c.instanceFollowRedirects = false
         c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 5_000; c.readTimeout = 120_000
@@ -103,6 +106,7 @@ object PcLlm {
 object PcTts {
     fun synthesize(context: Context, s: PcSettings, voice: ConsentedVoice, text: String): File {
         require(s.ttsUrl.startsWith("http")) { "Set the PC voice URL in Settings → Assistant & persona" }
+        LocalOnlyMode.check(context)
         val c = URL(s.ttsUrl).openConnection() as HttpURLConnection
         c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 5_000; c.readTimeout = 180_000
         c.setRequestProperty("Content-Type", "application/json"); c.pcAuth(s)
