@@ -142,6 +142,7 @@ object PcNodeStatus {
  */
 class PcNodeProbe(private val settings: PcSettings) {
     private fun get(base: String, path: String, withToken: Boolean): Pair<Int, String> {
+        LocalOnlyMode.check(settings.appContext)
         val c = URL(base + path).openConnection() as HttpURLConnection
         c.instanceFollowRedirects = false
         c.connectTimeout = 4_000
@@ -174,6 +175,8 @@ class PcNodeProbe(private val settings: PcSettings) {
                 else PcProbeResult.Failed("A VictorSMS PC answered but needs its token. Only the configured PC URL is sent the token.")
             else -> PcProbeResult.Failed("The PC answered with an error (HTTP " + code + ").")
         }
+    } catch (e: LocalOnlyException) {
+        PcProbeResult.Failed(LocalOnlyMode.MESSAGE)
     } catch (e: Exception) {
         PcProbeResult.Failed(networkReason(e))
     }

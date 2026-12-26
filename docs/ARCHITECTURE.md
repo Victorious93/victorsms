@@ -1123,3 +1123,15 @@ Status: built and compiled; matcher JVM-tested. Not tried on a phone or against 
 - Email: searches each email's subject, plain-text body (or the HTML with tags, scripts and styles removed when there is no plain text) and attachment file names. Sender and recipient addresses are not searched. Only emails stored on this phone are searched. The list is oldest first, so scrolling uses the match position directly.
 - Nothing leaves the phone, nothing is stored, no schema change, no new permission.
 - Tests: `ChatSearchExtendedTest` (5).
+
+
+## Local-only mode (Private AI drafts P1, 25 December 2026)
+
+Status: built. Not run locally because the shared box was overloaded; verification is left to CI. Not tried on a phone.
+
+- Settings, under the privacy switches next to Screen security: **Local-only mode**, off by default. Stored in its own preferences file (`local_only_mode`), like Screen security and App lock. It is not in the config export/import allowlist (`ConfigSchema` lists only the assistant URLs, model and lookup URL), so a config import cannot turn it off.
+- While it is on, `LocalOnlyMode`.check throws LocalOnlyException before any connection is opened in: `PcLlm`.chat (Draft reply Send to PC, Shadow Mode, the summarizer bot, translation), `PcLlm`.models (the model list), `PcTts`.synthesize (voice notes), PcEmbeddingClient.open (search by meaning, both /embed and /embed/status), and PcNodeProbe.get (the PC node check, including the older /status fallback). The check reads the setting at request time, so turning it on between the preview and Send to PC, or on a retry, blocks the request.
+- The message shown is: "Local-only mode is on. Turn it off in Settings to contact your PC, or draft manually." Search by meaning and the PC node check pass that message through instead of a generic network error, and Shadow Mode shows it instead of "Test failed".
+- Manual drafting, on-device archive search and SMS/MMS/Matrix/mail are unchanged. The Draft reply preview is built on the phone and sends nothing, so it still opens.
+- Not covered: caller-ID lookup against the owner's PC (CallerLookup) is not an AI request and is not blocked by this switch. Model downloads from VictorModels come from the internet, not the PC, and are unchanged.
+- Tests: LocalOnlyModeTest (5), using a local recording HTTP stand-in.
