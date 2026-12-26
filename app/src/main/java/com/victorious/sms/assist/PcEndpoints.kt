@@ -107,6 +107,7 @@ object PcTts {
     fun synthesize(context: Context, s: PcSettings, voice: ConsentedVoice, text: String): File {
         require(s.ttsUrl.startsWith("http")) { "Set the PC voice URL in Settings → Assistant & persona" }
         LocalOnlyMode.check(context)
+        com.victorious.comms.PcPromptFilter.voiceBlock(text)?.let { throw IllegalStateException(it) }
         val c = URL(s.ttsUrl).openConnection() as HttpURLConnection
         c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 5_000; c.readTimeout = 180_000
         c.setRequestProperty("Content-Type", "application/json"); c.pcAuth(s)
