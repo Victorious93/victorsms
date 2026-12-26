@@ -943,3 +943,8 @@ Draft reply and Shadow Mode send your persona text to your PC along with the con
 ## Local-only mode and caller lookup
 
 When Local-only mode is on, VictorSMS also does not ask your PC who is calling. Contacts and the blocklist on the phone still show a name when they know one.
+
+
+## Voice notes and secrets
+
+If the draft looks like a verification code, a password or payment details, VictorSMS does not send it to your PC to make a voice note. You see that it was not sent. Ordinary drafts, including ones with a phone number, are still spoken as written.
