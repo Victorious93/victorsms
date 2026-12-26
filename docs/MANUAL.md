@@ -914,3 +914,10 @@ When a paired computer checks the status of a mail draft that failed, the reply 
 Open a Matrix room or an email conversation and tap **Search**. Type words; every word must appear. The label shows "1 of 3", and the arrows move to older or newer matches. The current match is outlined.
 
 In a Matrix room, only messages already loaded are searched. Tap **Load older** to include earlier messages. In email, the subject, the message text and attachment names are searched.
+
+
+## Local-only mode
+
+Settings has a **Local-only mode** switch, off by default. When it is on, VictorSMS does not contact your PC for Draft reply, Shadow Mode, the summarizer, translation, search by meaning, voice notes or the PC check. You see: "Local-only mode is on. Turn it off in Settings to contact your PC, or draft manually."
+
+You can still write replies yourself. Search on this phone keeps working. Turning the switch off lets PC requests work again. Importing settings from another app cannot turn Local-only mode off.
