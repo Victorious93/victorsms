@@ -7,6 +7,13 @@
 - `SmsBackupXmlBadInputTest` (7): truncated, empty and non-XML files give one error and no messages; a DOCTYPE is refused; an sms without a date or body, or with an unreadable date, is an error by position and the rest is kept; unreadable or unknown types and MMS without a date or with an unsupported box are skipped and counted; sniffing needs the `<smses` root.
 - Tests only, no behaviour change. Run with the Kotlin 2.2.20 compiler and JUnit 4.13.2 outside Gradle (Maven Central was unreachable); not run in CI yet and not tried on a phone.
 
+### Changed (summarizer and Translate check secrets before contacting the PC, 26 December 2026)
+
+- Summarizer / triage leaves out lines that look like verification codes, passwords or payment details, and masks phone numbers and email addresses, before the PC request. If nothing is left, nothing is sent.
+- Translate refuses a text that looks like a code, a password or payment details, and masks phone numbers and email addresses in the text it does send.
+- PcPromptFilterTest (5). Not tried on a phone.
+
+
 ### Changed (DraftFilter catches codes written in words and labelled passwords, 25 December 2026)
 
 - Draft reply and Shadow Mode now leave out a verification code written in number words next to a code word, and a password given with a short label such as "pw", "pass", "login" or "wifi".
