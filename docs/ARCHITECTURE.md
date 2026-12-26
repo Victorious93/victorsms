@@ -1092,3 +1092,23 @@ Status: built and JVM-tested. Not tried with a real PC model, Twilio, a homeserv
 - Nothing resends: recording a label never sends, and a missing receipt stays unconfirmed.
 - Acceptance tests in `DraftDeliveryAcceptanceTest` (7, app JVM): preview and request body carry none of the invented secrets; an unreachable PC fails once with no secret in the error; a sent SMS with no delivery receipt stays "Sent · Delivery unconfirmed" and reopening with the same request key does not create a second send; restart after an unknown handoff never creates a second send; origins are stored hashed and encrypted; Matrix matching; alias delivery words.
 - The recording-provider and offline tests run the real `Drafter.send` / `PcLlm.chat` path. Robolectric has no AndroidKeyStore, so a test-only in-memory provider named AndroidKeyStore (`TestAndroidKeyStore.kt`, test sources only) lets the encrypted PC token store open. The tests also scan Robolectric captured logs for the invented secrets. There is no local-only mode in VictorSMS, so "respect local-only mode on retries" still has nothing to apply to; drafting never retries by itself.
+
+
+## Pilot receipts, logs and Night School: bodies and recipient details (25 December 2026)
+
+Status: audited and fixed, JVM-tested. Not tried on a phone or with a real paired controller.
+
+"Pilot receipts" here means the remote-action audit log (AuditTrail, shown on the Audit log screen) and the status replies the phone returns to a paired controller (message.draft.status, sms.send.status).
+
+Found and fixed:
+- A refused request logged the op string chosen by the caller. An unpaired app could put a message body, phone number, email address or name in that field, and up to 64 characters of it were stored in the audit log. AuditTrail.recordRefused now keeps the op only when it is one this node offers (BridgeReads.descriptors, status and capabilities names, plus fixed relay and audit op names); anything else is logged as "unknown".
+- message.draft.status returned the stored detail text. For a failed mail draft that detail is the mail server's refusal, which can quote the recipient address (SMTPAddressFailedException stores the address; SendFailedException stores the refused recipients; a server reply can quote it too). ReceiptPrivacy.detail now masks email addresses and phone-like digit runs (7+ digits) in the detail returned to the remote caller. The owner's own review screen still shows the stored detail.
+
+Already clean:
+- Audit lines written for allowed requests name only the calling app or paired phone, the op and a fixed outcome word. RemoteSms, DraftReview, ConfigOps and RemoteCalls document and follow this.
+- sms.send.status returns request id, status, submission and delivery only.
+- The app and comms-core have four Log calls, all about the fleet theme or incoming-call registration; none touches messages, numbers or recipients. No println, Timber or crash logger.
+- Night School (pc/persona) writes report.json with version, fingerprints, counts, epochs and losses only. Its dataset errors name the line number, not the text (checked locally with invented text). The model picker service runs with --no-access-log and returns fixed error strings. The phone does not send anything to Night School by itself.
+- Teach Mode lessons are a separate owner decision: stored encrypted in noBackupFilesDir, exported only when the owner exports them, and never written to the audit log. Unchanged.
+
+Tests: PilotPrivacyAuditTest (6, Robolectric) seeds an invented body, phone number, email address and recipient name and checks the audit log, draft status receipts and Robolectric's captured logs.
