@@ -55,6 +55,8 @@ class CallerLookup(private val context: Context, private val online: OnlineLooku
     }
 
     private fun pc(base: String, number: String): String? = runCatching {
+        // Local-only mode: do not send the caller number to the PC. Contacts and the blocklist still apply.
+        if (com.victorious.sms.assist.LocalOnlyMode.enabled(context)) return@runCatching null
         val sep = if (base.contains("?")) "&" else "?"
         val c = URL(base + sep + "number=" + URLEncoder.encode(number, "UTF-8")).openConnection() as HttpURLConnection
         c.connectTimeout = 2500; c.readTimeout = 2500
