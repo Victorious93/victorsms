@@ -109,6 +109,10 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
     val twilio = remember { com.victorious.sms.twilio.TwilioCredentials(ctx) }
     var identity by remember(to) { mutableStateOf(twilio.resolve(to)) }
     var aliasMsgs by remember { mutableStateOf(emptyList<SmsMessage>()) }
+    // Alias rows by their shown id: Twilio SID and status, so an AI-draft label and the delivery words can be shown.
+    var aliasInfo by remember { mutableStateOf(emptyMap<Long, Pair<String, String>>()) }
+    var aliasOrigins by remember { mutableStateOf(emptyMap<String, com.victorious.comms.Author>()) }
+    var aliasOriginsRev by remember { mutableStateOf(0) }
     var pickIdentity by remember { mutableStateOf(false) }
     var mediaUrl by remember { mutableStateOf("") }
     // Paid action pending confirmation: (title, price text, action)
@@ -172,7 +176,7 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
         }
     }
     // Alias messages with this person (both directions), fetched from Twilio. Never logged.
-    LaunchedEffect(to, twilio.aliases) {
+    LaunchedEffect(to, twilio.aliases, aliasOriginsRev) {
         while (twilio.isSet() && twilio.aliases.isNotEmpty() && to.isNotBlank()) {
             aliasMsgs = withContext(Dispatchers.IO) {
                 runCatching {
@@ -182,6 +186,14 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
                             (if (it.numMedia > 0) " (+${it.numMedia} media)" else ""), it.dateMs, it.outgoing) }
                 }.getOrDefault(aliasMsgs)
             }
+            aliasInfo = withContext(Dispatchers.IO) {
+                runCatching {
+                    val c = com.victorious.sms.twilio.TwilioClient(twilio)
+                    twilio.aliases.flatMap { a -> c.aliasMessages(a, peer = com.victorious.sms.twilio.PhoneNumbers.normalize(to)) }
+                        .associate { -(it.dateMs + it.sid.hashCode()) to (it.sid to it.status) }
+                }.getOrDefault(aliasInfo)
+            }
+            aliasOrigins = withContext(Dispatchers.IO) { com.victorious.sms.assist.DraftOrigins.authors(ctx) }
             delay(30_000)
         }
     }
@@ -302,6 +314,12 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
                         Text(r.joinToString(" "), fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
                     }
                     reminders["sms:" + m.id]?.let { Text("Reminder: " + reminderWhen(it), color = Cyan, fontSize = 12.sp) }
+                    if (m.receipt == null && m.id < 0 && m.outgoing) aliasInfo[m.id]?.let { (sid, st) ->
+                        val made = aliasOrigins[com.victorious.sms.assist.DraftOrigins.aliasKey(sid)]?.let { a -> com.victorious.comms.DraftProvenance.label(a) }
+                        val delivery = com.victorious.sms.twilio.AliasDelivery.label(true, st)
+                        val line = listOfNotNull(made, delivery).joinToString(" · ")
+                        if (line.isNotEmpty()) Text(line, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 3.dp), fontSize = 12.sp)
+                    }
                     m.receipt?.let { receipt ->
                         val made = com.victorious.comms.DraftProvenance.label(receipt.author)?.let { "$it · " }.orEmpty()
                         Text("$made${receipt.statusLabel(now)} · ${receipt.sim.label}", color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -398,7 +416,10 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
                                 .takeIf { twilio.unknownSends.contains(id.number, recipient, text, media) }
                             confirm = AliasConfirm(if (media != null) "Send MMS from alias …${id.number.takeLast(4)}?" else "Send SMS from alias …${id.number.takeLast(4)}?",
                                 price?.let { if (media != null) "SMS rate about $it; MMS is billed at Twilio's (higher) MMS rate" else "about $it" }, warning) {
-                                com.victorious.sms.twilio.TwilioClient(twilio).sendMessage(id.number, recipient, text, media)
+                                val sid = com.victorious.sms.twilio.TwilioClient(twilio).sendMessage(id.number, recipient, text, media)
+                                // Record the AI-draft origin for the label. A failure here only means no label.
+                                if (sid.isNotBlank()) runCatching { com.victorious.sms.assist.DraftOrigins.record(ctx, com.victorious.sms.assist.DraftOrigins.aliasKey(sid), author) }
+                                aliasOriginsRev++
                                 editDraft("")
                                 mediaUrl = ""
                                 "Sent via Twilio from your alias."

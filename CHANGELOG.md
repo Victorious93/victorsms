@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added (Bearer tokens filtered; AI draft labels for alias and Matrix sends, roadmap "Private AI drafts", 25 December 2026)
+
+- `DraftFilter` leaves out messages containing "Bearer <token>" as a credential, without holding back ordinary sentences that use the word "bearer".
+- Texts sent from a Twilio alias or a Matrix room after Draft reply are recorded as BOT_APPROVED or BOT_EDITED and labelled, as SMS sends are since #206. Origins are stored encrypted and hashed in `files/draft_origins.json`, excluded from backups. Alias rows also show Twilio's delivery status; a missing status stays "Delivery unconfirmed". Nothing resends.
+- Matrix limitation: records are matched to messages by room, text and time, so an identical text the owner sends themself at the same moment can take the label.
+- Acceptance tests: `DraftFilterBearerTest` (3) and `DraftDeliveryAcceptanceTest` (7). The recording-provider test runs the real `Drafter.send` path against a local recording stand-in (a test-only in-memory AndroidKeyStore lets Robolectric open the PC token store) and checks the request body, the preview, the outcome and the captured logs for the invented secrets. JVM-tested; not tried on a phone.
+
+
 ### Fixed (draft filter missed hyphenated keys, JWTs, other-script digits and spaced codes, roadmap "Private AI drafts" P0, 25 December 2026)
 
 - Probing `DraftFilter` with invented values showed five misses: `sk-ant-api03-…` style keys (the old pattern stopped at the second hyphen), JSON Web Tokens (`eyJ….….…`), a code or card written in full-width or Arabic-Indic digits, a phone number in full-width digits, and a code written as spaced single digits ("4 8 2 9 1 3"). All five went to the PC model unchanged. Now: keys starting `sk-` with 20+ key characters and JWT-shaped tokens leave the whole message out as a credential; digits of other scripts are read as ASCII digits for every check and for masking (a masked line shows ASCII text); single digits separated by spaces, dots or hyphens are joined before the code check.
