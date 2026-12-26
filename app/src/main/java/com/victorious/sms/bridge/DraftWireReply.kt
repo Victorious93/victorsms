@@ -36,7 +36,7 @@ internal object DraftWireReply {
             val state = DraftHandoff.status(caller, draftId, now) ?: return err(id, "not_found")
             return ok(id, JSONObject().put("draftId", draftId).put("state", state.name.lowercase()).apply {
                 DraftHandoff.get(caller, draftId)?.detail?.let { detail ->
-                    put("detail", detail.take(200))
+                    put("detail", ReceiptPrivacy.detail(detail).take(200))
                     // Keep the old state for compatibility; only emit an outcome
                     // when persisted state distinguishes the two no-send paths.
                     when {
@@ -67,4 +67,16 @@ internal object DraftWireReply {
 
     private fun ok(id: String, result: JSONObject) = JSONObject().put("id", id).put("ok", true).put("result", result)
     private fun err(id: String, code: String) = JSONObject().put("id", id).put("ok", false).put("error", code)
+}
+
+/**
+ * Detail text returned to a remote caller by message.draft.status. A mail server's refusal can quote the recipient
+ * address (for example "550 <ana@example.com> refused" or "recipient refused: ana@example.com"), so email addresses and
+ * phone-like digit runs are masked before the detail leaves the phone. The owner's own review screen is unchanged.
+ */
+internal object ReceiptPrivacy {
+    private val email = Regex("[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}")
+    private val phone = Regex("\\+?\\d[\\d ().\\-]{5,}\\d")
+
+    fun detail(detail: String): String = phone.replace(email.replace(detail, "[address hidden]"), "[number hidden]")
 }
