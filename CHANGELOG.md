@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed (summarizer and Translate check secrets before contacting the PC, 26 December 2026)
+
+- Summarizer / triage leaves out lines that look like verification codes, passwords or payment details, and masks phone numbers and email addresses, before the PC request. If nothing is left, nothing is sent.
+- Translate refuses a text that looks like a code, a password or payment details, and masks phone numbers and email addresses in the text it does send.
+- PcPromptFilterTest (5). Not tried on a phone.
+
+
 ### Changed (DraftFilter catches codes written in words and labelled passwords, 25 December 2026)
 
 - Draft reply and Shadow Mode now leave out a verification code written in number words next to a code word, and a password given with a short label such as "pw", "pass", "login" or "wifi".

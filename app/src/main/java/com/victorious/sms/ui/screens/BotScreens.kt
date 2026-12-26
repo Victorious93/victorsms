@@ -56,15 +56,25 @@ fun SummarizerBotScreen(onBack: () -> Unit) {
         val text = draft; draft = ""; busy = true
         lines = lines + BotLine(true, text)
         scope.launch {
+            // Codes, passwords and payment details are left out, and numbers and addresses masked, before anything goes to the PC.
+            val checked = com.victorious.comms.PcPromptFilter.forSummarizer(text)
+            val safe = checked.text
+            if (safe == null) {
+                lines = lines + BotLine(false, checked.note ?: com.victorious.comms.PcPromptFilter.SUMMARY_NOTHING_LEFT)
+                busy = false
+                return@launch
+            }
             val reply = runCatching {
                 withContext(Dispatchers.IO) {
                     PcLlm.chat(PcSettings(ctx), listOf(
                         ChatMsg("system", "You are Victorious's summarizer and triage assistant. Be concise. Summarize, list action items, and flag anything urgent. Plain text only."),
-                        ChatMsg("user", text),
+                        ChatMsg("user", safe),
                     ))
                 }
             }.getOrElse { "Failed: ${it.message ?: it.javaClass.simpleName}" }
-            lines = lines + BotLine(false, reply); busy = false
+            val note = checked.note
+            lines = lines + BotLine(false, if (note == null) reply else note + "\n" + reply)
+            busy = false
         }
     }
 }
