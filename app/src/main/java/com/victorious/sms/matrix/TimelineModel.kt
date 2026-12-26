@@ -54,6 +54,7 @@ data class UiMessage(
     val edited: Boolean = false, val deleted: Boolean = false, val editable: Boolean = false,
     val file: MediaSource? = null, val fileName: String = "", val fileMime: String? = null, val fileBytes: Long? = null,
     val video: Boolean = false, val imageName: String = "", val imageMime: String? = null,
+    val timestampMs: Long = 0L,
 )
 
 /**
@@ -139,6 +140,7 @@ class TimelineModel(private val room: Room, private val threadRoot: String? = nu
             threadLatestMine = latest?.sender == me,
             edited = msg.content.isEdited,
             editable = MessageEdits.canEdit(ev.sender == me, ev.isEditable, msg.content.msgType is MessageType.Text, deleted = false),
+            timestampMs = ev.timestamp.toLong(),
         )
         val shown = when (val t = msg.content.msgType) {
             is MessageType.Text -> base.copy(body = t.content.body)
