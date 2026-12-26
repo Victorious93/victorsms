@@ -207,3 +207,11 @@ Reference — [OpenUltron review](https://github.com/codeWithNitish01/OpenUltron
 
 ---
 _Victorious Framework · VictorSMS_
+
+## Mobile AI · Persona Studio and reply quality
+
+Planned · 26 December 2026 · [Fleet comparison protocol](https://github.com/Victorious93/fleet-manifest/blob/main/docs/specs/MOBILE_AI.md)
+
+- [ ] Preview Character Card V2 imports as plain persona data. Show style, examples and unsupported fields before saving. Ignore external links, tool instructions, grants, send rules and provider settings. Verify export and rollback with fictional profiles.
+- [ ] Compare two models on the same synthetic reply task. Record constraint adherence, review edits and latency separately. A faster answer cannot change the selected model or send a message.
+- [ ] Keep the conversation holdout separate from Teach Mode. Revoke an example before a queued Night School run and verify that training excludes it. Test a switch between two personas for context leaks.
