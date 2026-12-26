@@ -893,3 +893,10 @@ Inside an SMS conversation, a Matrix room or an email conversation, tap Snooze a
 Snoozed chats are listed under "Snoozed (n)" at the bottom of the Inbox. Long-press one there to unsnooze it now or change the time. When the time comes, the chat returns to the Inbox by itself. A new message does not end a snooze.
 
 If the saved data is locked, snoozing is refused with a message and nothing is changed.
+
+
+## AI draft labels on alias and Matrix messages
+
+A text you send from a Twilio alias or a Matrix room after Draft reply is labelled "AI draft you sent as written" or "AI draft you edited", like texts from your SIM. Alias messages also show Twilio's delivery status; if Twilio has not confirmed delivery, they say "Delivery unconfirmed". Nothing is resent because a confirmation is missing.
+
+Draft reply also leaves out a message that contains a "Bearer" token before anything goes to your PC. Ordinary sentences that use the word "bearer" are not affected.
