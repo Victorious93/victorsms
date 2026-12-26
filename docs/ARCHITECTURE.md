@@ -1143,3 +1143,12 @@ Status: built. Not run locally because the shared box was overloaded; verificati
 - It also leaves out a line with a short label (pw, pass, pwd, login, log in, sign in, wifi, wi-fi, wlan, router) followed by "is", ":" or "=" and a value of 6 to 64 characters that has a letter and either a digit or a symbol. "login is tomorrow" and "wifi is down again" stay.
 - Still not caught: a password with no label and no recognisable token shape. The summarizer bot and Translate still send the owner's text as typed; they are not passed through `DraftFilter`.
 - Tests: `DraftFilterWordsTest` (5). The comms-core tests ran locally: 351 passed, 0 failed. Not tried on a phone.
+
+
+### Summarizer and Translate checked before the PC request (26 December 2026)
+
+- `PcPromptFilter` applies `DraftFilter` to the two PC text paths that used to send the owner's text as typed.
+- Summarizer / triage: the pasted text is split into lines. Lines that look like a verification code, a password or payment details are replaced by the usual placeholder, and phone numbers and email addresses are masked, before the PC request. If every line is left out, nothing is sent and the bot says so. When something was left out or masked, the reply starts with the same short note Draft reply uses.
+- Translate: if any line, or the whole text, looks like a code, a credential or payment details, translation is refused before any connection, with "This text looks like a verification code, a password or payment details, so it was not sent to your PC for translation." Otherwise phone numbers and email addresses are masked before the text goes to the PC, so the translation may show [phone] or [email] instead of the original.
+- The text shown on screen is not changed. Persona samples included in draft requests are still not filtered.
+- Tests: `PcPromptFilterTest` (5). Not tried on a phone.
