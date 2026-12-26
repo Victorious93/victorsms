@@ -926,3 +926,10 @@ You can still write replies yourself. Search on this phone keeps working. Turnin
 ## Draft reply leaves out more secrets
 
 Before a Draft reply or Shadow Mode request goes to your PC, VictorSMS leaves out messages that look like secrets. It now also leaves out a verification code written in words ("your code is four eight two nine") and a password given with a short label such as "pw: hunter2" or "wifi is Bluebird42". A password with no label can still slip through, so check the preview before you tap Send to PC.
+
+
+## Summarizer and Translate leave out secrets
+
+The Summarizer / triage bot now checks what you paste before it goes to your PC. Messages that look like verification codes, passwords or payment details are left out, and phone numbers and email addresses are masked. If everything was left out, nothing is sent.
+
+Translate does not send a message to your PC when it looks like a code, a password or payment details. Other messages have phone numbers and email addresses masked first, so the translation can show [phone] or [email].

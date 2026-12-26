@@ -1,0 +1,31 @@
+package com.victorious.comms
+
+/**
+ * Applies [DraftFilter] to text the owner sends to their PC outside Draft reply: the summarizer / triage bot and
+ * Translate. Lines that look like a verification code, a credential or payment details are left out, and phone numbers
+ * and email addresses are masked, before the request is built. Pure Kotlin; the stored messages are never changed.
+ */
+object PcPromptFilter {
+    const val SUMMARY_NOTHING_LEFT =
+        "Those messages look like codes, passwords or payment details, so nothing was sent to your PC."
+    const val TRANSLATE_BLOCKED =
+        "This text looks like a verification code, a password or payment details, so it was not sent to your PC for translation."
+
+    /** [text] is what may be sent, or null when every line was left out. [note] says what was left out or masked. */
+    data class SummaryInput(val text: String?, val note: String?)
+
+    fun forSummarizer(text: String): SummaryInput {
+        val lines = text.split("\n")
+        val checked = DraftFilter.filter(lines.map { false to it })
+        val note = DraftFilter.summary(checked)
+        if (checked.nothingLeft) return SummaryInput(null, SUMMARY_NOTHING_LEFT)
+        return SummaryInput(checked.lines.joinToString("\n") { it.second }, note)
+    }
+
+    /** Why [text] must not be translated on the PC, or null when it may go. */
+    fun translationBlock(text: String): String? =
+        if (text.split("\n").any { DraftFilter.check(it) != null } || DraftFilter.check(text) != null) TRANSLATE_BLOCKED else null
+
+    /** [text] with phone numbers and email addresses masked, for a translation request. */
+    fun translationText(text: String): Pair<String, Int> = DraftFilter.mask(text)
+}

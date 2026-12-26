@@ -32,7 +32,9 @@ object Translator {
         if (!settings.llmUrl.startsWith("http")) {
             throw TranslationException("No PC is set up for translation. Set the PC LLM URL in Settings, Assistant & persona. VictorSMS never uses an online translation service.")
         }
-        val reply = PcLlm.chat(settings, Translation.prompt(input, lang))
+        com.victorious.comms.PcPromptFilter.translationBlock(input)?.let { throw TranslationException(it) }
+        val (safe, _) = com.victorious.comms.PcPromptFilter.translationText(input)
+        val reply = PcLlm.chat(settings, Translation.prompt(safe, lang))
         return when (val r = Translation.clean(reply)) {
             is Translation.Result.Ok -> r.text
             is Translation.Result.No -> throw TranslationException(r.reason)
