@@ -183,11 +183,20 @@ object AuditTrail {
 
     /** Past the budget, refusals collapse into one counted "suppressed" line instead of being dropped without trace. */
     fun recordRefused(source: String, op: String, code: String, nowMs: Long = System.currentTimeMillis()) {
-        if (refusals.admit(nowMs)) record(source, op, AuditOutcomes.refused(code), nowMs)
+        // An unpaired app chooses the op string, so only an op this node actually offers is kept; anything else is "unknown".
+        if (refusals.admit(nowMs)) record(source, knownOp(op), AuditOutcomes.refused(code), nowMs)
         else record(SUPPRESSED_SOURCE, "bridge.refused", "suppressed_over_budget", nowMs)
     }
 
     const val SUPPRESSED_SOURCE = "(many callers)"
+
+    /** Ops this node offers, plus the fixed audit op names. A refused request naming anything else is logged as "unknown". */
+    internal val KNOWN_OPS: Set<String> by lazy {
+        (BridgeReads.descriptors().map { it.name } + BridgeReads.STATUS + BridgeReads.CAPABILITIES +
+            setOf("bridge.refused", "relay.call.place", "relay.sms.send", "relay.sms.send.status", "relay.call.status")).toSet()
+    }
+
+    internal fun knownOp(op: String): String = if (op in KNOWN_OPS) op else "unknown"
 
     fun recent(context: Context, limit: Int = AuditLog.MAX_ENTRIES): List<AuditEntry> {
         ensureLoaded(context)
