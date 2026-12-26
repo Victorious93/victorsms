@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Fixed (bodies and recipient details kept out of Pilot receipts and logs, roadmap "Private AI drafts", 25 December 2026)
+
+- A refused bridge request no longer stores the caller-chosen op text in the audit log unless it is an op this node offers; otherwise the op is logged as "unknown".
+- The message.draft.status reply to a remote caller masks email addresses and phone-like numbers in the detail text, so a mail server refusal cannot carry the recipient address back. The owner's review screen is unchanged.
+- Audit of allowed-request audit lines, SMS status replies, app logging and Night School reports found no bodies or recipient details.
+- PilotPrivacyAuditTest (6). JVM-tested; not tried on a phone.
+
+
 ### Added (Bearer tokens filtered; AI draft labels for alias and Matrix sends, roadmap "Private AI drafts", 25 December 2026)
 
 - `DraftFilter` leaves out messages containing "Bearer <token>" as a credential, without holding back ordinary sentences that use the word "bearer".
