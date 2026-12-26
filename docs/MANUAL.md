@@ -900,3 +900,10 @@ If the saved data is locked, snoozing is refused with a message and nothing is c
 A text you send from a Twilio alias or a Matrix room after Draft reply is labelled "AI draft you sent as written" or "AI draft you edited", like texts from your SIM. Alias messages also show Twilio's delivery status; if Twilio has not confirmed delivery, they say "Delivery unconfirmed". Nothing is resent because a confirmation is missing.
 
 Draft reply also leaves out a message that contains a "Bearer" token before anything goes to your PC. Ordinary sentences that use the word "bearer" are not affected.
+
+
+## Privacy of the audit log and draft status
+
+The Audit log shows which app asked, what it asked for and what happened. If an app that is not allowed asks with an unknown request name, the log shows "unknown" instead of whatever that app sent.
+
+When a paired computer checks the status of a mail draft that failed, the reply no longer includes email addresses or phone numbers that the mail server's error mentioned. You still see the full detail on the review screen on this phone.
