@@ -907,3 +907,10 @@ Draft reply also leaves out a message that contains a "Bearer" token before anyt
 The Audit log shows which app asked, what it asked for and what happened. If an app that is not allowed asks with an unknown request name, the log shows "unknown" instead of whatever that app sent.
 
 When a paired computer checks the status of a mail draft that failed, the reply no longer includes email addresses or phone numbers that the mail server's error mentioned. You still see the full detail on the review screen on this phone.
+
+
+## Search in a Matrix room or email conversation
+
+Open a Matrix room or an email conversation and tap **Search**. Type words; every word must appear. The label shows "1 of 3", and the arrows move to older or newer matches. The current match is outlined.
+
+In a Matrix room, only messages already loaded are searched. Tap **Load older** to include earlier messages. In email, the subject, the message text and attachment names are searched.
