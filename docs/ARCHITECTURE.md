@@ -1152,3 +1152,11 @@ Status: built. Not run locally because the shared box was overloaded; verificati
 - Translate: if any line, or the whole text, looks like a code, a credential or payment details, translation is refused before any connection, with "This text looks like a verification code, a password or payment details, so it was not sent to your PC for translation." Otherwise phone numbers and email addresses are masked before the text goes to the PC, so the translation may show [phone] or [email] instead of the original.
 - The text shown on screen is not changed. Persona samples included in draft requests are still not filtered.
 - Tests: `PcPromptFilterTest` (5). Not tried on a phone.
+
+
+### Persona samples checked before PC draft requests (26 December 2026)
+
+- `PcPromptFilter.forPersona` runs `DraftFilter` on the persona text before it is put in a Draft reply or Shadow Mode request. Lines that look like a verification code, a password or payment details are left out, and phone numbers and email addresses are masked.
+- The saved persona file is not changed. If every persona line is left out, the request gets the placeholder "[persona lines left out on this phone]" instead, and drafting still works.
+- The Draft reply review counts the persona characters that will actually be sent, and its note mentions what was left out of the persona.
+- Tests: `PersonaPromptFilterTest` (4). Not tried on a phone.

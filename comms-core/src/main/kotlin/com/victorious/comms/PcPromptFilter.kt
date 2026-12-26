@@ -28,4 +28,19 @@ object PcPromptFilter {
 
     /** [text] with phone numbers and email addresses masked, for a translation request. */
     fun translationText(text: String): Pair<String, Int> = DraftFilter.mask(text)
+
+    const val PERSONA_ALL_LEFT = "[persona lines left out on this phone]"
+
+    /**
+     * Persona text as a draft or Shadow Mode request may send it. Lines that look like a verification code, a credential
+     * or payment details are left out, and phone numbers and email addresses are masked. The saved persona is not changed.
+     * If every line is left out, a short placeholder is sent instead, so drafting still works.
+     */
+    fun forPersona(text: String): SummaryInput {
+        if (text.isBlank()) return SummaryInput(text, null)
+        val checked = DraftFilter.filter(text.split("\n").map { false to it })
+        val note = DraftFilter.summary(checked)
+        if (checked.nothingLeft) return SummaryInput(PERSONA_ALL_LEFT, note)
+        return SummaryInput(checked.lines.joinToString("\n") { it.second }, note)
+    }
 }
