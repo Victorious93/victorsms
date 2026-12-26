@@ -37,7 +37,7 @@ class LocalOnlyModeTest {
             val path = ex.requestURI.path
             val out = when {
                 path.startsWith("/embed/status") -> "{\"enabled\":true,\"model_installed\":true}".toByteArray()
-                path.startsWith("/embed") -> "{\"model\":\"m\",\"embeddings\":[[0.1,0.2]]}".toByteArray()
+                path.startsWith("/embed") -> "{\"model\":\"m\",\"embeddings\":[[0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8]]}".toByteArray()
                 path.startsWith("/node") -> "{}".toByteArray()
                 path == "/v1/draft-models" -> "{\"models\":[\"m\"]}".toByteArray()
                 else -> "{\"message\":{\"content\":\"See you at 7.\"}}".toByteArray()
