@@ -28,6 +28,49 @@ def test_reject_bad_data(tmp_path, change):
         school.dataset(write(tmp_path / "pairs", rows))
 
 
+def test_revoked_example_is_absent_from_training(tmp_path):
+    rows = examples()
+    before = school.dataset(write(tmp_path / "before", rows))
+    revoked = (rows[2]["context"], rows[2]["reply"])
+    assert revoked in before["train"]
+    del rows[2]  # the owner revokes it: the row leaves the file before the queued run
+    after = school.dataset(write(tmp_path / "after", rows))
+    assert revoked not in after["train"] + after["exam"]
+    assert len(after["train"]) == len(before["train"]) - 1
+    assert after["exam"] == before["exam"]
+
+
+def test_revoked_flag_on_a_training_row_stops_the_run(tmp_path):
+    rows = examples()
+    rows[2]["approved"] = False  # fail closed: never skipped quietly
+    with pytest.raises(ValueError, match="line 3"):
+        school.dataset(write(tmp_path / "pairs", rows))
+
+
+@pytest.mark.parametrize("exam_name", [" ALEX ", "alex", "Alex\t"])
+def test_holdout_conversation_ignores_case_and_spacing(tmp_path, exam_name):
+    rows = examples()
+    rows[0]["conversation"] = "Alex"
+    rows[7].update(conversation=exam_name, context="other context", reply="other reply")
+    with pytest.raises(ValueError):
+        school.dataset(write(tmp_path / "pairs", rows))
+
+
+def test_one_conversation_may_repeat_inside_its_own_split(tmp_path):
+    rows = examples()
+    rows[1]["conversation"] = rows[0]["conversation"]
+    result = school.dataset(write(tmp_path / "pairs", rows))
+    assert len(result["train"]) == 6 and len(result["exam"]) == 2
+
+
+@pytest.mark.parametrize("field,value", [("reply", "sure   see\tyou  day 0"), ("context", " Free  ON day 0 ")])
+def test_text_repeated_across_splits_is_refused_after_normalising(tmp_path, field, value):
+    rows = examples()
+    rows[7][field] = value
+    with pytest.raises(ValueError, match="Repeated"):
+        school.dataset(write(tmp_path / "pairs", rows))
+
+
 def tiny(base):
     import torch
     from tokenizers import Tokenizer, models, pre_tokenizers
