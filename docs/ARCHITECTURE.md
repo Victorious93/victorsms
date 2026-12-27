@@ -1133,7 +1133,7 @@ Status: built. Not run locally because the shared box was overloaded; verificati
 - While it is on, `LocalOnlyMode`.check throws LocalOnlyException before any connection is opened in: `PcLlm`.chat (Draft reply Send to PC, Shadow Mode, the summarizer bot, translation), `PcLlm`.models (the model list), `PcTts`.synthesize (voice notes), PcEmbeddingClient.open (search by meaning, both /embed and /embed/status), and PcNodeProbe.get (the PC node check, including the older /status fallback). The check reads the setting at request time, so turning it on between the preview and Send to PC, or on a retry, blocks the request.
 - The message shown is: "Local-only mode is on. Turn it off in Settings to contact your PC, or draft manually." Search by meaning and the PC node check pass that message through instead of a generic network error, and Shadow Mode shows it instead of "Test failed".
 - Manual drafting, on-device archive search and SMS/MMS/Matrix/mail are unchanged. The Draft reply preview is built on the phone and sends nothing, so it still opens.
-- Not covered: caller-ID lookup against the owner's PC (CallerLookup) is not an AI request and is not blocked by this switch. Model downloads from VictorModels come from the internet, not the PC, and are unchanged.
+- Not covered: caller-ID lookup against the owner's PC (CallerLookup) is also blocked while Local-only mode is on, since 26 December 2026. Model downloads from VictorModels come from the internet, not the PC, and are unchanged.
 - Tests: LocalOnlyModeTest (5), using a local recording HTTP stand-in.
 
 
@@ -1160,3 +1160,17 @@ Status: built. Not run locally because the shared box was overloaded; verificati
 - The saved persona file is not changed. If every persona line is left out, the request gets the placeholder "[persona lines left out on this phone]" instead, and drafting still works.
 - The Draft reply review counts the persona characters that will actually be sent, and its note mentions what was left out of the persona.
 - Tests: `PersonaPromptFilterTest` (4). Not tried on a phone.
+
+
+### Caller lookup on the PC respects Local-only mode (26 December 2026)
+
+- While Local-only mode is on, `CallerLookup` does not contact the owner's PC for a caller name. The check runs before the connection is opened, so the caller's number is not sent. Contacts and the local blocklist still name the caller.
+- When Local-only mode is off, PC caller lookup works as before.
+- Tests: `CallerLookupLocalOnlyTest` (2), with a local recording stand-in. Not run locally: the app build needs Android Build Tools 36.0.0, which this machine did not resolve. CI runs the tests. Not tried on a phone.
+
+
+### Voice notes checked before the PC speaks them (26 December 2026)
+
+- `PcTts.synthesize` refuses text that looks like a verification code, a password or payment details, after the Local-only check and before any connection. The message is: "This text looks like a verification code, a password or payment details, so it was not sent to your PC for a voice note."
+- Phone numbers and email addresses are not masked here, because the voice note should say what the owner wrote.
+- Tests: `VoiceNoteFilterTest` (2). Local `:comms-core:test`: 368 passed, 0 failed. Not tried on a phone.
