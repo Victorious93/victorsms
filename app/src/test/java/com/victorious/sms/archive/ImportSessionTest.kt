@@ -46,9 +46,9 @@ class ImportSessionTest {
         val s = ImportSession(e, ZoneOffset.UTC)
         assertNull(s.request())
         assertNull(s.preview())
-        s.input = file("2026-01-05 12:00:00,Sam,hello", "2026-01-05 12:01:00,Don,hi")
+        s.input = file("2026-01-05 12:00:00,Sam,hello", "2026-01-05 12:01:00,Alex,hi")
         val p = s.preview()!!
-        assertEquals(setOf("Don", "Sam"), p.unresolvedSenders.toSet())
+        assertEquals(setOf("Alex", "Sam"), p.unresolvedSenders.toSet())
         assertFalse(p.canCommit)
         assertEquals("a preview wrote nothing", 0, a.conversations().size)
         try { s.commit(); fail("committing before saying who you are must fail") } catch (_: IllegalStateException) { }
@@ -58,11 +58,11 @@ class ImportSessionTest {
     @Test fun identifyingYourselfMakesItCommittableAndTheChoiceCarriesIntoTheRequest() {
         val (a, e) = engine()
         val s = ImportSession(e, ZoneOffset.UTC)
-        s.input = file("2026-01-05 12:00:00,Sam,hello", "2026-01-05 12:01:00,Don,hi")
+        s.input = file("2026-01-05 12:00:00,Sam,hello", "2026-01-05 12:01:00,Alex,hi")
         s.providerLabel = "TextNow"
         s.account = "5550100100"
-        s.selfSenders.add("Don")
-        assertEquals(setOf("Don"), s.request()!!.selfSenders)
+        s.selfSenders.add("Alex")
+        assertEquals(setOf("Alex"), s.request()!!.selfSenders)
         assertEquals("TextNow", s.request()!!.providerLabel)
         assertTrue(s.preview()!!.canCommit)
         val r = s.commit()
@@ -84,15 +84,15 @@ class ImportSessionTest {
 
     @Test fun aSuggestedTimeShiftIsOnlyAppliedWhenTheOwnerTicksItAndSurvivesUnticking() {
         val (_, e) = engine()
-        val rows = (0 until 40).map { i -> "2026-01-0${1 + i / 12} ${"%02d".format(8 + (i % 12))}:00:00,${if (i % 2 == 0) "Sam" else "Don"},message number $i about the plan" }
+        val rows = (0 until 40).map { i -> "2026-01-0${1 + i / 12} ${"%02d".format(8 + (i % 12))}:00:00,${if (i % 2 == 0) "Sam" else "Alex"},message number $i about the plan" }
         val s0 = ImportSession(e, ZoneOffset.UTC)
-        s0.input = file(*rows.toTypedArray()); s0.selfSenders.add("Don"); s0.providerLabel = "TextNow"; s0.account = "1"
+        s0.input = file(*rows.toTypedArray()); s0.selfSenders.add("Alex"); s0.providerLabel = "TextNow"; s0.account = "1"
         s0.commit()
         // The same chat exported by a phone five hours behind UTC, read as UTC.
         val shifted = rows.map { r -> val ts = java.time.LocalDateTime.parse(r.substringBefore(',').replace(' ', 'T')).minusHours(5); ts.toString().replace('T', ' ') + ":00".takeIf { ts.second == 0 && ts.toString().length == 16 }.orEmpty() + "," + r.substringAfter(',') }
         val s = ImportSession(e, ZoneOffset.UTC)
         s.input = ImportInput("shifted.csv", ("Date,Sender,Body\n" + shifted.joinToString("\n") + "\n").toByteArray())
-        s.selfSenders.add("Don"); s.providerLabel = "TextNow"; s.account = "1"
+        s.selfSenders.add("Alex"); s.providerLabel = "TextNow"; s.account = "1"
         val p = s.preview()!!
         assertEquals(5L * 3_600_000, s.suggestedShift)
         assertEquals("not applied until ticked", 0L, s.request()!!.timeShiftMs)

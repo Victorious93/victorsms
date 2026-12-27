@@ -53,7 +53,7 @@ class PcNodeStatusTest {
 
     @Test fun dropsUnsafeModelNamesAndNodeNames() {
         val n = PcNodeStatus.parseNode(
-            """{"contract":"victorlinux_node_v1","node":{"name":"<script> x"},"services":{"llm":{"approved_models":["ok:1","/home/don/secret",""]},"embeddings":{"model":"a b"}}}""",
+            """{"contract":"victorlinux_node_v1","node":{"name":"<script> x"},"services":{"llm":{"approved_models":["ok:1","/home/alex/secret",""]},"embeddings":{"model":"a b"}}}""",
         )!!
         assertNull(n.nodeName)
         assertEquals(listOf("ok:1"), n.approvedModels)

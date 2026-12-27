@@ -22,9 +22,9 @@ class TelegramJsonImporterTest {
  "messages": [
   {"id": 1, "type": "service", "date": "2023-01-01T10:00:00", "date_unixtime": "1672567200", "actor": "Sam Example", "actor_id": "user1", "action": "phone_call", "duration_seconds": 30, "text": "", "text_entities": []},
   {"id": 2, "type": "message", "date": "2023-01-01T10:01:00", "date_unixtime": "1672567260", "from": "Sam Example", "from_id": "user1", "text": "Hello there", "text_entities": [{"type": "plain", "text": "Hello there"}]},
-  {"id": 3, "type": "message", "date": "2023-01-01T10:02:00", "date_unixtime": "1672567320", "from": "Don", "from_id": "user2", "text": ["see ", {"type": "link", "text": "https://example.org/a"}, " and ", {"type": "text_link", "text": "this", "href": "https://example.org/b"}, {"type": "bold", "text": "!"}], "text_entities": []},
+  {"id": 3, "type": "message", "date": "2023-01-01T10:02:00", "date_unixtime": "1672567320", "from": "Alex", "from_id": "user2", "text": ["see ", {"type": "link", "text": "https://example.org/a"}, " and ", {"type": "text_link", "text": "this", "href": "https://example.org/b"}, {"type": "bold", "text": "!"}], "text_entities": []},
   {"id": 4, "type": "message", "date": "2023-01-01T10:03:00", "date_unixtime": "1672567380", "from": "Sam Example", "from_id": "user1", "photo": "photos/photo_1@01-01-2023_10-03-00.jpg", "photo_file_size": 12345, "width": 800, "height": 600, "text": "", "text_entities": []},
-  {"id": 5, "type": "message", "date": "2023-01-01T10:04:00", "date_unixtime": "1672567440", "from": "Don", "from_id": "user2", "photo": "(File not included. Change data exporting settings to download.)", "text": "look", "text_entities": []},
+  {"id": 5, "type": "message", "date": "2023-01-01T10:04:00", "date_unixtime": "1672567440", "from": "Alex", "from_id": "user2", "photo": "(File not included. Change data exporting settings to download.)", "text": "look", "text_entities": []},
   {"id": 6, "type": "message", "date": "2023-01-01T10:05:00", "date_unixtime": "1672567500", "from": "Sam Example", "from_id": "user1", "file": "voice_messages/audio_1.ogg", "media_type": "voice_message", "mime_type": "audio/ogg", "file_size": 999, "duration_seconds": 3, "text": "", "text_entities": []}
  ]
 }
@@ -128,10 +128,10 @@ class TelegramJsonImporterTest {
         val e = ImportEngine(a)
         val file = input(chat)
         fun req(self: Set<String> = emptySet(), force: Boolean = false) =
-            ImportRequest(file, providerLabel = "Telegram", account = "don", selfSenders = self, force = force, options = utc)
+            ImportRequest(file, providerLabel = "Telegram", account = "alex", selfSenders = self, force = force, options = utc)
         val blocked = e.preview(req())
-        assertEquals(setOf("Sam Example", "Don"), blocked.unresolvedSenders.toSet())
-        val r = e.commit(req(setOf("Don")))
+        assertEquals(setOf("Sam Example", "Alex"), blocked.unresolvedSenders.toSet())
+        val r = e.commit(req(setOf("Alex")))
         assertEquals(5, r.groups[0].added)
         val conv = a.conversation(r.groups[0].conversation)!!
         assertEquals("telegram", conv.provider.lowercase())
@@ -139,7 +139,7 @@ class TelegramJsonImporterTest {
         assertEquals(2, msgs.count { it.direction == Direction.OUT })
         assertEquals(2, msgs.count { it.body.isEmpty() })
         val before = db.rows("SELECT COUNT(*) n FROM messages")[0]["n"]
-        val forced = e.commit(req(setOf("Don"), force = true))
+        val forced = e.commit(req(setOf("Alex"), force = true))
         assertEquals(0, forced.groups[0].added)
         assertNotNull(forced.groups[0])
         assertEquals(before, db.rows("SELECT COUNT(*) n FROM messages")[0]["n"])

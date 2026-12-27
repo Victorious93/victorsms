@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Register a voice for the shim's consent gate. Only your own voice, or someone who gave explicit consent.
 
-  voicectl.py add --id don --wav ~/don.wav --own
+  voicectl.py add --id alex --wav ~/alex.wav --own
   voicectl.py add --id mom --wav mom.wav --consent-from "Mom" --consent-note "Verbal, recorded 2026-10-30"
   voicectl.py list | remove --id mom
 """

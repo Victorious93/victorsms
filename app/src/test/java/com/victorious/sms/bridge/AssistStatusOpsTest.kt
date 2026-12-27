@@ -45,9 +45,9 @@ class AssistStatusOpsTest {
 
     @Test fun voiceCountsSplitOwnVersusOtherConsented() {
         val voices = listOf(
-            voice("v1", "Don", VoiceOwnership.OWN),
+            voice("v1", "Alex", VoiceOwnership.OWN),
             voice("v2", "Friend", VoiceOwnership.CONSENTED, from = "Alex", note = "said yes in chat"),
-            voice("v3", "Also Don", VoiceOwnership.OWN),
+            voice("v3", "Also Alex", VoiceOwnership.OWN),
         )
         val s = AssistStatusOps.snapshot(1, voices, ttsConfigured = true, llmConfigured = true)
         assertEquals(3, s.consentedVoiceCount)

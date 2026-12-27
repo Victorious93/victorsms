@@ -20,7 +20,7 @@ class BridgeDetectorTest {
     }
 
     @Test fun botMembershipBeatsPrefix() {
-        assertEquals(MessageSource.WHATSAPP, BridgeDetector.resolve(emptyList(), listOf("@don:hs", "@whatsappbot:hs"), listOf("@telegram_9:hs")))
+        assertEquals(MessageSource.WHATSAPP, BridgeDetector.resolve(emptyList(), listOf("@alex:hs", "@whatsappbot:hs"), listOf("@telegram_9:hs")))
         // A puppet-looking member is not the bot: membership check alone does not match it.
         assertNull(BridgeDetector.fromBotMembership(listOf("@telegram_123:hs", "@signalfan:hs")))
     }

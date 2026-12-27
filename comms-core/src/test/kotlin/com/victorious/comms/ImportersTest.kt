@@ -33,7 +33,7 @@ class ImportersTest {
 
     @Test fun whatsAppAndroidFormatWithMultilineSystemLinesAndAttachments() {
         val text = "1/5/26, 11:59 AM - Messages and calls are end-to-end encrypted.\n" +
-            "1/5/26, 12:00 PM - Don: hello there\n" +
+            "1/5/26, 12:00 PM - Alex: hello there\n" +
             "1/5/26, 12:01 PM - Sam: line one\nline two\n\nline four\n" +
             "1/5/26, 12:02 PM - Sam: <attached: IMG-0001.jpg>\n" +
             "1/5/26, 12:03 PM - Sam changed the subject to \"Plans\"\n"
@@ -47,7 +47,7 @@ class ImportersTest {
     }
 
     @Test fun aSystemLineThatContinuesOnLaterLinesIsSkippedWholeWithoutErrors() {
-        val text = "1/5/26, 12:00 PM - Don: hello\n" +
+        val text = "1/5/26, 12:00 PM - Alex: hello\n" +
             "1/5/26, 12:01 PM - Sam changed the group description\nnew description line two\n\nline four\n" +
             "1/5/26, 12:02 PM - Sam: after\n"
         val r = parse(WhatsAppTextImporter(), "WhatsApp Chat with Sam.txt", text)
@@ -57,7 +57,7 @@ class ImportersTest {
     }
 
     @Test fun keepsPossibleWhatsAppNoticesAndAmbiguousContactMessagesForReview() {
-        val text = "1/5/26, 12:00 PM - Don: hello\n" +
+        val text = "1/5/26, 12:00 PM - Alex: hello\n" +
             "1/5/26, 12:01 PM - Sam changed the subject to \"Plans: weekend\"\n" +
             "1/5/26, 12:02 PM - Sam changed the group description to: be nice\n" +
             "1/5/26, 12:03 PM - Alex Changed The Plan: first line\n" +
@@ -87,7 +87,7 @@ class ImportersTest {
     }
 
     @Test fun whatsAppIosFormatWithInvisibleMarksAndDayFirstDates() {
-        val text = "‎[25/12/2025, 21:41:05] Don: merry christmas\n[26/12/2025, 08:00:00] ~ Sam: thanks!\n"
+        val text = "‎[25/12/2025, 21:41:05] Alex: merry christmas\n[26/12/2025, 08:00:00] ~ Sam: thanks!\n"
         val r = parse(WhatsAppTextImporter(), "chat.txt", text)
         assertEquals(2, r.messages.size)
         assertEquals("Sam", r.messages[1].sender)
@@ -97,7 +97,7 @@ class ImportersTest {
     }
 
     @Test fun anExplicitDateOrderOverridesTheDefault() {
-        val text = "01/02/2026, 10:00 - Don: hi\n"
+        val text = "01/02/2026, 10:00 - Alex: hi\n"
         val mdy = parse(WhatsAppTextImporter(), "c.txt", text, ParseOptions(zone = ZoneOffset.UTC, dateOrder = DateOrder.MDY)).messages[0].ts
         val dmy = parse(WhatsAppTextImporter(), "c.txt", text, ParseOptions(zone = ZoneOffset.UTC, dateOrder = DateOrder.DMY)).messages[0].ts
         assertTrue(mdy < dmy)
@@ -145,7 +145,7 @@ class ImportersTest {
     }
 
     @Test fun zipArchivesAreReadInMemoryAndMediaIsOnlyCounted() {
-        val chat = "1/5/26, 12:00 PM - Don: hello\n1/5/26, 12:01 PM - Sam: hi\n".toByteArray()
+        val chat = "1/5/26, 12:00 PM - Alex: hello\n1/5/26, 12:01 PM - Sam: hi\n".toByteArray()
         val zip = Fx.zipOf("_chat.txt" to chat, "IMG-0001.jpg" to ByteArray(10), "../../evil.txt" to "1/5/26, 12:09 PM - X: path\n".toByteArray())
         val r = ZipImporter().parse(zip, utc)
         assertTrue("traversal-named entries are parsed as data only, never written anywhere", r.messages.size >= 2)
@@ -163,7 +163,7 @@ class ImportersTest {
             repeat(257) { z.write(chunk) }                                           // 257 MB of zeros: tiny compressed, huge expanded
             z.closeEntry()
             z.putNextEntry(java.util.zip.ZipEntry("_chat.txt"))
-            z.write("1/5/26, 12:00 PM - Don: hello\n1/5/26, 12:01 PM - Sam: hi\n".toByteArray()); z.closeEntry()
+            z.write("1/5/26, 12:00 PM - Alex: hello\n1/5/26, 12:01 PM - Sam: hi\n".toByteArray()); z.closeEntry()
         }
         val r = ZipImporter().parse(ImportInput("export.zip", bos.toByteArray()), utc)
         assertEquals(2, r.messages.size)
@@ -172,7 +172,7 @@ class ImportersTest {
     }
 
     @Test fun aZipWithTooManyEntriesIsStoppedWithAnErrorButKeepsWhatWasReadBefore() {
-        val chat = "1/5/26, 12:00 PM - Don: hello\n1/5/26, 12:01 PM - Sam: hi\n".toByteArray()
+        val chat = "1/5/26, 12:00 PM - Alex: hello\n1/5/26, 12:01 PM - Sam: hi\n".toByteArray()
         val zip = Fx.zipOf("_chat.txt" to chat, "a.jpg" to ByteArray(1), "b.jpg" to ByteArray(1), "c.jpg" to ByteArray(1))
         val r = ZipImporter(maxEntries = 3).parse(zip, utc)
         assertTrue(r.errors.any { it.message.contains("more than 3 entries") })
@@ -182,7 +182,7 @@ class ImportersTest {
     }
 
     @Test fun textThatExpandsPastTheSafetyLimitIsRefusedWithAnError() {
-        val line = "1/5/26, 12:00 PM - Don: hello\n".toByteArray()
+        val line = "1/5/26, 12:00 PM - Alex: hello\n".toByteArray()
         val zip = Fx.zipOf("_chat.txt" to line, "big.txt" to ByteArray(2 * 1_048_576) { 'a'.code.toByte() })
         val r = ZipImporter(maxBytes = 1L * 1_048_576).parse(zip, utc)
         assertTrue(r.errors.any { it.message.contains("1 MB safety limit") })

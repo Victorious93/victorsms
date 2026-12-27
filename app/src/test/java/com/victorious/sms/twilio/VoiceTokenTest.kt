@@ -17,14 +17,14 @@ class VoiceTokenTest {
     private fun part(t: String, i: Int) = JSONObject(String(Base64.getUrlDecoder().decode(t.split(".")[i])))
 
     @Test fun mintsValidSignedJwt() {
-        val t = VoiceToken.mint(ac, sk, secret, "don", "AP" + "2".repeat(32), "CR" + "3".repeat(32), nowS = 1000)
+        val t = VoiceToken.mint(ac, sk, secret, "alex", "AP" + "2".repeat(32), "CR" + "3".repeat(32), nowS = 1000)
         val parts = t.split(".")
         assertEquals(3, parts.size)
         assertEquals("twilio-fpa;v=1", part(t, 0).getString("cty"))
         val p = part(t, 1)
         assertEquals(sk, p.getString("iss")); assertEquals(ac, p.getString("sub")); assertEquals(4600L, p.getLong("exp"))
         val g = p.getJSONObject("grants")
-        assertEquals("don", g.getString("identity"))
+        assertEquals("alex", g.getString("identity"))
         assertEquals("AP" + "2".repeat(32), g.getJSONObject("voice").getJSONObject("outgoing").getString("application_sid"))
         assertEquals("CR" + "3".repeat(32), g.getJSONObject("voice").getString("push_credential_sid"))
         val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(secret.toByteArray(), "HmacSHA256")) }
@@ -34,9 +34,9 @@ class VoiceTokenTest {
     }
 
     @Test fun rejectsBadInput() {
-        assertTrue(runCatching { VoiceToken.mint("XX", sk, secret, "don", null, null) }.isFailure)
+        assertTrue(runCatching { VoiceToken.mint("XX", sk, secret, "alex", null, null) }.isFailure)
         assertTrue(runCatching { VoiceToken.mint(ac, sk, secret, "bad id!", null, null) }.isFailure)
-        assertTrue(runCatching { VoiceToken.mint(ac, sk, secret, "don", "nope", null) }.isFailure)
+        assertTrue(runCatching { VoiceToken.mint(ac, sk, secret, "alex", "nope", null) }.isFailure)
     }
 
     @Test fun planOnlyAllowsOwnedCallerId() {

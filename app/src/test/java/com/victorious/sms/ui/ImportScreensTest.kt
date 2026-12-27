@@ -89,12 +89,12 @@ class ImportScreensTest {
     }
 
     @Test fun theWizardRefusesToSaveUntilTheOwnerSaysWhichSenderIsThemThenSavesOnConfirm() {
-        PendingShare.uri = file("chat.csv", "2026-01-05 12:00:00,Sam,hello there", "2026-01-05 12:01:00,Don,hi Sam")
+        PendingShare.uri = file("chat.csv", "2026-01-05 12:00:00,Sam,hello there", "2026-01-05 12:01:00,Alex,hi Sam")
         rule.setContent { ImportWizardScreen(targetConversation = null, onOpenConversation = {}, onBack = {}) }
         awaitText("Which of these is you?")
         rule.onNodeWithText("Save conversation").assertIsNotEnabled()
         assertEquals("a preview wrote nothing", 0, ArchiveRuntime.get(ctx).archive.conversations().size)
-        rule.onNodeWithText("Don").performScrollTo().performClick()
+        rule.onNodeWithText("Alex").performScrollTo().performClick()
         awaitEnabled("Save conversation")
         rule.onNodeWithText("Save conversation").performScrollTo().performClick()
         awaitText("Saved a new conversation")
@@ -104,9 +104,9 @@ class ImportScreensTest {
 
     @Test fun updatingASavedConversationReportsWhatWasAddedAndDeletesNothing() {
         val h = ArchiveRuntime.get(ctx)
-        val first = ImportInput("first.csv", "Date,Sender,Body\n2026-01-05 12:00:00,Sam,one\n2026-01-05 12:01:00,Don,two\n2026-01-05 12:02:00,Sam,three\n".toByteArray())
-        val conv = h.engine.commit(ImportRequest(first, providerLabel = "TextNow", selfSenders = setOf("Don"), options = ParseOptions(zone = ZoneOffset.systemDefault()))).groups[0].conversation
-        PendingShare.uri = file("newer.csv", "2026-01-05 12:00:00,Sam,one", "2026-01-05 12:01:00,Don,two", "2026-01-05 12:02:00,Sam,three", "2026-01-05 12:03:00,Don,four", "2026-01-05 12:04:00,Sam,five")
+        val first = ImportInput("first.csv", "Date,Sender,Body\n2026-01-05 12:00:00,Sam,one\n2026-01-05 12:01:00,Alex,two\n2026-01-05 12:02:00,Sam,three\n".toByteArray())
+        val conv = h.engine.commit(ImportRequest(first, providerLabel = "TextNow", selfSenders = setOf("Alex"), options = ParseOptions(zone = ZoneOffset.systemDefault()))).groups[0].conversation
+        PendingShare.uri = file("newer.csv", "2026-01-05 12:00:00,Sam,one", "2026-01-05 12:01:00,Alex,two", "2026-01-05 12:02:00,Sam,three", "2026-01-05 12:03:00,Alex,four", "2026-01-05 12:04:00,Sam,five")
         rule.setContent { ImportWizardScreen(targetConversation = conv, onOpenConversation = {}, onBack = {}) }
         awaitEnabled("Add the new messages")
         rule.onNodeWithText("Add the new messages").performScrollTo().performClick()
@@ -116,8 +116,8 @@ class ImportScreensTest {
     }
 
     private fun seeded(): Long {
-        val first = ImportInput("first.csv", "Date,Sender,Body\n2026-01-05 12:00:00,Sam,one\n2026-01-05 12:01:00,Don,two\n".toByteArray())
-        return ArchiveRuntime.get(ctx).engine.commit(ImportRequest(first, providerLabel = "TextNow", selfSenders = setOf("Don"), options = ParseOptions(zone = ZoneOffset.systemDefault()))).groups[0].conversation
+        val first = ImportInput("first.csv", "Date,Sender,Body\n2026-01-05 12:00:00,Sam,one\n2026-01-05 12:01:00,Alex,two\n".toByteArray())
+        return ArchiveRuntime.get(ctx).engine.commit(ImportRequest(first, providerLabel = "TextNow", selfSenders = setOf("Alex"), options = ParseOptions(zone = ZoneOffset.systemDefault()))).groups[0].conversation
     }
 
     @Test fun theAssistantSwitchIsOffUntilTheOwnerTurnsItOnAndTheArchiveOpsFollowIt() {
