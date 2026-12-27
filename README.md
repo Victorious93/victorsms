@@ -113,3 +113,7 @@ The standard edition and this repository's own source files are Apache-2.0 — s
 Third-party: the QR scanner and encoder (zxing-android-embedded 4.3.0 and ZXing core) are Apache-2.0 and ship in both editions. SQLCipher for Android 4.21.0 (BSD-style, with OpenSSL under Apache-2.0 and SQLite in the public domain) encrypts the archive in both editions; its notice is in the manual. See [docs/EDITIONS.md](docs/EDITIONS.md).
 
 The voip edition binary, if distributed, is GPLv3 because it links Linphone — see [LICENSE-GPL-3.0](LICENSE-GPL-3.0) and [docs/EDITIONS.md](docs/EDITIONS.md). That is an engineering split, not legal advice.
+
+## Security checks
+
+`.github/workflows/security-scan.yml` scans for committed secrets (gitleaks, full git history) and known-vulnerable dependencies (osv-scanner, plus direct Gradle dependencies) on every pull request, on pushes to `main` and weekly. It is report-only: findings show as warnings and in the run summary, with secret values redacted, and never block a merge.
