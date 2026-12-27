@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added (bad-input tests for the LINE and Skype readers, 27 December 2026)
+
+- `LineSkypeBadInputTest` (9): LINE empty files give no messages; a message row before any date, and a quoted message that never closes, are errors by position and never messages; rows with no sender or no body are skipped, not invented; text that is not a chat gives one error per line. Skype non-JSON, truncated, wrong-shape, no-conversation, no-MessageList and two-conversation files are refused with one error; damaged messages are errors by position and the good one is kept.
+- Tests only, no behaviour change. **Not run locally** (no Kotlin toolchain or Maven Central access in this session); CI is the first run. Not tried on a phone.
+
 ### Changed (voice notes refuse secrets before the PC request, 26 December 2026)
 
 - A voice note is not sent to the PC when the text looks like a verification code, a password or payment details.
