@@ -279,6 +279,7 @@ internal fun meaningSearch(
 ): Pair<SearchPage, String?> {
     val search = ArchiveSearch(archive, if (related) SynonymIndex() else NoSemanticIndex)
     val keyword = search.search(query, filter, 50, mode)
+    com.victorious.comms.PcPromptFilter.searchBlock(query)?.let { return keyword to (it + " Showing keyword results.") }
     val client = PcEmbeddingClient(ctx)
     try {
         val (enabled, installed) = client.status()

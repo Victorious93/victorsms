@@ -73,6 +73,8 @@ Keep this section current: check off or remove items when they ship, and add new
 
 ## Changelog
 
+- 27 December 2026: Search by meaning does not send a secret-looking search to the PC, and leaves secret-looking saved messages out of that comparison. Not tried on a phone.
+
 - 27 December 2026: Character card JSON imports show a preview before saving, leave out instructions and links, and can be rolled back. Not tried on a phone.
 
 Running dated log. Newest at top. Add an entry every time a feature ships, new code lands, or a PR merges.

@@ -83,6 +83,18 @@ class SemanticRanker(
     fun rank(query: String, candidates: List<SemanticCandidate>, limit: Int, partial: Boolean = false): SemanticOutcome {
         val q = query.trim().take(EmbeddingLimits.MAX_QUERY_CHARS)
         if (q.isEmpty()) return SemanticOutcome.Unavailable("Type something to search for.")
+        PcPromptFilter.searchBlock(q)?.let { return SemanticOutcome.Unavailable(it) }
+        val safeCandidates = candidates.filter { !PcPromptFilter.secretMessage(it.body) }
+        return try {
+            rankSafe(q, safeCandidates, limit, partial)
+        } catch (e: EmbeddingException) {
+            SemanticOutcome.Unavailable(e.message ?: "Your PC could not make the search.")
+        } catch (e: Exception) {
+            SemanticOutcome.Unavailable("Your PC could not be reached for search by meaning.")
+        }
+    }
+
+    private fun rankSafe(q: String, candidates: List<SemanticCandidate>, limit: Int, partial: Boolean): SemanticOutcome {
         return try {
             val queryVector = embedBatch(listOf(q)).single()
             if (!Vectors.valid(queryVector)) return SemanticOutcome.Unavailable("Your PC returned an unusable result for the search words.")
