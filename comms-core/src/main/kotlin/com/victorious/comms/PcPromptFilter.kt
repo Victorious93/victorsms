@@ -50,4 +50,15 @@ object PcPromptFilter {
     /** Why [text] must not be spoken by the PC, or null when it may go. Phone numbers are left as they are, so the voice note says them. */
     fun voiceBlock(text: String): String? =
         if (text.split("\n").any { DraftFilter.check(it) != null } || DraftFilter.check(text) != null) VOICE_BLOCKED else null
+
+    const val SEARCH_BLOCKED =
+        "This search looks like a verification code, a password or payment details, so it was not sent to your PC."
+
+    /** Why search words [text] must not go to the PC, or null when they may go. */
+    fun searchBlock(text: String): String? =
+        if (text.split("\n").any { DraftFilter.check(it) != null } || DraftFilter.check(text) != null) SEARCH_BLOCKED else null
+
+    /** True when a saved message looks like a secret and must not be sent to the PC for search by meaning. */
+    fun secretMessage(text: String): Boolean =
+        text.split("\n").any { DraftFilter.check(it) != null } || DraftFilter.check(text) != null
 }
