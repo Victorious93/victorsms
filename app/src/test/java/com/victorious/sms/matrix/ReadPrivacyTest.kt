@@ -8,7 +8,7 @@ import org.junit.Test
 
 /** Read receipts and typing in Matrix chats (plain JVM; no homeserver). */
 class ReadPrivacyTest {
-    private val me = "@alex:example.org"
+    private val me = "@victor:example.org"
 
     @Test fun privateReceiptsUnlessTheOwnerSharesReadState() {
         assertEquals(ReadPrivacy.Receipt.PRIVATE, ReadPrivacy.receiptFor(false))
