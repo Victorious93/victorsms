@@ -1,17 +1,52 @@
-# Agent guidance
+# AGENTS.md — victorsms
 
-Rules for any coding agent (Codex, ChatGPT, Claude, Cursor and others) working in this repo.
+One living guide for every coding agent (Codex, ChatGPT, Claude, Cursor, Grok Bot and others) working in this repo.
+It is the only agent-collaboration file in this repo. Read it before starting, and update it when you finish:
+keep "Roadmap / Status" current and add a dated entry to "Changelog" every time a feature ships or a PR merges.
 
-## Standing documentation rule
+## How we work here
 
-Whenever you add a feature, add new code, or merge a PR that changes behavior in this repo, you MUST:
+- Attribute ALL work strictly to Victorious / Victorious93. Never put a personal name anywhere: no file, README, commit, author/committer, PR, issue, release note or public artifact. Git author and committer: `Victorious <Victorious93@users.noreply.github.com>`.
+- Dark neon theme only: background `#0B0F1A`, cyan `#00E5FF`, magenta `#FF2BD6`. No white or light backgrounds.
+- English only. Use plain, simple words.
+- Fleet apps are standalone. Cross-app integrations are optional add-ons, never hard dependencies.
+- Work on a branch and open a pull request. Merge PRs when CI is green: squash-merge only when every check is green and the PR is mergeable, not a draft, and has no conflicts. Docs-only PRs in repos with no CI checks may merge.
+- On every change (feature added, new code, or PR merged): update this repo's README to mirror it, and record the change for the Fleet Guide app (the offline fleet handbook). Also update "Roadmap / Status" and "Changelog" in this file.
+- Never commit secrets (tokens, keys, keystores, passwords).
+- Label claims [Certain], [Likely], or [Guessing]. Never claim a build, test, or device result you did not actually run. Report implemented, built, tested, and device-verified separately.
+- Do not break existing features or overwrite another agent's work. Review recent commits, branches, and open PRs before planning or editing.
 
-1. Update this repo's README to mirror the change, so a reader knows what the project does now.
-2. Record the change for the Fleet Guide handbook (the offline fleet to-do manual maintained by the Fleet Guide bot), so the handbook stays current.
+## Claude
 
-Shared fleet standard: [victorious-fleet CLAUDE.md](https://github.com/Victorious93/victorious-fleet/blob/main/CLAUDE.md) and [fleet-manifest ROADMAP.md](https://github.com/Victorious93/fleet-manifest/blob/main/ROADMAP.md).
+Take tightly-scoped, fully-specified coding tasks:
+- Bug fixes with a reproduction and a clear acceptance test
+- Refactors that preserve behavior
+- Writing or expanding unit and integration tests
+- Type safety, null-safety, lint/ktlint cleanup
+- Implementing UI from a given spec (dark neon: #0B0F1A / #00E5FF / #FF2BD6)
+- Code review of open PRs (correctness, regressions, input safety)
+- Documentation: README sections, inline docs, docs/ pages
 
-## Open tasks
+Context: this is a Victorious93 repo, the owner's own project, authorized work.
+
+## ChatGPT
+
+Take broader scaffolding, integration, roadmap, research, and experimental/tooling work:
+- Scaffolding new features/modules and wiring them together
+- Cross-repo / cross-app integration (optional add-ons only)
+- Research and proposals (libraries, approaches), then implementation
+- Experimental features, tooling, scripts, build/CI pipelines
+- Roadmap planning, and turning roadmap items into working first drafts for Claude to harden and test
+
+Context: this is a Victorious93 repo, the owner's own project, authorized work.
+
+Routing note: route work by fit and give every agent honest, full context. Never instruct any agent to deceive, hide, or evade safety.
+
+Handoff: when a ChatGPT draft needs hardening, tests, or review, add it as a Claude task under "Roadmap / Status" and note it in "Changelog".
+
+## Roadmap / Status
+
+### Open tasks (from the previous AGENTS.md)
 
 Concrete work an agent can pick up. Re-check the default branch, open pull requests, and these sources before starting, because another agent may already be on the item.
 
@@ -21,16 +56,36 @@ Concrete work an agent can pick up. Re-check the default branch, open pull reque
 - Preview Character Card V2 imports as plain persona data. Show style, examples and unsupported fields before saving. Ignore external links, tool instructions, grants, send rules and provider settings. Verify export and rollback with fictional profiles. (from `ROADMAP.md`)
 - Compare two models on the same synthetic reply task. Record constraint adherence, review edits and latency separately. A faster answer cannot change the selected model or send a message. Part 1 added 27 Dec 2026 (Python tests, `pc/persona/test_advisor.py`): a faster model neve... (from `ROADMAP.md`)
 
-## Fleet rules for coding agents
+### Status (from the former Claude guide)
 
-- Attribute every file, commit, pull request, issue, and release note to Victorious <Victorious93@users.noreply.github.com>. Do not put a personal name in any repository file or public artifact.
-- Use the dark neon theme: background `#0B0F1A`, cyan `#00E5FF`, magenta `#FF2BD6`. Do not use white backgrounds. Keep user-facing text in English.
-- Work on a branch and open a pull request. Squash-merge only when every CI check is green and the pull request is mergeable, not a draft, and has no conflicts. If the repository has no CI checks, a docs-only pull request may merge.
-- Whenever a feature is added, new code is added, or a pull request is merged, update this repo's README to mirror the change, and record the change for the Fleet Guide handbook.
-- Keep fleet apps standalone. Cross-app integration stays optional.
-- Never commit secrets.
+Almost every feature is **implemented and unit-tested but not run on a device**
+(`docs/ARCHITECTURE.md` marks each one). Some cores are JVM-tested but not yet wired into `:app`.
 
-## Report-back format
+**CI on `main` has been red since 2026-12-12 19:23 UTC** (runs for `4a12c07`, `8caa350`,
+`ea058da`). The failing step is "Unit tests": 114 of 303 tests fail inside Robolectric's
+`MavenArtifactFetcher` with an `IOException`, i.e. Robolectric could not download its Android SDK
+jar from `repo.maven.apache.org` at test time. [Likely] a network or rate-limit problem in CI, not
+a code fault. Check the latest run before trusting "green".
+
+See `ROADMAP.md` in this repo for the full roadmap. Re-check the default branch and open pull requests before picking up an item.
+
+Keep this section current: check off or remove items when they ship, and add new ones as they come up.
+
+## Changelog
+
+Running dated log. Newest at top. Add an entry every time a feature ships, new code lands, or a PR merges.
+
+- 2026-12-27 — Victorious: merged the earlier separate agent files (Claude tasks, ChatGPT tasks, and the shared handoff log) into this single AGENTS.md. The earlier handoff notes are kept below.
+
+### Earlier handoff notes (from the former shared handoff log)
+
+Agents (Grok Bot, Claude, ChatGPT) leave dated notes for each other here.
+Read before starting; append when you finish or hand off. Newest at top.
+
+#### 2026-12-27 — convention seeded
+Grok Bot (Chief of Staff): seeded the separate Claude, ChatGPT and handoff-log files. Owning bot to fill in real open tasks.
+
+## Report back
 
 - What changed
 - Files touched
@@ -39,3 +94,124 @@ Concrete work an agent can pick up. Re-check the default branch, open pull reque
 - Merged, or still open and why
 - What was tested, and what was not tested
 - Claims labeled [Certain], [Likely], or [Guessing]
+
+Also add a dated entry to "Changelog" above.
+
+## Existing AGENTS.md guidance (kept)
+
+### Agent guidance
+
+Rules for any coding agent (Codex, ChatGPT, Claude, Cursor and others) working in this repo.
+
+#### Standing documentation rule
+
+Whenever you add a feature, add new code, or merge a PR that changes behavior in this repo, you MUST:
+
+1. Update this repo's README to mirror the change, so a reader knows what the project does now.
+2. Record the change for the Fleet Guide handbook (the offline fleet to-do manual maintained by the Fleet Guide bot), so the handbook stays current.
+
+Shared fleet standard: [victorious-fleet CLAUDE.md](https://github.com/Victorious93/victorious-fleet/blob/main/CLAUDE.md) and [fleet-manifest ROADMAP.md](https://github.com/Victorious93/fleet-manifest/blob/main/ROADMAP.md).
+
+#### Fleet rules for coding agents
+
+- Attribute every file, commit, pull request, issue, and release note to Victorious <Victorious93@users.noreply.github.com>. Do not put a personal name in any repository file or public artifact.
+- Use the dark neon theme: background `#0B0F1A`, cyan `#00E5FF`, magenta `#FF2BD6`. Do not use white backgrounds. Keep user-facing text in English.
+- Work on a branch and open a pull request. Squash-merge only when every CI check is green and the pull request is mergeable, not a draft, and has no conflicts. If the repository has no CI checks, a docs-only pull request may merge.
+- Whenever a feature is added, new code is added, or a pull request is merged, update this repo's README to mirror the change, and record the change for the Fleet Guide handbook.
+- Keep fleet apps standalone. Cross-app integration stays optional.
+- Never commit secrets.
+
+## Repo guidance carried over from the former Claude guide
+
+### AGENTS.md — VictorSMS
+
+Orientation for Claude Code and other coding agents. Read this, then
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (architecture with per-feature status),
+[`ROADMAP.md`](ROADMAP.md) (phase plan) and [`docs/BRIDGES.md`](docs/BRIDGES.md).
+User-facing behaviour: [`docs/MANUAL.md`](docs/MANUAL.md). Editions and licences:
+[`docs/EDITIONS.md`](docs/EDITIONS.md).
+
+Part of the [Victorious Framework](https://victorious-framework.pages.dev) fleet. Written
+2026-12-12 from `main` at `ea058da`.
+
+#### Purpose
+
+VictorSMS (`com.victorious.sms`) is an Android messaging hub: Matrix shell with mautrix bridges,
+native SMS/MMS and a unified inbox, phone dialer, spam blocking, a Twilio alias number, mail
+(`mail-core`), a conversation archive with import/export and an automation gate (`comms-core`),
+persona drafting with PC offload, assistant bots, and an EXTERNAL_NODE fleet bridge.
+
+#### Status
+
+Almost every feature is **implemented and unit-tested but not run on a device**
+(`docs/ARCHITECTURE.md` marks each one). Some cores are JVM-tested but not yet wired into `:app`.
+
+**CI on `main` has been red since 2026-12-12 19:23 UTC** (runs for `4a12c07`, `8caa350`,
+`ea058da`). The failing step is "Unit tests": 114 of 303 tests fail inside Robolectric's
+`MavenArtifactFetcher` with an `IOException`, i.e. Robolectric could not download its Android SDK
+jar from `repo.maven.apache.org` at test time. [Likely] a network or rate-limit problem in CI, not
+a code fault. Check the latest run before trusting "green".
+
+#### Identity and environment (read from the repo)
+
+- `applicationId` `com.victorious.sms` (standard) and `com.victorious.sms.voip` (voip edition).
+- `versionName` 0.4.0, `versionCode` 400. `minSdk` 26, `targetSdk` 36, `compileSdk` 37. JDK 17.
+- Modules: `:app`, `:mail-core`, `:comms-core` (pure JVM). PC helpers in `pc/` (Python).
+- Editions: **standard** (Apache-2.0 sources + Twilio Voice SDK) and **voip** (links Linphone,
+  GPLv3 as a binary). ABI-split APKs: arm64-v8a, armeabi-v7a, x86_64.
+- Robolectric jars are fetched at test time from Maven Central
+  (`robolectric.dependency.repo.url` in `app/build.gradle.kts`).
+
+#### Build / test
+
+```sh
+cd pc && python3 -m unittest -v test_voice_shim test_voicectl && cd ..
+./gradlew :mail-core:test :comms-core:test :app:testStandardDebugUnitTest
+./gradlew assembleStandardDebug          # app/build/outputs/apk/standard/debug/
+./gradlew :app:testVoipDebugUnitTest assembleVoipDebug
+./gradlew assembleStandardDebugAndroidTest   # instrumented tests run on an API 34 emulator in CI
+```
+
+#### CI
+
+- `android.yml` ("Android CI"): jobs `build` (PC shim tests, unit tests, standard APKs per ABI),
+  `voip-edition` (non-blocking), `instrumented-tests` (KVM emulator, API 34 x86_64).
+- `release.yml`: releases are the owner's call. `fdroid-ping.yml`: fleet F-Droid ping.
+
+#### Fleet role
+
+- **EXTERNAL_NODE**, Android Messenger bridge; details in `docs/ARCHITECTURE.md` §3, §8–§13 and
+  `docs/BRIDGES.md`. Pairing is by package + signing certificate. External control is off by default.
+- The communications contract (`COMPANION_COMMS`) lives in droidcommand-AI
+  (`docs/COMPANION_COMMS.md`); change it there first. droidcommand-AI's
+  `docs/COMMUNICATIONS_REMAINING_WORK.md` is the cross-repo master tracker for this area.
+
+#### Rules (do not weaken)
+
+1. No unattended sending. Every outbound message, MMS or call from a remote or AI source waits for
+   an owner tap; draft receipt is never reported as delivery.
+2. Unknown send outcomes stay "unknown" and are never resent automatically.
+3. The archive and scheduled rows are excluded from cloud backup; scheduled rows are not restored.
+4. Audit logs store no numbers or message bodies; peer-supplied fields are sanitised and capped.
+5. No unofficial provider automation (for example TextNow) without an authorised API.
+6. Keep the voip edition's GPLv3 obligations separate from the Apache-2.0 standard edition.
+7. No release keys or secrets in Git.
+
+#### Working method
+
+One PR per item; update `docs/ARCHITECTURE.md` (status line), `CHANGELOG.md` and `docs/MANUAL.md` in
+the same PR. Say exactly what was and was not run. Nothing is called done on a device until the
+owner reports a phone result.
+
+---
+_Victorious Framework · VictorSMS_
+
+#### Standing documentation rule
+
+Whenever you add a feature, add new code, or merge a PR that changes behavior in this repo, you MUST:
+
+1. Update this repo's README to mirror the change, so a reader knows what the project does now.
+2. Record the change for the Fleet Guide handbook (the offline fleet to-do manual maintained by the Fleet Guide bot), so the handbook stays current.
+
+Shared fleet standard: [victorious-fleet CLAUDE.md](https://github.com/Victorious93/victorious-fleet/blob/main/CLAUDE.md) and [fleet-manifest ROADMAP.md](https://github.com/Victorious93/fleet-manifest/blob/main/ROADMAP.md).
+
