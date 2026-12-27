@@ -21,6 +21,10 @@
 - The saved persona is not changed. If every persona line is left out, a short placeholder is sent instead.
 - PersonaPromptFilterTest (4). Not tried on a phone.
 
+### Added (bad-input tests for the SMS Backup XML reader, 26 December 2026)
+
+- `SmsBackupXmlBadInputTest` (7): truncated, empty and non-XML files give one error and no messages; a DOCTYPE is refused; an sms without a date or body, or with an unreadable date, is an error by position and the rest is kept; unreadable or unknown types and MMS without a date or with an unsupported box are skipped and counted; sniffing needs the `<smses` root.
+- Tests only, no behaviour change. Run with the Kotlin 2.2.20 compiler and JUnit 4.13.2 outside Gradle (Maven Central was unreachable); not run in CI yet and not tried on a phone.
 
 ### Changed (summarizer and Translate check secrets before contacting the PC, 26 December 2026)
 
