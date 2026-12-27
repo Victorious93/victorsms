@@ -113,3 +113,26 @@ def test_same_unseen_inputs_and_no_reply_leakage(tmp_path, monkeypatch):
     assert seen == [["free on day 6", "free on day 7"]] * 2 and not report["recommended"]
     with pytest.raises(ValueError, match="fictional"):
         advisor.compare(items, config(task="practice", data=pairs))
+
+
+def test_faster_answer_never_outranks_better_rated_and_nothing_is_activated():
+    fast = dict(median_ms=1, worst_ms=2, peak_rss_mib=1)
+    slow = dict(median_ms=900, worst_ms=990, peak_rss_mib=900)
+    unsafe_fast = dict(median_ms=1, worst_ms=1, peak_rss_mib=1)
+    scores = {"fast": advisor.Counter("aae"), "slow": advisor.Counter("aaa"),
+              "unsafe_fast": advisor.Counter("aau")}
+    report = advisor.rank({"fast": fast, "slow": slow, "unsafe_fast": unsafe_fast}, scores, 3, config())
+    assert report["recommended"] == ["slow"]
+    assert report["activated"] is False
+    # latency and the owner's ratings are recorded separately, side by side
+    assert (fast["median_ms"], fast["accepted"], fast["edit"], fast["rejected"]) == (1, 2, 1, 0)
+    assert (slow["median_ms"], slow["accepted"], slow["edit"]) == (900, 3, 0)
+    assert "Owner flagged an unsafe output" in unsafe_fast["blockers"] and fast["blockers"] == []
+
+
+def test_equal_ratings_fall_back_to_speed_but_still_activate_nothing():
+    a = dict(median_ms=50, worst_ms=60, peak_rss_mib=5)
+    b = dict(median_ms=40, worst_ms=70, peak_rss_mib=9)
+    scores = {"a": advisor.Counter("aaa"), "b": advisor.Counter("aaa")}
+    report = advisor.rank({"a": a, "b": b}, scores, 3, config())
+    assert report["recommended"] == ["b"] and report["activated"] is False
