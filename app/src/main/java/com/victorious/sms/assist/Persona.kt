@@ -72,7 +72,37 @@ class PersonaStore(private val context: Context) {
         return added.length
     }
 
+    private val previousFile = File(context.filesDir, "persona.prev")
+
+    /** Reads a picked file as text, without saving it. Used to preview a character card before saving. */
+    fun readPicked(uri: Uri): String {
+        val name = displayName(uri).lowercase()
+        if (name.endsWith(".zip")) return ""
+        return context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8).take(max) }.orEmpty()
+    }
+
+    /** Appends reviewed character-card text. Keeps the persona from before this save so it can be rolled back. */
+    fun saveCardText(cardText: String): Int {
+        val before = text()
+        pf.writeText(previousFile, AtRest.Purpose.PERSONA, before)
+        val added = (before + "\n\n" + cardText).takeLast(max)
+        pf.writeText(file, AtRest.Purpose.PERSONA, added)
+        return added.length
+    }
+
+    fun canRollbackCard(): Boolean = previousFile.exists()
+
+    /** Puts back the persona from before the last character-card save. */
+    fun rollbackCard(): Int {
+        check(previousFile.exists()) { "Nothing to roll back." }
+        val before = pf.readText(previousFile, AtRest.Purpose.PERSONA).orEmpty()
+        pf.writeText(file, AtRest.Purpose.PERSONA, before)
+        previousFile.delete()
+        return before.length
+    }
+
     /** Saves the current active persona under [name], overwriting any prior save with that label. */
+
     fun saveAs(name: String) {
         val label = validateName(name)
         val content = text()
