@@ -66,10 +66,18 @@ fun AssistantSettingsScreen(onBack: () -> Unit) {
     var own by remember { mutableStateOf(VoiceOwnership.OWN) }
     var from by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
+    var cardPreview by remember { mutableStateOf<com.victorious.comms.CharacterCard.Preview?>(null) }
+    var canRollback by remember { mutableStateOf(persona.canRollbackCard()) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
-            info = runCatching { withContext(Dispatchers.IO) { persona.import(uri) } }.fold({ "Imported $it characters." }, { "Import failed: ${it.javaClass.simpleName}" })
-            personaLen = persona.text().length
+            val picked = runCatching { withContext(Dispatchers.IO) { persona.readPicked(uri) } }.getOrDefault("")
+            val card = com.victorious.comms.CharacterCard.preview(picked)
+            if (card != null) {
+                cardPreview = card
+            } else {
+                info = runCatching { withContext(Dispatchers.IO) { persona.import(uri) } }.fold({ "Imported $it characters." }, { "Import failed: ${it.javaClass.simpleName}" })
+                personaLen = persona.text().length
+            }
         }
     }
     ScreenColumn {
@@ -128,11 +136,48 @@ fun AssistantSettingsScreen(onBack: () -> Unit) {
 
         PcNodeCard(s)
 
+        cardPreview?.let { card ->
+            AlertDialog(
+                onDismissRequest = { cardPreview = null },
+                title = { Text("Preview character card") },
+                text = {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        Text("This will be added to your persona:", fontSize = 12.sp)
+                        Text(card.personaText, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                        if (card.ignoredFields.isNotEmpty()) {
+                            Text("Left out: " + card.ignoredFields.joinToString(", "), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                        }
+                        if (card.linksRemoved > 0) {
+                            Text("Web links removed: " + card.linksRemoved, fontSize = 12.sp)
+                        }
+                        Text("Nothing is saved until you tap Save.", fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val text = card.personaText
+                        cardPreview = null
+                        scope.launch {
+                            info = runCatching { withContext(Dispatchers.IO) { persona.saveCardText(text) } }
+                                .fold({ "Character card saved. You can roll it back." }, { "Save failed: ${it.javaClass.simpleName}" })
+                            personaLen = persona.text().length
+                            canRollback = persona.canRollbackCard()
+                        }
+                    }) { Text("Save", color = Cyan) }
+                },
+                dismissButton = { TextButton(onClick = { cardPreview = null }) { Text("Cancel", color = Magenta) } },
+            )
+        }
         Text("Persona", color = Cyan, fontWeight = FontWeight.SemiBold)
         Text("$personaLen characters imported (persona.md, .txt, .json/.csv chat exports, or a .zip of them).", color = onBg, fontSize = 12.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { picker.launch(arrayOf("text/*", "application/zip", "application/json", "application/octet-stream")) }) { Text("Import") }
             TextButton(onClick = { persona.clear(); personaLen = 0 }) { Text("Clear", color = Magenta) }
+            if (canRollback) TextButton(onClick = {
+                info = runCatching { persona.rollbackCard() }.fold({ "Rolled back the last character card." }, { "Rollback failed." })
+                personaLen = persona.text().length
+                canRollback = persona.canRollbackCard()
+            }) { Text("Roll back card", color = Cyan) }
         }
         var example by remember { mutableStateOf("") }
         var feedback by remember { mutableStateOf("") }

@@ -948,3 +948,8 @@ When Local-only mode is on, VictorSMS also does not ask your PC who is calling. 
 ## Voice notes and secrets
 
 If the draft looks like a verification code, a password or payment details, VictorSMS does not send it to your PC to make a voice note. You see that it was not sent. Ordinary drafts, including ones with a phone number, are still spoken as written.
+
+
+## Preview a character card before saving
+
+In Assistant & persona, Import a Character Card JSON file. VictorSMS shows the style and examples it would add, and names the fields it leaves out, such as instructions and extensions. Web links are removed. Tap Save to add it, or Cancel to leave your persona as it is. After a save, Roll back card puts back the persona from before that card.
