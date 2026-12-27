@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added (character card preview, 27 December 2026)
+
+- A Character Card V2 or flat card import shows a preview of the style and examples before saving.
+- Instructions, extensions and web links are left out. Cancel saves nothing. Roll back card restores the persona from before the last card save.
+- CharacterCardTest (3). Not tried on a phone.
+
+
 ### Added (model-comparison ranking tests, 27 December 2026)
 
 - `pc/persona/test_advisor.py` (+2 cases): a faster model never outranks a better-rated one; an unsafe flag blocks a model whatever its speed; latency and the owner's ratings stay separate fields; a recommendation never activates anything. Tests only, no behaviour change. Run locally: 12 pass, 2 existing tests that need optional model libraries fail here with `ModuleNotFoundError` (same 2 failed before this change). Not run in CI (no workflow runs `pc/persona`), not on a phone.
