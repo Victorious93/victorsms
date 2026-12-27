@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed (search by meaning refuses secret-looking searches, 27 December 2026)
+
+- A search that looks like a verification code, a password or payment details is not sent to the PC. Keyword results stay.
+- Saved messages that look like secrets are not sent to the PC for comparison by meaning.
+- SemanticSecretFilterTest (3). Not tried on a phone.
+
+
 ### Added (character card preview, 27 December 2026)
 
 - A Character Card V2 or flat card import shows a preview of the style and examples before saving.

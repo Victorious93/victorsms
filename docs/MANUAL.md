@@ -953,3 +953,8 @@ If the draft looks like a verification code, a password or payment details, Vict
 ## Preview a character card before saving
 
 In Assistant & persona, Import a Character Card JSON file. VictorSMS shows the style and examples it would add, and names the fields it leaves out, such as instructions and extensions. Web links are removed. Tap Save to add it, or Cancel to leave your persona as it is. After a save, Roll back card puts back the persona from before that card.
+
+
+## Search by meaning and secrets
+
+If your search words look like a verification code, a password or payment details, VictorSMS does not send them to your PC. Keyword results on this phone still show. Saved messages that look like secrets are not sent to the PC for search by meaning.

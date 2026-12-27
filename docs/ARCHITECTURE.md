@@ -1184,3 +1184,10 @@ Status: built. Not run locally because the shared box was overloaded; verificati
 - Cancel leaves the persona unchanged. Save appends the preview text and keeps the persona from before that save. **Roll back card** restores it.
 - Other JSON, text and zip imports work as before. A card inside a zip is still imported as raw text. PNG character cards are not read. There is no export back to the character-card format.
 - Tests: `CharacterCardTest` (3). Local comms-core tests passed. The app screen was not compiled locally. Not tried on a phone.
+
+
+### Search by meaning checks secrets before the PC request (27 December 2026)
+
+- If the search words look like a verification code, a password or payment details, search by meaning does not contact the PC. Keyword results on this phone stay, and the note says the search was not sent.
+- Saved messages that look like those secrets are left out of the texts sent to the PC for comparison. They can still appear in keyword results.
+- Tests: SemanticSecretFilterTest (3). Not tried on a phone.

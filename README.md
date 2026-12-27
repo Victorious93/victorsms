@@ -76,6 +76,7 @@ No screenshots have been captured yet. Real ones will be added after testing on 
 > **Merged after `v0.4.0` (in `main`, not in the release APKs).** All of this is host-tested only (JVM and Robolectric); none of it has run on a phone or against the real droidcommand-AI.
 >
 > - **On-device multi-persona library** with a safe switch (stored personas are kept when you autosave before switching).
+> - **Search by meaning and secrets** (27 December 2026): a secret-looking search is not sent to the PC, and secret-looking saved messages are left out of that comparison. Not tried on a phone.
 > - **Character card preview** (27 December 2026): a Character Card JSON import shows style and examples before saving, leaves out instructions, extensions and web links, and can be rolled back. Not tried on a phone.
 > - **Fleet bridge ops** over `EXTERNAL_NODE` (External control stays off by default): `sms.list_threads` and `sms.read_thread`, one exact shared conversation preview without listing the archive, and `persona.list` / `persona.switch`. `persona.switch` needs its own **Switch persona** grant, separate from Read-only. Refused bridge callers are logged (rate-limited).
 > - **Fixes:** the SIM that receives a message is now used and recorded (MMS download on a dual-SIM phone); an email whose character set Java does not know no longer blocks its folder from syncing; a refused email recipient is now shown as Rejected, not "may have been delivered"; discarded messages leave the Outbox; IMAP sync no longer skips older mail in a large mailbox.
