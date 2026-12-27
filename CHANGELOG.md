@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added (model-comparison ranking tests, 27 December 2026)
+
+- `pc/persona/test_advisor.py` (+2 cases): a faster model never outranks a better-rated one; an unsafe flag blocks a model whatever its speed; latency and the owner's ratings stay separate fields; a recommendation never activates anything. Tests only, no behaviour change. Run locally: 12 pass, 2 existing tests that need optional model libraries fail here with `ModuleNotFoundError` (same 2 failed before this change). Not run in CI (no workflow runs `pc/persona`), not on a phone.
+
 ### Added (Night School dataset tests: revoked examples and the holdout, 27 December 2026)
 
 - `pc/persona/test_school.py` (+8 cases): a revoked example removed from the file is absent from train and exam; an unapproved row stops the run by line number instead of being skipped; a conversation cannot sit in both train and exam even with different case or spacing; one conversation may repeat inside its own split; text repeated across splits is refused after whitespace and case are normalised.
