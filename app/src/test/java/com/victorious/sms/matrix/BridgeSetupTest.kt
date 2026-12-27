@@ -10,12 +10,12 @@ import org.junit.Test
 
 /** Guided bridge setup helpers (plain JVM). No homeserver, bridge or network is used. */
 class BridgeSetupTest {
-    private val me = "@don:example.org"
+    private val me = "@alex:example.org"
 
     @Test fun defaultBotsLiveOnTheOwnersServer() {
         assertEquals("example.org", BridgeSetup.serverName(me))
         assertEquals("@whatsappbot:example.org", BridgeSetup.defaultBotId(BridgeKind.WHATSAPP, me))
-        assertEquals("@signalbot:matrix.example.org:8448", BridgeSetup.defaultBotId(BridgeKind.SIGNAL, "@don:matrix.example.org:8448"))
+        assertEquals("@signalbot:matrix.example.org:8448", BridgeSetup.defaultBotId(BridgeKind.SIGNAL, "@alex:matrix.example.org:8448"))
         assertNull(BridgeSetup.defaultBotId(BridgeKind.TELEGRAM, "not an id"))
         BridgeKind.entries.forEach { kind ->
             val bot = BridgeSetup.defaultBotId(kind, me)!!

@@ -6,7 +6,7 @@ import org.junit.Test
 
 /** When a Matrix chat alerts (plain JVM; no homeserver, no notification posted). */
 class MatrixAlertRulesTest {
-    private val acc = "@don:example.org"
+    private val acc = "@alex:example.org"
     private fun room(id: String, unread: Int, name: String = id) = RoomUnread(acc, id, name, unread)
 
     @Test fun theFirstLookOnlyRecordsTheBacklog() {

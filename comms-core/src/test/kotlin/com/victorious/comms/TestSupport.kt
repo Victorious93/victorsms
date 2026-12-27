@@ -109,12 +109,12 @@ object Fx {
             val body = "\"" + m.text.replace("\"", "\"\"") + "\""
             val date = fmt.format(Instant.ofEpochMilli(m.tsMs))
             if (withDirection) sb.append("$date,${if (m.out) "sent" else "received"},$body,+1 555 010 0101\n")
-            else sb.append("$date,${if (m.out) "Don" else "Sam"},$body\n")
+            else sb.append("$date,${if (m.out) "Alex" else "Sam"},$body\n")
         }
         return ImportInput(name, sb.toString().toByteArray())
     }
 
-    fun whatsApp(msgs: List<M>, zone: ZoneId = ZoneOffset.UTC, self: String = "Don", other: String = "Sam", name: String = "WhatsApp Chat with Sam.txt"): ImportInput {
+    fun whatsApp(msgs: List<M>, zone: ZoneId = ZoneOffset.UTC, self: String = "Alex", other: String = "Sam", name: String = "WhatsApp Chat with Sam.txt"): ImportInput {
         val fmt = DateTimeFormatter.ofPattern("M/d/yy, h:mm a - ", Locale.US).withZone(zone)
         val sb = StringBuilder("1/5/26, 11:59 AM - Messages and calls are end-to-end encrypted. No one outside of this chat can read them.\n")
         for (m in msgs) sb.append(fmt.format(Instant.ofEpochMilli(m.tsMs))).append(if (m.out) self else other).append(": ").append(m.text).append("\n")

@@ -30,7 +30,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 object VoiceCalling {
     private const val TAG = "VoiceCalling"
-    const val IDENTITY = "don"
+    const val IDENTITY = "alex"
     const val EXTRA_CALLER_ID = "com.victorious.sms.voice.CALLER_ID"
     const val EXTRA_CALL_SID = "com.victorious.sms.voice.CALL_SID"
 

@@ -16,7 +16,7 @@ class T(unittest.TestCase):
         self.assertIn("<Hangup/>", v.outbound_twiml({"CallerId": "+15551230001", "To": "+15559990000"}, []))
 
     def test_incoming(self):
-        self.assertIn("<Client>don</Client>", v.incoming_twiml({"To": "+15551230001"}, OWNED))
+        self.assertIn("<Client>alex</Client>", v.incoming_twiml({"To": "+15551230001"}, OWNED))
         self.assertIn("<Hangup/>", v.incoming_twiml({"To": "+15550000000"}, OWNED))
 
     def test_formatted_owned_number_is_emitted_canonically(self):
@@ -93,7 +93,7 @@ class Http(unittest.TestCase):
 
     def test_signed_incoming_rings_the_app(self):
         st, x = self.post("/incoming", {"To": "+15551230001"})
-        self.assertEqual((st, "<Client>don</Client>" in x), (200, True))
+        self.assertEqual((st, "<Client>alex</Client>" in x), (200, True))
 
     def test_missing_or_wrong_signature_is_403_and_nothing_dialled(self):
         p = {"CallerId": "+15551230001", "To": "+15559990000"}
@@ -144,7 +144,7 @@ class Http(unittest.TestCase):
         self.assertEqual(st, 200)
         self.assertEqual(x, '<Response><Dial callerId="+15551230001"><Number>+15559990000</Number></Dial></Response>')
         st, x = self.post("/incoming", {"To": "+1 (555) 123-0001"})
-        self.assertEqual((st, "<Client>don</Client>" in x), (200, True))
+        self.assertEqual((st, "<Client>alex</Client>" in x), (200, True))
 
     def test_too_long_dialled_number_is_refused_even_when_signed(self):
         st, x = self.post("/voice", {"CallerId": "+15551230001", "To": "+155599900001234567"})

@@ -85,7 +85,7 @@ Python 3 standard library only. Twilio calls these endpoints; the phone does not
 | Endpoint | Used as | Returns |
 |---|---|---|
 | `POST /voice` | TwiML App Voice URL | `<Dial callerId=CallerId><Number>To</Number></Dial>` only if `CallerId` is one of your Twilio numbers (fetched live, cached 60 s); otherwise a spoken refusal + hangup |
-| `POST /incoming` | Voice URL of an owned alias | `<Dial><Client>don</Client></Dial>` if `To` is owned |
+| `POST /incoming` | Voice URL of an owned alias | `<Dial><Client>alex</Client></Dial>` if `To` is owned |
 
 Requests without a valid `X-Twilio-Signature` get 403. Request bodies are never logged.
 

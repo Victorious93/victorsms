@@ -27,15 +27,15 @@ class VoicectlConsentGate(unittest.TestCase):
         return rc, out.getvalue()
 
     def test_own_voice_is_registered_with_consent_record(self):
-        rc, out = self.add("--id", "don", "--own")
+        rc, out = self.add("--id", "alex", "--own")
         self.assertEqual(rc, 0)
-        self.assertIn("registered don", out)
-        c = json.loads((self.data / "don" / "consent.json").read_text())
+        self.assertIn("registered alex", out)
+        c = json.loads((self.data / "alex" / "consent.json").read_text())
         self.assertIs(c["consent"], True)
         self.assertEqual(c["ownership"], "own")
         self.assertEqual(c["consent_from"], "")
         self.assertTrue(c["recorded_at"])
-        self.assertEqual((self.data / "don" / "reference.wav").read_bytes(), b"RIFFdata")
+        self.assertEqual((self.data / "alex" / "reference.wav").read_bytes(), b"RIFFdata")
 
     def test_consented_voice_records_who_and_how(self):
         self.add("--id", "mom", "--consent-from", " Mom ", "--consent-note", " Verbal ")
@@ -45,8 +45,8 @@ class VoicectlConsentGate(unittest.TestCase):
     def test_anything_but_exact_yes_registers_nothing(self):
         for answer in ("yes", "no", "", "Y"):
             with self.subTest(answer=answer), self.assertRaises(SystemExit):
-                self.add("--id", "don", "--own", answer=answer)
-            self.assertFalse((self.data / "don").exists())
+                self.add("--id", "alex", "--own", answer=answer)
+            self.assertFalse((self.data / "alex").exists())
 
     def test_consent_from_needs_a_note_and_a_name(self):
         for args in (["--consent-from", "Mom"], ["--consent-from", "Mom", "--consent-note", "  "],
@@ -71,8 +71,8 @@ class VoicectlConsentGate(unittest.TestCase):
     def test_missing_wav_is_refused(self):
         self.wav.unlink()
         with self.assertRaises(SystemExit):
-            self.add("--id", "don", "--own")
-        self.assertFalse((self.data / "don").exists())
+            self.add("--id", "alex", "--own")
+        self.assertFalse((self.data / "alex").exists())
 
     def test_declaration_prompt_is_not_asked_when_inputs_are_invalid(self):
         with mock.patch("builtins.input") as asked, self.assertRaises(SystemExit):
@@ -80,16 +80,16 @@ class VoicectlConsentGate(unittest.TestCase):
         asked.assert_not_called()
 
     def test_list_and_remove(self):
-        self.add("--id", "don", "--own")
+        self.add("--id", "alex", "--own")
         self.add("--id", "mom", "--consent-from", "Mom", "--consent-note", "Verbal")
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.assertEqual(voicectl.main(["list"]), 0)
         lines = out.getvalue().splitlines()
-        self.assertEqual(lines, ["don own ", "mom consented Mom"])
+        self.assertEqual(lines, ["alex own ", "mom consented Mom"])
         self.assertEqual(voicectl.main(["remove", "--id", "mom"]), 0)
         self.assertFalse((self.data / "mom").exists())
-        self.assertTrue((self.data / "don").exists())
+        self.assertTrue((self.data / "alex").exists())
 
     def test_remove_cannot_escape_the_voices_directory(self):
         with self.assertRaises(SystemExit):

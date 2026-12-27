@@ -42,7 +42,7 @@ object BridgeSetup {
     private val MXID = Regex("^@[a-z0-9._=\\-/+]{1,255}:[A-Za-z0-9.\\-]{1,253}(:[0-9]{1,5})?$")
     private val ROOM_ID = Regex("^![^:\\s]{1,255}:[A-Za-z0-9.\\-]{1,253}(:[0-9]{1,5})?$")
 
-    /** The server name part of a Matrix user id ("example.org" from "@don:example.org"), or null. */
+    /** The server name part of a Matrix user id ("example.org" from "@alex:example.org"), or null. */
     fun serverName(userId: String): String? = userId.takeIf { MXID.matches(it) }?.substringAfter(':')
 
     /** The default bot id on the owner's own server, e.g. "@whatsappbot:example.org". */

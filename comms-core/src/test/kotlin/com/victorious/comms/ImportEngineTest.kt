@@ -195,10 +195,10 @@ class ImportEngineTest {
         val file = Fx.csv(msgs, withDirection = false)
         val blocked = e.preview(req(file))
         assertFalse(blocked.canCommit)
-        assertEquals(setOf("Don", "Sam"), blocked.unresolvedSenders.toSet())
+        assertEquals(setOf("Alex", "Sam"), blocked.unresolvedSenders.toSet())
         try { e.commit(req(file)); fail("must not guess who the owner is") } catch (_: IllegalStateException) { }
         assertEquals("nothing was written", 0, a.conversations().size)
-        val r = e.commit(req(file, self = setOf("Don")))
+        val r = e.commit(req(file, self = setOf("Alex")))
         val conv = r.groups[0].conversation
         assertEquals(msgs.count { it.out }, a.messages(conv, 100).count { it.direction == Direction.OUT })
         // The later export of the same chat does not ask again.
@@ -321,7 +321,7 @@ class ImportEngineTest {
         val p = e.preview(ImportRequest(odd, importerId = "csv"))
         assertFalse(p.canCommit)
         assertTrue(p.needsMapping.contains("body"))
-        val mapped = e.commit(ImportRequest(odd, importerId = "csv", selfSenders = setOf("Don"), options = ParseOptions(mapping = ColumnMapping(timestamp = "when", sender = "who", body = "what"))))
+        val mapped = e.commit(ImportRequest(odd, importerId = "csv", selfSenders = setOf("Alex"), options = ParseOptions(mapping = ColumnMapping(timestamp = "when", sender = "who", body = "what"))))
         assertEquals(1, mapped.groups[0].added)
         assertEquals(1, a.conversations().size)
     }

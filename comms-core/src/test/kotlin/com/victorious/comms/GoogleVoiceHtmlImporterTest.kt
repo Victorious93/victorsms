@@ -63,7 +63,7 @@ class GoogleVoiceHtmlImporterTest {
     @Test fun importIsSavedAndReimportAddsNothing() {
         val (a, _) = newArchive()
         val e = ImportEngine(a)
-        val req = ImportRequest(input(html), providerLabel = "googlevoice", account = "don", options = utc)
+        val req = ImportRequest(input(html), providerLabel = "googlevoice", account = "alex", options = utc)
         assertEquals(2, e.commit(req).groups[0].added)
         assertEquals(0, e.commit(req.copy(force = true)).groups[0].added)
     }

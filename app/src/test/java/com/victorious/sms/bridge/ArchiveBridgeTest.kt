@@ -49,9 +49,9 @@ class ArchiveBridgeTest {
     private fun same(expected: String, actual: JSONObject) = assertTrue("expected $expected\nbut was $actual", sameTree(expected, actual))
 
     private fun seed(): Pair<Long, String> {
-        val csv = "Date,Sender,Body\n2026-01-05 12:00:00,Sam,are you coming to dinner Friday\n2026-01-05 12:01:00,Don,yes 7pm\n"
+        val csv = "Date,Sender,Body\n2026-01-05 12:00:00,Sam,are you coming to dinner Friday\n2026-01-05 12:01:00,Alex,yes 7pm\n"
         val h = ArchiveRuntime.get(ctx)
-        val conv = h.engine.commit(ImportRequest(ImportInput("c.csv", csv.toByteArray()), providerLabel = "TextNow", selfSenders = setOf("Don"), options = ParseOptions(zone = ZoneOffset.UTC))).groups[0].conversation
+        val conv = h.engine.commit(ImportRequest(ImportInput("c.csv", csv.toByteArray()), providerLabel = "TextNow", selfSenders = setOf("Alex"), options = ParseOptions(zone = ZoneOffset.UTC))).groups[0].conversation
         return conv to h.archive.conversation(conv)!!.uid
     }
 
