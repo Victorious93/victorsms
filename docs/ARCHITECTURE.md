@@ -1174,3 +1174,13 @@ Status: built. Not run locally because the shared box was overloaded; verificati
 - `PcTts.synthesize` refuses text that looks like a verification code, a password or payment details, after the Local-only check and before any connection. The message is: "This text looks like a verification code, a password or payment details, so it was not sent to your PC for a voice note."
 - Phone numbers and email addresses are not masked here, because the voice note should say what the owner wrote.
 - Tests: `VoiceNoteFilterTest` (2). Local `:comms-core:test`: 368 passed, 0 failed. Not tried on a phone.
+
+
+### Character card preview (27 December 2026)
+
+- Importing a Character Card V2 JSON file, or an older flat card with a name plus personality or examples, opens **Preview character card** before anything is saved.
+- Kept as plain persona text: name, description, personality, scenario, first message and example messages. Web links in those fields are replaced with "[link removed]".
+- Left out and listed by field name: system prompt, post-history instructions, extensions, and other fields. Those can hold tool instructions, grants, send rules or provider settings.
+- Cancel leaves the persona unchanged. Save appends the preview text and keeps the persona from before that save. **Roll back card** restores it.
+- Other JSON, text and zip imports work as before. A card inside a zip is still imported as raw text. PNG character cards are not read. There is no export back to the character-card format.
+- Tests: `CharacterCardTest` (3). Local comms-core tests passed. The app screen was not compiled locally. Not tried on a phone.
