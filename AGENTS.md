@@ -73,6 +73,7 @@ Keep this section current: check off or remove items when they ship, and add new
 
 ## Changelog
 
+- 28 December 2026: Added edge-case tests for the phone trial sampler (`pc/persona/test_phone_trial.py`): a charging, AC/wireless-powered or status-less phone is refused, a missing PSS line is refused, an unusable battery counter gives no charge-drop figure, and the summary uses the first and last samples and the highest PSS. Tests only, no behaviour change. Parses text only; no phone or adb was used.
 - 28 December 2026: Added tests that switching between two approved draft models on the PC endpoint leaks no messages from one to the other (`pc/persona/test_persona_switch.py`). Tests only, no behaviour change. Not tried on a phone or a live PC.
 
 - 27 December 2026: Search by meaning does not send a secret-looking search to the PC, and leaves secret-looking saved messages out of that comparison. Not tried on a phone.
