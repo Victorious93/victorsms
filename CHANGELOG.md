@@ -25,6 +25,11 @@
 - `pc/persona/test_school.py` (+8 cases): a revoked example removed from the file is absent from train and exam; an unapproved row stops the run by line number instead of being skipped; a conversation cannot sit in both train and exam even with different case or spacing; one conversation may repeat inside its own split; text repeated across splits is refused after whitespace and case are normalised.
 - Tests only, no behaviour change. Run locally: 15 pass; the 2 existing tests that need `torch` fail here because torch is not installed. Not run in CI (no workflow runs `pc/persona`). Not tried on a phone or against Teach Mode.
 
+### Added (bad-input tests for the CSV and JSON readers, 27 December 2026)
+
+- `CsvJsonBadInputTest` (8): an empty CSV is refused; a CSV with no body or timestamp column asks for a mapping and reads nothing; short rows and unreadable timestamps are errors by line (message text not echoed) and good rows are kept; a header-only CSV gives nothing and no errors. JSON non-JSON, truncated and wrong-shape files are refused with one error; damaged elements are errors by position and the good one is kept; an empty array gives nothing.
+- Tests only, no behaviour change. Compiled and run standalone (kotlinc 2.4.10 from the Gradle distribution, JUnit 4): 8 pass. Gradle could not run here (plugins not resolvable offline or through the proxy), so CI is the first Gradle run. Not tried on a phone.
+
 ### Added (bad-input tests for the LINE and Skype readers, 27 December 2026)
 
 - `LineSkypeBadInputTest` (9): LINE empty files give no messages; a message row before any date, and a quoted message that never closes, are errors by position and never messages; rows with no sender or no body are skipped, not invented; text that is not a chat gives one error per line. Skype non-JSON, truncated, wrong-shape, no-conversation, no-MessageList and two-conversation files are refused with one error; damaged messages are errors by position and the good one is kept.
