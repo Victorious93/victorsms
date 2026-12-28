@@ -73,6 +73,8 @@ Keep this section current: check off or remove items when they ship, and add new
 
 ## Changelog
 
+- 28 December 2026: Added tests that switching between two approved draft models on the PC endpoint leaks no messages from one to the other (`pc/persona/test_persona_switch.py`). Tests only, no behaviour change. Not tried on a phone or a live PC.
+
 - 27 December 2026: Search by meaning does not send a secret-looking search to the PC, and leaves secret-looking saved messages out of that comparison. Not tried on a phone.
 
 - 27 December 2026: Character card JSON imports show a preview before saving, leave out instructions and links, and can be rolled back. Not tried on a phone.
