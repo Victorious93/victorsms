@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Tests (PC draft endpoint request shape, 28 December 2026)
+
+- `pc/persona/test_server_request_shape.py` pins that a malformed `/v1/draft-chat` request gets a fixed 400 (or 413 over 131072 bytes) before any model loads. No behaviour change.
+
 ### Changed (search by meaning refuses secret-looking searches, 27 December 2026)
 
 - A search that looks like a verification code, a password or payment details is not sent to the PC. Keyword results stay.
