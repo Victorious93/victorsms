@@ -100,7 +100,7 @@ The **voip** edition (`assembleVoipDebug`, package `com.victorious.sms.voip`) li
 
 Debug builds use this repo's fixed debug keystore at `app/debug.keystore`. It is not a release key. Release keys are never committed; a release signing config is created only when the `VICTORSMS_RELEASE_*` environment variables are all set.
 
-The PC-side persona and voice stack is a separate setup: see [pc/README.md](pc/README.md). The script has not been run on the real PC yet.
+The PC-side persona and voice stack is a separate setup: see [pc/README.md](pc/README.md). The PC draft endpoint refuses malformed requests before loading any model (request-shape tests in `pc/persona/`; not run on a live PC). The script has not been run on the real PC yet.
 
 ## Manual
 
