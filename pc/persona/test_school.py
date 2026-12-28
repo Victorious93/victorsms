@@ -71,6 +71,49 @@ def test_text_repeated_across_splits_is_refused_after_normalising(tmp_path, fiel
         school.dataset(write(tmp_path / "pairs", rows))
 
 
+def test_example_length_limit_is_exactly_2000_characters(tmp_path):
+    rows = examples()
+    rows[0]["context"] = "a" * 2000
+    assert school.dataset(write(tmp_path / "ok", rows))["train"][0][0] == "a" * 2000
+    rows[0]["context"] = "a" * 2001
+    with pytest.raises(ValueError, match="line 1"):
+        school.dataset(write(tmp_path / "long", rows))
+
+
+@pytest.mark.parametrize("bad", ["", "   ", "[]", "null", "5", '"text"', "{not json"])
+def test_a_blank_or_non_object_line_stops_the_run_and_names_its_line(tmp_path, bad):
+    lines = [json.dumps(row) for row in examples()]
+    lines.insert(3, bad)  # becomes line 4
+    path = tmp_path / "pairs"
+    path.write_text("\n".join(lines))
+    with pytest.raises(ValueError, match="line 4"):
+        school.dataset(path)
+
+
+def test_an_empty_file_and_a_one_split_file_are_refused(tmp_path):
+    (tmp_path / "empty").write_text("")
+    with pytest.raises(ValueError, match="Both train and exam"):
+        school.dataset(tmp_path / "empty")
+    rows = [r for r in examples() if r["split"] == "train"]
+    with pytest.raises(ValueError, match="Both train and exam"):
+        school.dataset(write(tmp_path / "train-only", rows))
+
+
+@pytest.mark.parametrize("missing", ["approved", "conversation", "split", "context", "reply"])
+def test_a_row_missing_any_field_is_refused(tmp_path, missing):
+    rows = examples()
+    del rows[4][missing]
+    with pytest.raises(ValueError, match="line 5"):
+        school.dataset(write(tmp_path / "pairs", rows))
+
+
+def test_an_unknown_split_name_is_refused(tmp_path):
+    rows = examples()
+    rows[0]["split"] = "validation"
+    with pytest.raises(ValueError, match="line 1"):
+        school.dataset(write(tmp_path / "pairs", rows))
+
+
 def tiny(base):
     import torch
     from tokenizers import Tokenizer, models, pre_tokenizers
