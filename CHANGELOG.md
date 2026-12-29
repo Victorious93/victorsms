@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added (compare two PC models on the phone, 29 December 2026)
+
+- Assistant & persona → Compare two PC models: pick two approved models, enter a made-up task and ask both. Replies show as Reply A and Reply B in random order; the model names appear after you rate both.
+- You rate rule-following, edits needed and safety. Reply time is shown but never decides. The result is only a suggestion: your selected model is not changed and nothing is sent or saved.
+- Only the made-up task goes to the PC, not your persona or messages. A task with long numbers, addresses or links is refused.
+- ModelTrialTest (6). Not tried on a phone or a live PC.
+
 ### Added (character cards from PNG and zip files, and card export, 29 December 2026)
 
 - Import now finds a character card inside a PNG card picture (`chara` or `ccv3` text chunk) or a zip / `.charx` card (`card.json`, or the only card in it). The same preview and rules apply: style and examples only, no instructions, extensions or links. V3 cards are read for the same fields.
