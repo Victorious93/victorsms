@@ -9,6 +9,13 @@
 - Only the made-up task goes to the PC, not your persona or messages. A task with long numbers, addresses or links is refused.
 - ModelTrialTest (6). Not tried on a phone or a live PC.
 
+### Added (character cards from PNG and zip files, and card export, 29 December 2026)
+
+- Import now finds a character card inside a PNG card picture (`chara` or `ccv3` text chunk) or a zip / `.charx` card (`card.json`, or the only card in it). The same preview and rules apply: style and examples only, no instructions, extensions or links. V3 cards are read for the same fields.
+- A picture or `.charx` file with no card shows a message and imports nothing.
+- Export card writes the active persona as a plain Character Card V2 (description only).
+- CharacterCardFilesTest (7). Not tried on a phone.
+
 ### Tests (PC draft endpoint request shape, 28 December 2026)
 
 - `pc/persona/test_server_request_shape.py` pins that a malformed `/v1/draft-chat` request gets a fixed 400 (or 413 over 131072 bytes) before any model loads. No behaviour change.

@@ -965,7 +965,7 @@ If the draft looks like a verification code, a password or payment details, Vict
 
 ## Preview a character card before saving
 
-In Assistant & persona, Import a Character Card JSON file. VictorSMS shows the style and examples it would add, and names the fields it leaves out, such as instructions and extensions. Web links are removed. Tap Save to add it, or Cancel to leave your persona as it is. After a save, Roll back card puts back the persona from before that card.
+In Assistant & persona, Import a character card: a JSON file, a PNG card picture, or a zip or `.charx` card. VictorSMS shows the style and examples it would add, and names the fields it leaves out, such as instructions and extensions. Web links are removed. Tap Save to add it, or Cancel to leave your persona as it is. After a save, Roll back card puts back the persona from before that card. A picture or `.charx` file that holds no card imports nothing. **Export card** saves the active persona as a plain Character Card V2 file you pick; it holds the persona as its description and nothing else.
 
 
 ## Search by meaning and secrets
