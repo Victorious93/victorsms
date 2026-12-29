@@ -123,6 +123,24 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: ./gradlew connectedStandardDebugAndroidTest --stacktrace
+      - name: Require passing instrumentation evidence
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree
+          
+          reports = Path("app/build/outputs/androidTest-results/connected")
+          passed = 0
+          for report in reports.rglob("TEST-*.xml"):
+              for case in ElementTree.parse(report).iter("testcase"):
+                  if case.find("failure") is not None or case.find("error") is not None:
+                      raise SystemExit(f"Failed instrumentation test in {report.name}")
+                  if case.find("skipped") is None:
+                      passed += 1
+          if not passed:
+              raise SystemExit("No passing connected test cases found")
+          print(f"Connected tests passed: {passed}")
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
