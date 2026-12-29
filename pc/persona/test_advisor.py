@@ -136,3 +136,60 @@ def test_equal_ratings_fall_back_to_speed_but_still_activate_nothing():
     scores = {"a": advisor.Counter("aaa"), "b": advisor.Counter("aaa")}
     report = advisor.rank({"a": a, "b": b}, scores, 3, config())
     assert report["recommended"] == ["b"] and report["activated"] is False
+
+
+def test_shortlist_filters_per_task_without_loading_or_exposing_paths():
+    items = {
+        "adapter": models.Model("adapter", "lora", "secret", "one", 1, 2000, "private-adapter"),
+        "large": models.Model("large", "qwen2", "secret", "two", 4, 2_000_000),
+        "base": models.Model("base", "llama", "secret", "three", 2, 500_000),
+        "compact": models.Model("compact", "gguf", "secret", "four", 1),
+    }
+    train = advisor.shortlist(items, config(task="train", ram_mib=4))
+    assert [item["name"] for item in train["candidates"]] == ["base"]
+    assert set(train["excluded"]) == {"large", "compact", "adapter"}
+    draft = advisor.shortlist(items, config(ram_mib=4))
+    assert [item["name"] for item in draft["candidates"]] == ["adapter", "compact", "base"]
+    assert not draft["recommended"] and not draft["activated"]
+    assert "secret" not in json.dumps(draft) and "private-adapter" not in json.dumps(draft)
+    cuda = advisor.shortlist(items, config(device="cuda", vram_mib=3))
+    assert set(cuda["excluded"]) == {"compact", "large"}
+
+
+@pytest.mark.parametrize("answers", [[], ["one"], ["one", "two"]])
+def test_missing_or_short_output_cannot_win_by_default(monkeypatch, answers):
+    from . import victorchat
+    items = {name: models.Model(name, "gguf", "secret", name * 64, 1) for name in ("a", "b")}
+    calls = []
+
+    def worker(model, prompts, *args):
+        calls.append(prompts)
+        return dict(median_ms=1, worst_ms=2, peak_rss_mib=1), ["ok"] * 3 if model.name == "a" else answers
+
+    monkeypatch.setattr(advisor, "isolated", worker)
+    monkeypatch.setattr(victorchat, "grade", lambda cases, result, reports: {n: advisor.Counter("aaa") for n in result})
+    result = advisor.compare(items, config(fictional=True, limit=3))
+    assert calls == [victorchat.CASES[:3]] * 2
+    assert result["source"] == "fictional" and not result["complete"]
+    assert not result["recommended"] and result["compared"] == 1
+    assert result["results"]["b"]["skipped"] == "Incomplete model output"
+    assert result["fingerprints"]["a"]["base"] == "a" * 64
+    assert "secret" not in json.dumps(result) and calls[0][0] not in json.dumps(result)
+
+
+def test_fictional_mode_never_trains_or_mixes_sources():
+    with pytest.raises(ValueError, match="Fictional"):
+        advisor.compare({}, config(names=[], task="train", fictional=True))
+    with pytest.raises(ValueError, match="Fictional"):
+        advisor.compare({}, config(names=[], data="private", fictional=True))
+
+
+def test_reason_distinguishes_quality_speed_and_ties():
+    def decide(votes, latency):
+        rows = {"a": dict(median_ms=1, peak_rss_mib=5), "b": dict(median_ms=latency, peak_rss_mib=5)}
+        scores = {"a": advisor.Counter("aaa"), "b": advisor.Counter(votes)}
+        return advisor.rank(rows, scores, 3, config())
+    assert "accepted unchanged" in decide("aae", 0.1)["reason"]
+    assert "median reply time" in decide("aaa", 2)["reason"]
+    tied = decide("aaa", 1)
+    assert tied["recommended"] == ["a", "b"] and "Tied" in tied["reason"]

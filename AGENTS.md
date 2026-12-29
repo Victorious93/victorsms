@@ -46,6 +46,8 @@ Handoff: when a ChatGPT draft needs hardening, tests, or review, add it as a Cla
 
 ## Roadmap / Status
 
+- [Certain] PC shortlist and fictional trials for imported models implemented. Check the model shortlist against the target computer and verify on the phone before release.
+
 ### Open tasks (from the previous AGENTS.md)
 
 Concrete work an agent can pick up. Re-check the default branch, open pull requests, and these sources before starting, because another agent may already be on the item.
@@ -72,6 +74,8 @@ See `ROADMAP.md` in this repo for the full roadmap. Re-check the default branch 
 Keep this section current: check off or remove items when they ship, and add new ones as they come up.
 
 ## Changelog
+
+- 29 December 2026 — Victorious added the PC advisor shortlist, fictional comparisons, fingerprinted reports and a guard against incomplete trials. Fleet Guide instructions in docs/MANUAL.md.
 
 - 29 December 2026: Continuity draft-offer rules: `DraftOffers` in comms-core binds an offered draft to its peer, conversation, request ID and expiry; drops stale, duplicate, revoked, out-of-grant or out-of-scope offers with a reason; keeps the owner's local edit; decline forgets the offer; no send path. `DraftOffersTest` (16) passes when compiled and run outside Gradle with Kotlin 2.3.21 and JUnit 4.13.2 (Gradle could not resolve dependencies here: Maven Central returned 429). Not wired into the app, no transport, not tried on a phone. Fleet Guide handbook: no handbook file in this repo; the PR description carries the entry. README: no user-visible change.
 - 29 December 2026: Security: PC persona packages upgraded (transformers 5.27.1 in both environments, peft 0.22.0, fastapi 0.170.1 with starlette 1.11.2) to clear dependency-scan warnings, and the PC draft endpoint fixed for transformers 5 (chat template now returns plain ids). Persona tests: 94 passed, 1 skipped on CPU torch 2.8.0; Qwen3.5 set 52 passed. No real model, GPU or phone. Fleet Guide handbook: no user-visible change on the phone.
