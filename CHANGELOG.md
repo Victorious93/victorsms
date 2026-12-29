@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Security (dependency upgrades, 29 December 2026)
+
+- Kotlin (compiler and Gradle plugin) 2.4.10 → 2.4.21, a patch release in the same line (GHSA-r937-wjx7-w2jp, fixed from 2.4.20).
+- jsoup 1.18.3 → 1.23.2 in `mail-core`, the HTML sanitiser for incoming mail (GHSA-65r4-943x-97jj, GHSA-pmhh-3w7g-xqp8).
+- org.json 20250517 → 20261213, used only by the app's JVM unit tests (GHSA-ghc9-756g-vrcv).
+- Found by the weekly dependency scan. No behaviour change intended. CI runs the unit tests and builds; not tried on a phone.
+
 ### Added (compare two PC models on the phone, 29 December 2026)
 
 - Assistant & persona → Compare two PC models: pick two approved models, enter a made-up task and ask both. Replies show as Reply A and Reply B in random order; the model names appear after you rate both.
