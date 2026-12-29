@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Tests (PC draft endpoint adapter path, 29 December 2026)
+
+- `pc/persona/test_adapter_path.py` (12 tests): the `persona:` adapter path of `POST /v1/draft-chat` with fake torch and peft. Only the current adapter can be called; a switch to an imported model and back loads fresh with no text crossing over; a selection change mid-draft returns no text; empty output and an over-long prompt are refused; errors do not echo the request. No behaviour change; real adapter generation is not covered here.
+
 ### Added (Continuity draft-offer rules, 29 December 2026)
 
 - `DraftOffers` (comms-core, pure Kotlin): rules for a draft a paired peer offers back. An offer is kept only if it matches an open request's peer, conversation and request ID, the peer holds a grant and the conversation is in its scope, and its expiry is within 15 minutes and not past the request. Stale, duplicate, revoked, empty, over-1600-character or surplus offers are dropped with a reason; a repeat never overwrites the owner's edit; decline forgets the offer; revoking a peer drops its waiting offers; there is no send path. `DraftOffersTest` (16) passes outside Gradle (Kotlin 2.3.21, JUnit 4.13.2). Not wired into the app, no transport, not tried on a phone.
