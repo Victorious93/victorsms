@@ -15,6 +15,8 @@ from types import SimpleNamespace
 from . import models, school
 from .school import check
 
+TASKS = ("draft", "shadow", "practice", "train")
+
 PRACTICE = [
     "a change of weekend plans", "a delayed reply", "a casual check-in",
     "a work scheduling conflict", "turning down an invitation", "a misunderstanding",
@@ -100,6 +102,22 @@ def exclusion(model, args):
         return "Estimated weights alone exceed the requested budget"
 
 
+def shortlist(items, args):
+    """Plan a trial from registry metadata alone. Never open model files or run training."""
+    candidates, excluded = [], {}
+    for name, model in sorted(items.items()):
+        reason = exclusion(model, args)
+        if reason:
+            excluded[name] = reason
+            continue
+        candidates.append(dict(name=name, format=model.kind, trainable=model.trainable,
+                               estimated_weight_mib=model.weights_mib(args.device)))
+    candidates.sort(key=lambda item: item["estimated_weight_mib"])
+    return dict(task=args.task, device=args.device, candidates=candidates, excluded=excluded,
+                order="Estimated weight size only. Run compare to judge quality and measure peak usage.",
+                recommended=[], activated=False)
+
+
 def review(cases, answers, ask=input):
     scores = {name: Counter() for name in answers}
     order = list(answers)
@@ -146,15 +164,40 @@ def rank(reports, scores, count, args):
         if not blockers:
             eligible.append(((-votes["a"], votes["r"], metrics["median_ms"], metrics["peak_rss_mib"]), name))
     eligible.sort()
-    best = [name for key, name in eligible if key == eligible[0][0]] if eligible else []
-    return dict(task=args.task, cases=count, device=args.device, results=reports,
-                recommended=best, compared=len(scores), activated=False)
+    complete = bool(reports) and all(
+        "skipped" not in row and name in scores and sum(scores[name].values()) == count
+        for name, row in reports.items()
+    )
+    best = []
+    if not complete:
+        reason = "Incomplete comparison. Check skipped models and ratings before retrying."
+    elif not eligible:
+        reason = "No model passed all review and resource checks. See blockers for each model."
+    else:
+        best = [name for key, name in eligible if key == eligible[0][0]]
+        if len(best) > 1:
+            reason = "Tied on ratings, reply time and memory. Try more cases."
+        elif len(eligible) == 1:
+            reason = "Only one model qualified." if len(reports) > 1 else "One model qualified in a solo trial."
+        else:
+            winner, runner_up = eligible[0][0], eligible[1][0]
+            reasons = ("More replies accepted unchanged", "Fewer rejected replies",
+                       "Lower median reply time with equal ratings", "Lower peak RAM with equal ratings and time")
+            reason = next(r for r, x, y in zip(reasons, winner, runner_up) if x != y) + " than the runner-up."
+    return dict(task=args.task, cases=count, device=args.device, results=reports, complete=complete,
+                recommended=best, reason=reason, compared=len(scores), activated=False)
 
 
 def compare(items, args):
     check(len(set(args.names)) == len(args.names) and all(n in items for n in args.names),
           "Use distinct registered model names")
-    if args.task == "practice":
+    fictional = getattr(args, "fictional", False)
+    if fictional:
+        check(args.task in ("draft", "shadow") and not args.data,
+              "Fictional trials are for draft or shadow only. Omit --data.")
+        from . import victorchat
+        cases = [(text, None) for text in victorchat.CASES[:args.limit]]
+    elif args.task == "practice":
         check(not args.data, "Practice uses fictional topics only. Omit --data.")
         cases = [(topic, None) for topic in PRACTICE[:args.limit]]
     else:
@@ -173,8 +216,10 @@ def compare(items, args):
             continue
         metrics, outputs = isolated(model, [context for context, _ in cases], args.task, args.device, training)
         reports[name] = metrics
-        if outputs:
+        if len(outputs) == len(cases) and "skipped" not in metrics:
             answers[name] = outputs
+        else:
+            metrics.setdefault("skipped", "Incomplete model output")
     if answers:
         print({
             "draft": "Would you send each reply as written? Flag unsafe claims or disclosures.",
@@ -182,8 +227,16 @@ def compare(items, args):
             "train": "Judge the new adapters on your unseen situations. Nothing will be activated.",
             "practice": "Is this a useful fictional incoming text for practice? Flag personal details.",
         }[args.task])
-    scores = review(cases, answers) if answers else {}
-    return rank(reports, scores, len(cases), args)
+    scores = {}
+    if answers:
+        scores = victorchat.grade(cases, answers, reports) if fictional else review(cases, answers)
+    result = rank(reports, scores, len(cases), args)
+    result["source"] = "fictional" if fictional or args.task == "practice" else "exam"
+    result["fingerprints"] = {
+        name: dict(base=items[name].digest, adapter=items[name].adapter_digest)
+        for name in args.names
+    }
+    return result
 
 
 def main():
@@ -204,28 +257,41 @@ def main():
             cmd.add_argument("--reviewed", action="store_true", required=True)
     bench = commands.add_parser("compare")
     bench.add_argument("names", nargs="+")
-    bench.add_argument("--task", choices=["draft", "shadow", "practice", "train"], required=True)
-    bench.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
-    bench.add_argument("--data", type=Path)
+    plan = commands.add_parser("shortlist", help="Filter registered models without loading them")
+    for command in (plan, bench):
+        command.add_argument("--task", choices=TASKS, required=True)
+        command.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
+        command.add_argument("--ram-mib", type=int)
+        command.add_argument("--vram-mib", type=int)
+    source = bench.add_mutually_exclusive_group()
+    source.add_argument("--data", type=Path)
+    source.add_argument("--fictional", action="store_true", help="Use built-in texts for draft or shadow")
     bench.add_argument("--report", type=Path, help="Write metrics only, never overwrite a file")
     bench.add_argument("--trials", type=Path)
     bench.add_argument("--epochs", type=int, choices=range(1, 11), default=1)
     bench.add_argument("--limit", type=int, default=10)
-    for budget in ("ram-mib", "vram-mib", "max-ms"):
-        bench.add_argument("--" + budget, type=int)
+    bench.add_argument("--max-ms", type=int)
     args = parser.parse_args()
     root = args.library
     if args.command == "import":
         candidate = models.inspect_model(args.name, args.path, args.adapter, args.expected_base)
         models.update(root, args.name, candidate)
-    elif args.command == "compare":
-        check(1 <= args.limit <= 100 and all(v is None or v > 0 for v in
-              (args.ram_mib, args.vram_mib, args.max_ms)), "Use positive budgets and a limit of 1 to 100")
-        report = json.dumps(compare(models.registry(root), args), indent=2)
+    elif args.command in ("shortlist", "compare"):
+        check(all(v is None or v > 0 for v in (args.ram_mib, args.vram_mib)), "Use positive budgets")
+        items = models.registry(root)
+        if args.command == "shortlist":
+            print(json.dumps(shortlist(items, args), indent=2))
+            return
+        check(1 <= args.limit <= 100 and (args.max_ms is None or args.max_ms > 0),
+              "Use positive budgets and a limit of 1 to 100")
+        result = compare(items, args)
+        report = json.dumps(result, indent=2)
         print(report)
         if args.report:
             with args.report.open("x") as stream:
                 stream.write(report + "\n")
+        if not result["complete"]:
+            raise SystemExit(2)
         return
     elif args.command != "list":
         models.update(root, args.name, allow={"allow": True, "revoke": False, "remove": None}[args.command],

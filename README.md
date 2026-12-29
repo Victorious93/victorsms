@@ -23,6 +23,8 @@ Works on its own; fleet integration (droidcommand-AI) is optional
 
 ## Why VictorSMS
 
+- **[Choose a local texting model](pc/persona/ADVISOR.md#shortlist-imported-models-first).** Filter imports by task and memory, compare them on fictional texts or reviewed examples, and see why a model qualified. An incomplete run recommends nothing.
+
 Most unified inboxes only gather chats. VictorSMS is also the phone app around them:
 
 - **A second number you own.** Text and call from a real number in your own Twilio account, chosen per chat, with an alias inbox. The price shows before every paid send, call or number purchase, and nothing happens until you confirm.

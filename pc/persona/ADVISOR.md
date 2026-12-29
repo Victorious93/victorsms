@@ -65,6 +65,42 @@ external fine-tune.
 
 ## Compare
 
+### Shortlist imported models first
+
+Run this after import. It reads registry metadata and opens no model weights,
+starts no training and changes no approvals. It lists compatible candidates
+from smallest to largest estimated weight size and explains exclusions.
+The estimate covers weights only. Check the actual trial's peak memory too.
+The folder must still exist when you compare.
+
+```bash
+sms_advisor shortlist --task train --ram-mib 4096
+sms_advisor shortlist --task draft --ram-mib 4096
+sms_advisor shortlist --task shadow --device cuda --vram-mib 12288
+```
+
+### Test your own imports without sharing texts
+
+Use the names printed by the shortlist. For a first run with no personal
+data, compare on the same fictional texts used by VictorChat. Grade each
+reply before its model is revealed. Optional issue codes record context
+mistakes or invented details separately. Use an unsafe vote to veto a model.
+
+```bash
+sms_advisor compare small compact --task draft --fictional --limit 5 --report "$TRIALS/fictional-drafts.json"
+sms_advisor compare small compact --task shadow --fictional --limit 5
+```
+
+A report records input model fingerprints, ratings, timing, memory and
+the reason for the result. An incomplete comparison exits with code 2
+and names no winner. Review skipped candidates before changing the list.
+A complete comparison can also have no winner when no model qualifies.
+A solo trial measures one candidate and cannot establish superiority.
+Synthetic results do not establish a match to your voice. Use separate
+reviewed examples for shadow comparisons before deciding.
+
+### Personal trials and practice
+
 Start with fictional practice prompts. No messages or dataset are needed.
 
 ```bash

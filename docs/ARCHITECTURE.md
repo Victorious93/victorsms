@@ -7,6 +7,8 @@ other network (SMS/RCS, WhatsApp, Signal, Telegram, and so on) shows up as Matri
 
 ## PC model advisor
 
+Shortlist reads only registry metadata. Fictional draft and shadow trials reuse the VictorChat cases and blind grading. The CLI records input fingerprints and withholds recommendations on missing or partial replies. No change to authorization or activation.
+
 Implemented in pc/persona. Models are imported by local reference. Each benchmark candidate runs in its own process. Ratings, resource constraints and per-base held-out improvement govern recommendations. The owner approves full checkpoints and GGUF imports separately from adapter promotion. Both paths share the authenticated picker, lock and single model cache. CPU fixtures tested. No physical device or deployment benchmark.
 
 ## 1. Matrix shell
