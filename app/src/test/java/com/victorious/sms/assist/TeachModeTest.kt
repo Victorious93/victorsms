@@ -80,6 +80,25 @@ class TeachModeTest {
         assertThrows(IllegalStateException::class.java) { book.export("Personal", selected) }
     }
 
+    @Test fun deletedExampleIsLeftOutOfTheNextReviewedExport() {
+        val book = LessonBook(ctx)
+        book.add("Personal", 81, "train", "free tonight?", "maybe at eight")
+        book.add("Personal", 81, "train", "bring snacks?", "already packed")
+        book.add("Personal", 82, "exam", "running late?", "five more minutes")
+        val revoked = book.read().single { it.reply == "already packed" }
+        book.delete(revoked.id)
+        // The owner reviews again after deleting: only what is still in the book can be exported.
+        val reviewed = book.read().filter { it.profile == "Personal" }
+        assertEquals(2, reviewed.size)
+        val text = book.export("Personal", reviewed).decodeToString()
+        assertFalse(text.contains("already packed"))
+        assertFalse(text.contains("bring snacks"))
+        assertTrue(text.contains("maybe at eight"))
+        assertTrue(text.contains("five more minutes"))
+        // A review taken before the delete can never be exported, so a queued run cannot carry the deleted example.
+        assertThrows(IllegalStateException::class.java) { book.export("Personal", reviewed + revoked) }
+    }
+
     @Test fun invalidLessonsAndOverlappingHoldoutsAreRejected() {
         val book = LessonBook(ctx)
         fun add(thread: Long, prompt: String, reply: String) = book.add("P", thread, "exam", prompt, reply)
