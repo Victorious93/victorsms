@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added (compare two PC models on the phone, 29 December 2026)
+
+- Assistant & persona → Compare two PC models: pick two approved models, enter a made-up task and ask both. Replies show as Reply A and Reply B in random order; the model names appear after you rate both.
+- You rate rule-following, edits needed and safety. Reply time is shown but never decides. The result is only a suggestion: your selected model is not changed and nothing is sent or saved.
+- Only the made-up task goes to the PC, not your persona or messages. A task with long numbers, addresses or links is refused.
+- ModelTrialTest (6). Not tried on a phone or a live PC.
+
 ### Tests (PC draft endpoint request shape, 28 December 2026)
 
 - `pc/persona/test_server_request_shape.py` pins that a malformed `/v1/draft-chat` request gets a fixed 400 (or 413 over 131072 bytes) before any model loads. No behaviour change.

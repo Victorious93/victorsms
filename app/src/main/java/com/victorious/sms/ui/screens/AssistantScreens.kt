@@ -133,6 +133,7 @@ fun AssistantSettingsScreen(onBack: () -> Unit) {
             TextButton(onClick = { selectPc(name) }) { Text(if (currentPin == name) "✓ $name" else name) }
         }
         VictorModelCenter(choices, currentPin, selectPc)
+        ModelCompareCard(s, choices)
 
         PcNodeCard(s)
 
