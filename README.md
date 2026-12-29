@@ -60,7 +60,7 @@ No screenshots have been captured yet. Real ones will be added after testing on 
 
 ## Install / download
 
-**Debug-signed pre-release, not finished software.** It is signed with this repo's public debug key. Sideload only; not Play Store or production-signed. Install only if you understand the risk. The APKs attached to the release were not run on any device or emulator.
+**Debug-signed pre-release, not finished software.** It is signed with this repo's public debug key. A manual **Release-signed build** workflow (`.github/workflows/release-signed.yml`) can build the standard edition with your own key once you add the four `VICTORSMS_RELEASE_*` secrets; it stops if any is missing, refuses a debug-signed APK, and keeps the APKs as a 7-day workflow artifact without publishing a release. It has not been run yet. Sideload only; not Play Store or production-signed. Install only if you understand the risk. The APKs attached to the release were not run on any device or emulator.
 
 - Latest release: [v0.4.0](https://github.com/Victorious93/victorsms/releases/tag/v0.4.0) (pre-release, published 3 December 2026, built from commit [`2e0672a`](https://github.com/Victorious93/victorsms/commit/2e0672aa9a2c0b3baf5399a46423fdc5cfc30957))
 - Per-ABI debug APKs (standard edition only; file names changed from v0.2.0):
