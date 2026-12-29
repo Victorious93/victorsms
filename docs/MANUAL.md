@@ -8,6 +8,8 @@ For optional local model training, see [PC persona training](../pc/persona/READM
 
 ### Choose a texting model on your PC
 
+**Fleet Guide update, 29 December 2026.** Run `sms_advisor shortlist --task train` or `sms_advisor shortlist --task draft` using the setup below. Add `--fictional` to a draft or shadow comparison for a first test without private messages. Read the reason and any skipped models before deciding.
+
 The [local model advisor](../pc/persona/ADVISOR.md) compares drafts, shadow predictions, practice prompts and training trials. It can use a reviewed Teach Mode export. Only models you explicitly enable appear in the authenticated picker.
 
 ## What VictorSMS is + fleet role
