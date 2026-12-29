@@ -177,7 +177,7 @@ dependencies {
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     // Real org.json on the JVM (android.jar stubs throw in local unit tests).
-    testImplementation("org.json:json:20250517")
+    testImplementation("org.json:json:20261213")
     // Instrumented tests (emulator/phone): Keystore identity, relay TLS + PeerPin, encrypted settings, Telecom account.
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test:core:1.6.1")
