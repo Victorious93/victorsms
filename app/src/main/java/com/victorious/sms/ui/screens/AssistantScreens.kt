@@ -70,14 +70,27 @@ fun AssistantSettingsScreen(onBack: () -> Unit) {
     var canRollback by remember { mutableStateOf(persona.canRollbackCard()) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
-            val picked = runCatching { withContext(Dispatchers.IO) { persona.readPicked(uri) } }.getOrDefault("")
-            val card = com.victorious.comms.CharacterCard.preview(picked)
+            val picked = runCatching { withContext(Dispatchers.IO) { persona.readPicked(uri) } }
+                .getOrDefault(com.victorious.sms.assist.PersonaStore.Picked("", false))
+            val card = com.victorious.comms.CharacterCard.preview(picked.cardJson)
             if (card != null) {
                 cardPreview = card
+            } else if (picked.cardOnly) {
+                info = "No character card found in that file. Nothing was imported."
             } else {
                 info = runCatching { withContext(Dispatchers.IO) { persona.import(uri) } }.fold({ "Imported $it characters." }, { "Import failed: ${it.javaClass.simpleName}" })
                 personaLen = persona.text().length
             }
+        }
+    }
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch {
+            info = runCatching {
+                withContext(Dispatchers.IO) {
+                    val json = persona.exportCard("VictorSMS persona")
+                    checkNotNull(ctx.contentResolver.openOutputStream(uri, "wt")).use { it.write(json.toByteArray()) }
+                }
+            }.fold({ "Persona exported as a character card." }, { "Export failed: ${it.javaClass.simpleName}" })
         }
     }
     ScreenColumn {
@@ -133,6 +146,7 @@ fun AssistantSettingsScreen(onBack: () -> Unit) {
             TextButton(onClick = { selectPc(name) }) { Text(if (currentPin == name) "✓ $name" else name) }
         }
         VictorModelCenter(choices, currentPin, selectPc)
+        ModelCompareCard(s, choices)
 
         PcNodeCard(s)
 
@@ -169,10 +183,11 @@ fun AssistantSettingsScreen(onBack: () -> Unit) {
             )
         }
         Text("Persona", color = Cyan, fontWeight = FontWeight.SemiBold)
-        Text("$personaLen characters imported (persona.md, .txt, .json/.csv chat exports, or a .zip of them).", color = onBg, fontSize = 12.sp)
+        Text("$personaLen characters imported (persona.md, .txt, .json/.csv chat exports, a .zip of them, or a character card as .json, .png or .charx).", color = onBg, fontSize = 12.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { picker.launch(arrayOf("text/*", "application/zip", "application/json", "application/octet-stream")) }) { Text("Import") }
+            Button(onClick = { picker.launch(arrayOf("text/*", "application/zip", "application/json", "image/png", "application/octet-stream")) }) { Text("Import") }
             TextButton(onClick = { persona.clear(); personaLen = 0 }) { Text("Clear", color = Magenta) }
+            if (personaLen > 0) TextButton(onClick = { exporter.launch("victorsms-persona.json") }) { Text("Export card", color = Cyan) }
             if (canRollback) TextButton(onClick = {
                 info = runCatching { persona.rollbackCard() }.fold({ "Rolled back the last character card." }, { "Rollback failed." })
                 personaLen = persona.text().length

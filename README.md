@@ -60,7 +60,7 @@ No screenshots have been captured yet. Real ones will be added after testing on 
 
 ## Install / download
 
-**Debug-signed pre-release, not finished software.** It is signed with this repo's public debug key. Sideload only; not Play Store or production-signed. Install only if you understand the risk. The APKs attached to the release were not run on any device or emulator.
+**Debug-signed pre-release, not finished software.** It is signed with this repo's public debug key. A manual **Release-signed build** workflow (`.github/workflows/release-signed.yml`) can build the standard edition with your own key once you add the four `VICTORSMS_RELEASE_*` secrets; it stops if any is missing, refuses a debug-signed APK, and keeps the APKs as a 7-day workflow artifact without publishing a release. It has not been run yet. Sideload only; not Play Store or production-signed. Install only if you understand the risk. The APKs attached to the release were not run on any device or emulator.
 
 - Latest release: [v0.4.0](https://github.com/Victorious93/victorsms/releases/tag/v0.4.0) (pre-release, published 3 December 2026, built from commit [`2e0672a`](https://github.com/Victorious93/victorsms/commit/2e0672aa9a2c0b3baf5399a46423fdc5cfc30957))
 - Per-ABI debug APKs (standard edition only; file names changed from v0.2.0):
@@ -77,7 +77,8 @@ No screenshots have been captured yet. Real ones will be added after testing on 
 >
 > - **On-device multi-persona library** with a safe switch (stored personas are kept when you autosave before switching).
 > - **Search by meaning and secrets** (27 December 2026): a secret-looking search is not sent to the PC, and secret-looking saved messages are left out of that comparison. Not tried on a phone.
-> - **Character card preview** (27 December 2026): a Character Card JSON import shows style and examples before saving, leaves out instructions, extensions and web links, and can be rolled back. Not tried on a phone.
+> - **Compare two PC models** (29 December 2026): ask two approved PC models the same made-up task, rate Reply A and Reply B before seeing which is which. Reply time is shown but never decides, and nothing is selected, sent or saved. Not tried on a phone.
+> - **Character card preview** (27 December 2026): a Character Card JSON import shows style and examples before saving, leaves out instructions, extensions and web links, and can be rolled back. Since 29 December 2026 it also reads cards inside PNG pictures and zip / `.charx` files, and **Export card** writes the persona as a plain card. Not tried on a phone.
 > - **Fleet bridge ops** over `EXTERNAL_NODE` (External control stays off by default): `sms.list_threads` and `sms.read_thread`, one exact shared conversation preview without listing the archive, and `persona.list` / `persona.switch`. `persona.switch` needs its own **Switch persona** grant, separate from Read-only. Refused bridge callers are logged (rate-limited).
 > - **Fixes:** the SIM that receives a message is now used and recorded (MMS download on a dual-SIM phone); an email whose character set Java does not know no longer blocks its folder from syncing; a refused email recipient is now shown as Rejected, not "may have been delivered"; discarded messages leave the Outbox; IMAP sync no longer skips older mail in a large mailbox.
 > - **Safety checks:** drafts stay declined after an encrypted reload, paired draft review cannot submit after consent is revoked, and live-thread privacy rules fail closed.
@@ -100,7 +101,7 @@ The **voip** edition (`assembleVoipDebug`, package `com.victorious.sms.voip`) li
 
 Debug builds use this repo's fixed debug keystore at `app/debug.keystore`. It is not a release key. Release keys are never committed; a release signing config is created only when the `VICTORSMS_RELEASE_*` environment variables are all set.
 
-The PC-side persona and voice stack is a separate setup: see [pc/README.md](pc/README.md). The script has not been run on the real PC yet.
+The PC-side persona and voice stack is a separate setup: see [pc/README.md](pc/README.md). The PC draft endpoint refuses malformed requests before loading any model (request-shape tests in `pc/persona/`; not run on a live PC). The script has not been run on the real PC yet.
 
 ## Manual
 

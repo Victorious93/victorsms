@@ -2,6 +2,38 @@
 
 ## Unreleased
 
+### Security (PC persona Python packages, 29 December 2026)
+
+- `pc/persona/requirements.txt`: transformers 4.56.2 → 5.27.1 (a major version), peft 0.17.1 → 0.22.0 (needed for transformers 5), fastapi 0.115.12 → 0.170.1, which brings starlette 1.11.2 in place of 0.46.2.
+- `pc/persona/requirements-qwen35.txt`: transformers 5.5.0 → 5.27.1.
+- Fix: in transformers 5 the PC draft endpoint (`POST /v1/draft-chat`) got a dict back from the chat template and answered "Draft model unavailable". It now asks for plain token ids, as Night School already did. This also affected the Qwen3.5 environment before this change.
+- Tests run on a PC-less Linux container with Python 3.12 and torch 2.8.0 (CPU only): main environment 94 passed, 1 skipped (llama-cpp not installed), up from 93 passed and 2 skipped on the old pins; Qwen3.5 environment 52 passed. No real model, GPU, ROCm or phone was used.
+
+### Security (dependency upgrades, 29 December 2026)
+
+- Kotlin (compiler and Gradle plugin) 2.4.10 → 2.4.21, a patch release in the same line (GHSA-r937-wjx7-w2jp, fixed from 2.4.20).
+- jsoup 1.18.3 → 1.23.2 in `mail-core`, the HTML sanitiser for incoming mail (GHSA-65r4-943x-97jj, GHSA-pmhh-3w7g-xqp8).
+- org.json 20250517 → 20261213, used only by the app's JVM unit tests (GHSA-ghc9-756g-vrcv).
+- Found by the weekly dependency scan. No behaviour change intended. CI runs the unit tests and builds; not tried on a phone.
+
+### Added (compare two PC models on the phone, 29 December 2026)
+
+- Assistant & persona → Compare two PC models: pick two approved models, enter a made-up task and ask both. Replies show as Reply A and Reply B in random order; the model names appear after you rate both.
+- You rate rule-following, edits needed and safety. Reply time is shown but never decides. The result is only a suggestion: your selected model is not changed and nothing is sent or saved.
+- Only the made-up task goes to the PC, not your persona or messages. A task with long numbers, addresses or links is refused.
+- ModelTrialTest (6). Not tried on a phone or a live PC.
+
+### Added (character cards from PNG and zip files, and card export, 29 December 2026)
+
+- Import now finds a character card inside a PNG card picture (`chara` or `ccv3` text chunk) or a zip / `.charx` card (`card.json`, or the only card in it). The same preview and rules apply: style and examples only, no instructions, extensions or links. V3 cards are read for the same fields.
+- A picture or `.charx` file with no card shows a message and imports nothing.
+- Export card writes the active persona as a plain Character Card V2 (description only).
+- CharacterCardFilesTest (7). Not tried on a phone.
+
+### Tests (PC draft endpoint request shape, 28 December 2026)
+
+- `pc/persona/test_server_request_shape.py` pins that a malformed `/v1/draft-chat` request gets a fixed 400 (or 413 over 131072 bytes) before any model loads. No behaviour change.
+
 ### Changed (search by meaning refuses secret-looking searches, 27 December 2026)
 
 - A search that looks like a verification code, a password or payment details is not sent to the PC. Keyword results stay.

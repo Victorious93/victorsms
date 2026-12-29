@@ -1,0 +1,104 @@
+# Build release-signed VictorSMS APKs (standard edition) with the owner's own key. Manual only. Publishes nothing.
+# The voip edition is left out: its GPLv3 Linphone and the Twilio Voice SDK need a licence decision before release.
+#
+# Needs repository secrets (the owner adds them; nothing here creates or stores a key):
+#   VICTORSMS_RELEASE_KEYSTORE_B64  base64 of the release .jks
+#   VICTORSMS_RELEASE_STORE_PASSWORD, VICTORSMS_RELEASE_KEY_ALIAS, VICTORSMS_RELEASE_KEY_PASSWORD
+# If any is missing the job stops before building, so an unsigned or debug-signed APK is never labelled "release".
+#
+# Gates: runs only on main, and only for a commit with a green android.yml run. The APKs and SHA256SUMS are kept
+# as a workflow artifact for 7 days. Making a GitHub release from them is a separate owner step.
+name: Release-signed build
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: release-signed
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    name: Build release-signed APKs
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Must run on main
+        run: |
+          [ "$GITHUB_REF" = "refs/heads/main" ] || { echo "::error::run this from main only" >&2; exit 1; }
+
+      - uses: actions/checkout@v4
+
+      - name: Require green CI for this exact commit
+        run: |
+          set -euo pipefail
+          n="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow android.yml --commit "$GITHUB_SHA" --status success --json databaseId --jq length)"
+          [ "$n" -ge 1 ] || { echo "::error::no successful android.yml run for $GITHUB_SHA; wait for CI on main, then retry" >&2; exit 1; }
+
+      - name: Require the signing secrets
+        env:
+          KS_B64: ${{ secrets.VICTORSMS_RELEASE_KEYSTORE_B64 }}
+          SP: ${{ secrets.VICTORSMS_RELEASE_STORE_PASSWORD }}
+          KA: ${{ secrets.VICTORSMS_RELEASE_KEY_ALIAS }}
+          KP: ${{ secrets.VICTORSMS_RELEASE_KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$KS_B64" ] || missing="$missing VICTORSMS_RELEASE_KEYSTORE_B64"
+          [ -n "$SP" ] || missing="$missing VICTORSMS_RELEASE_STORE_PASSWORD"
+          [ -n "$KA" ] || missing="$missing VICTORSMS_RELEASE_KEY_ALIAS"
+          [ -n "$KP" ] || missing="$missing VICTORSMS_RELEASE_KEY_PASSWORD"
+          [ -z "$missing" ] || { echo "::error::signing secrets not set:$missing. Nothing was built." >&2; exit 1; }
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Assemble release APKs
+        env:
+          KS_B64: ${{ secrets.VICTORSMS_RELEASE_KEYSTORE_B64 }}
+          VICTORSMS_RELEASE_STORE_PASSWORD: ${{ secrets.VICTORSMS_RELEASE_STORE_PASSWORD }}
+          VICTORSMS_RELEASE_KEY_ALIAS: ${{ secrets.VICTORSMS_RELEASE_KEY_ALIAS }}
+          VICTORSMS_RELEASE_KEY_PASSWORD: ${{ secrets.VICTORSMS_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          ks="$RUNNER_TEMP/victorsms-release.jks"
+          printf '%s' "$KS_B64" | base64 -d > "$ks"
+          trap 'rm -f "$ks"' EXIT
+          VICTORSMS_RELEASE_STORE_FILE="$ks" ./gradlew assembleStandardRelease --stacktrace
+
+      - name: Verify signatures and identity
+        run: |
+          set -euo pipefail
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)"
+          shopt -s nullglob
+          apks=(app/build/outputs/apk/standard/release/*.apk)
+          [ "${#apks[@]}" -ge 1 ] || { echo "::error::no release APKs were built" >&2; exit 1; }
+          for apk in "${apks[@]}"; do
+            case "$apk" in *unsigned*) echo "::error::$apk is unsigned" >&2; exit 1;; esac
+            "$BT/apksigner" verify --print-certs "$apk" > /tmp/certs.txt
+            if grep -q "CN=Android Debug" /tmp/certs.txt; then echo "::error::$apk is signed with a debug key" >&2; exit 1; fi
+            grep "certificate SHA-256 digest" /tmp/certs.txt | sed "s|^|$(basename "$apk"): |"
+            "$BT/aapt2" dump badging "$apk" | grep -q "^package: name='com.victorious.sms" || { echo "::error::$apk has the wrong package id" >&2; exit 1; }
+          done
+
+      - name: Checksums
+        run: |
+          set -euo pipefail
+          mkdir dist
+          cp app/build/outputs/apk/standard/release/*.apk dist/
+          (cd dist && sha256sum *.apk > SHA256SUMS && sha256sum -c SHA256SUMS)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: victorsms-release-signed-${{ github.sha }}
+          path: dist/
+          retention-days: 7

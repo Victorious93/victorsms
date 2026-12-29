@@ -73,7 +73,8 @@ def predict(tag, messages):
             tokenizer, model = school.load(base, os.environ.get("VPE_DEVICE", "cpu"))
             cache[tag] = tokenizer, PeftModel.from_pretrained(model, folder, local_files_only=True).eval()
         tokenizer, model = cache[tag]
-        ids = tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True)
+        ids = tokenizer.apply_chat_template(messages, tokenize=True, return_dict=False,
+                                            add_generation_prompt=True)
         if len(ids) + 96 > min(4096, model.config.max_position_embeddings):
             raise HTTPException(413, "Shorten the persona or conversation")
         with torch.no_grad():

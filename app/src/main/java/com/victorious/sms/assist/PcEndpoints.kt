@@ -102,6 +102,33 @@ object PcLlm {
     }
 }
 
+/**
+ * One reply from one named PC draft model, for the owner's side-by-side comparison only. [approved] is the list the
+ * PC just returned from /v1/draft-models; any other name is refused before a connection. The pinned model and other
+ * settings are not changed, and the reply is only shown on screen.
+ */
+object PcTrial {
+    fun reply(s: PcSettings, approved: List<String>, model: String, messages: List<ChatMsg>): String {
+        val base = s.llmUrl
+        require(base.startsWith("http")) { "Set the PC LLM URL in Settings → Assistant & persona" }
+        require(model in approved) { "Find PC models again." }
+        LocalOnlyMode.check(s.appContext)
+        val body = JSONObject().put("model", model).put("stream", false)
+            .put("messages", JSONArray().apply { messages.forEach { put(JSONObject().put("role", it.role).put("content", it.content)) } })
+        val c = URL(base + "/v1/draft-chat").openConnection() as HttpURLConnection
+        c.instanceFollowRedirects = false
+        c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 5_000; c.readTimeout = 120_000
+        c.setRequestProperty("Content-Type", "application/json"); c.pcAuth(s)
+        try {
+            c.outputStream.use { it.write(body.toString().toByteArray()) }
+            if (c.responseCode != 200) throw IllegalStateException("LLM endpoint returned HTTP ${c.responseCode}")
+            val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+            check(j.optString("model") == model) { "Unexpected draft model" }
+            return j.optJSONObject("message")?.optString("content").orEmpty().trim()
+        } finally { c.disconnect() }
+    }
+}
+
 /** TTS: POST {ttsUrl} {"text","voice","format":"mp3"} -> audio (mp3 preferred; wav also accepted). Saved encrypted in files/voice_notes/. */
 object PcTts {
     fun synthesize(context: Context, s: PcSettings, voice: ConsentedVoice, text: String): File {

@@ -783,6 +783,19 @@ The original answer and later rows are excluded from the transcript. A repeated 
 in earlier texts or persona examples may block the test. This is a qualitative comparison,
 not a guarantee that a model has never seen the answer. No SMS is sent.
 
+### Compare two PC models
+
+In Assistant & persona, tap **Find PC models**, then **Open comparison** under "Compare two PC models". Pick two
+different models and write a made-up task, such as a friend asking about dinner. Text with long numbers, email
+addresses or links is refused, so real messages stay out. **Ask both models** sends only that task and a short
+drafting instruction to your PC, not your persona or any saved message.
+
+The replies show as Reply A and Reply B in a random order. Rate each one: how many edits it needs, whether it broke
+the task's rules, and whether it is unsafe. The model names appear after both are rated. Reply time is shown but
+never decides: a faster model never beats a better-rated one, and equal ratings give no pick. An unsafe or failed
+reply rules that model out. The result is only a suggestion. To use a model for drafts, select it in the list
+above. Nothing is saved and nothing is sent.
+
 ### Teach Mode in a SIM conversation
 
 1. Open an existing SMS thread. **Take over** hides the drafting, voice and replay controls. **Resume AI** restores them. You still tap Send yourself.
@@ -952,7 +965,7 @@ If the draft looks like a verification code, a password or payment details, Vict
 
 ## Preview a character card before saving
 
-In Assistant & persona, Import a Character Card JSON file. VictorSMS shows the style and examples it would add, and names the fields it leaves out, such as instructions and extensions. Web links are removed. Tap Save to add it, or Cancel to leave your persona as it is. After a save, Roll back card puts back the persona from before that card.
+In Assistant & persona, Import a character card: a JSON file, a PNG card picture, or a zip or `.charx` card. VictorSMS shows the style and examples it would add, and names the fields it leaves out, such as instructions and extensions. Web links are removed. Tap Save to add it, or Cancel to leave your persona as it is. After a save, Roll back card puts back the persona from before that card. A picture or `.charx` file that holds no card imports nothing. **Export card** saves the active persona as a plain Character Card V2 file you pick; it holds the persona as its description and nothing else.
 
 
 ## Search by meaning and secrets

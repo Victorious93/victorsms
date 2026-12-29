@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Base64
+import com.victorious.comms.CharacterCardFiles
 import com.victorious.sms.atrest.AtRest
 import org.json.JSONArray
 import org.json.JSONObject
@@ -74,11 +75,38 @@ class PersonaStore(private val context: Context) {
 
     private val previousFile = File(context.filesDir, "persona.prev")
 
-    /** Reads a picked file as text, without saving it. Used to preview a character card before saving. */
-    fun readPicked(uri: Uri): String {
+    /**
+     * What a picked file holds, read without saving anything. [cardJson] is the card JSON for a PNG card or a zip /
+     * `.charx` card, or the file's own text otherwise. [cardOnly] is true for a picture or `.charx` file: those are
+     * never imported as persona text, so when they hold no card the screen says so instead of importing them.
+     */
+    data class Picked(val cardJson: String, val cardOnly: Boolean)
+
+    fun readPicked(uri: Uri): Picked {
         val name = displayName(uri).lowercase()
-        if (name.endsWith(".zip")) return ""
-        return context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8).take(max) }.orEmpty()
+        val cardOnly = name.endsWith(".png") || name.endsWith(".charx")
+        val bytes = context.contentResolver.openInputStream(uri)?.use { readCapped(it, PICK_MAX_BYTES) } ?: return Picked("", cardOnly)
+        return when {
+            name.endsWith(".png") -> Picked(CharacterCardFiles.jsonFromPng(bytes).orEmpty(), true)
+            name.endsWith(".charx") -> Picked(CharacterCardFiles.jsonFromZip(bytes).orEmpty(), true)
+            name.endsWith(".zip") -> Picked(CharacterCardFiles.jsonFromZip(bytes).orEmpty(), false)
+            else -> Picked(bytes.toString(Charsets.UTF_8).take(max), false)
+        }
+    }
+
+    /** The active persona as a plain Character Card V2 (description only; no instructions or extensions). */
+    fun exportCard(name: String): String = CharacterCardFiles.exportV2(name, text())
+
+    private fun readCapped(input: java.io.InputStream, limit: Int): ByteArray? {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            out.write(buf, 0, n)
+            if (out.size() > limit) return null
+        }
+        return out.toByteArray()
     }
 
     /** Appends reviewed character-card text. Keeps the persona from before this save so it can be rolled back. */
@@ -262,6 +290,9 @@ class PersonaStore(private val context: Context) {
 
         /** One lock for every PersonaStore instance, so a check for a free label and the write that follows cannot interleave. */
         private val LIBRARY_LOCK = Any()
+
+        /** Largest picked file read for a character card (a PNG card is a picture with the card inside). */
+        private const val PICK_MAX_BYTES = 16 * 1024 * 1024
 
         internal fun record(label: String, text: String): String =
             JSONObject().put("v", 1).put("label", label).put("text", text).toString()
