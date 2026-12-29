@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added (Continuity draft-offer rules, 29 December 2026)
+
+- `DraftOffers` (comms-core, pure Kotlin): rules for a draft a paired peer offers back. An offer is kept only if it matches an open request's peer, conversation and request ID, the peer holds a grant and the conversation is in its scope, and its expiry is within 15 minutes and not past the request. Stale, duplicate, revoked, empty, over-1600-character or surplus offers are dropped with a reason; a repeat never overwrites the owner's edit; decline forgets the offer; revoking a peer drops its waiting offers; there is no send path. `DraftOffersTest` (16) passes outside Gradle (Kotlin 2.3.21, JUnit 4.13.2). Not wired into the app, no transport, not tried on a phone.
+
 ### Security (PC persona Python packages, 29 December 2026)
 
 - `pc/persona/requirements.txt`: transformers 4.56.2 → 5.27.1 (a major version), peft 0.17.1 → 0.22.0 (needed for transformers 5), fastapi 0.115.12 → 0.170.1, which brings starlette 1.11.2 in place of 0.46.2.

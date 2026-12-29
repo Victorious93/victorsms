@@ -210,7 +210,7 @@ Reference — [OpenUltron review](https://github.com/codeWithNitish01/OpenUltron
 Planned under the [shared fleet roadmap](https://github.com/Victorious93/fleet-manifest/blob/main/ROADMAP.md#victorious-continuity). Phase numbers follow the fleet plan.
 
 - [ ] **Phases 2–3.** Let a selected peer view approved conversation previews and return a draft or notification reply. Require both a peer grant and conversation scope. Hide private previews and verification codes. Keep final recipient, SIM and content review on the sending phone.
-- [ ] Bind the draft to its conversation, request ID and expiry. Drop stale, duplicate or revoked offers. Preserve local edits and let the user decline without affecting the thread.
+- [ ] Bind the draft to its conversation, request ID and expiry. Drop stale, duplicate or revoked offers. Preserve local edits and let the user decline without affecting the thread. Rules built 29 Dec 2026 (`DraftOffers` in comms-core, `DraftOffersTest` 16, JVM; not wired into the app, no transport, not on a phone): an offer must match an open request's peer, conversation and request ID, the peer must hold a grant and the conversation must be in its scope, expiry is capped (15 minutes, never past the request), repeats and reused IDs are dropped without touching a local edit, revoking a peer drops its waiting offers, and the type has no send path. The peer transport and the review screen are still open.
 
 Use synthetic messages to verify one draft after reconnect, no send on receipt or decline, and no thread access from a second paired device.
 
