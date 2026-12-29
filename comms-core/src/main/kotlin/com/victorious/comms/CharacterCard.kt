@@ -6,7 +6,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 /**
- * Character Card V2 (and the older flat V1 card) read as plain persona data.
+ * Character Card V2 and V3 (and the older flat V1 card) read as plain persona data. V3 cards are read for the same
+ * style and example fields as V2; anything V3 adds (assets, lorebook, extensions) is left out.
  * Only style and example fields are kept. Instructions, extensions, links and anything that looks like a tool,
  * grant, send rule or provider setting are left out. Pure Kotlin; nothing is saved here.
  */
@@ -30,7 +31,7 @@ object CharacterCard {
         val data = root["data"] as? JsonObject
         val card: JsonObject
         val prefix: String
-        if (spec == "chara_card_v2" && data != null) {
+        if ((spec == "chara_card_v2" || spec == "chara_card_v3") && data != null) {
             card = data
             prefix = "data."
         } else if (spec.isBlank() && data == null && (root.containsKey("personality") || root.containsKey("mes_example")) && root.containsKey("name")) {
