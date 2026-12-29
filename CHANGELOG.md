@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Security (PC persona Python packages, 29 December 2026)
+
+- `pc/persona/requirements.txt`: transformers 4.56.2 → 5.27.1 (a major version), peft 0.17.1 → 0.22.0 (needed for transformers 5), fastapi 0.115.12 → 0.170.1, which brings starlette 1.11.2 in place of 0.46.2.
+- `pc/persona/requirements-qwen35.txt`: transformers 5.5.0 → 5.27.1.
+- Fix: in transformers 5 the PC draft endpoint (`POST /v1/draft-chat`) got a dict back from the chat template and answered "Draft model unavailable". It now asks for plain token ids, as Night School already did. This also affected the Qwen3.5 environment before this change.
+- Tests run on a PC-less Linux container with Python 3.12 and torch 2.8.0 (CPU only): main environment 94 passed, 1 skipped (llama-cpp not installed), up from 93 passed and 2 skipped on the old pins; Qwen3.5 environment 52 passed. No real model, GPU, ROCm or phone was used.
+
 ### Added (compare two PC models on the phone, 29 December 2026)
 
 - Assistant & persona → Compare two PC models: pick two approved models, enter a made-up task and ask both. Replies show as Reply A and Reply B in random order; the model names appear after you rate both.
