@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added (secrets inside links kept out of AI draft requests, 30 December 2026)
+
+- `DraftFilter` (comms-core) also leaves out a line holding a web address with a user name and password in it (`https://user:secret@host/`, which the email mask would only half hide), a pasted `Authorization: Basic ...` header, or a link carrying a secret in its query (`?token=`, `&api_key=`, `access_token=`, `client_secret=`, `password=`, `signature=` and similar, value of 8+ characters). The line becomes the usual placeholder, counted as "a password or key". Ordinary links, short values and plain talk ("the basic plan") are not held back. New `DraftFilterLinkSecretTest` (5 tests); all 39 DraftFilter tests pass, compiled and run standalone with the Kotlin 2.0.21 compiler from Gradle's lib folder and JUnit 4.13.2, not through Gradle, so CI is the first Gradle run. Not on a phone. Fleet Guide: Draft reply also holds back lines with passwords or tokens inside links.
+
 ### Added (ID numbers kept out of AI draft requests, 30 December 2026)
 
 - `DraftFilter` (comms-core) also leaves out a government ID number: a label such as SSN, social security number, passport number, driver's license number or tax ID number with digits next to it, or the shape of a US social security number (123-45-6789; the never-issued 000, 666, 9xx, 00 and 0000 blocks do not count). The whole line is replaced by the usual placeholder and the preview says "looked like an ID number". The label alone ("do you have your passport number?") is ordinary talk and stays. New `DraftFilterIdNumberTest` (5 tests); all 34 DraftFilter tests pass, compiled and run standalone with the Kotlin 2.0.21 compiler from Gradle's lib folder and JUnit 4.13.2, not through Gradle (no dependency access here), so CI is the first Gradle run. Not on a phone. Fleet Guide: Draft reply now also holds back lines that look like ID numbers.

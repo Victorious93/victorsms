@@ -13,6 +13,8 @@ package com.victorious.comms
  * value given with a short label such as "pw", "pass", "login" or "wifi", are left out too. A password with no label
  * and no recognisable shape is still not caught. Since 30 December 2026 a government ID number is left out too: a label
  * such as "SSN" or "passport number" with digits next to it, or the shape of a US social security number (123-45-6789).
+ * Since 30 December 2026 a web address with a user name and password in it, a pasted "Authorization: Basic" header and a
+ * link carrying a secret in its query ("?token=...", "&api_key=...") are left out too.
  */
 object DraftFilter {
     enum class Reason(val plain: String) {
@@ -55,6 +57,17 @@ object DraftFilter {
 
     /** The shape of a US social security number, 123-45-6789, without the never-issued 000, 666, 9xx, 00 and 0000 blocks. */
     private val ssnShape = Regex("(?<!\\d)(?!000|666|9\\d\\d)\\d{3}-(?!00)\\d{2}-(?!0000)\\d{4}(?![\\d-])")
+    /** A web address with a user name and password in it ("https://user:secret@host/"), which the email mask would only half hide. */
+    private val urlCredentials = Regex("(?i)\\b[a-z][a-z0-9+.-]{1,15}://[^\\s/@:]+:[^\\s/@]+@[^\\s/]")
+
+    /** "Authorization: Basic <base64>" (a pasted header). Plain "basic" in ordinary talk has no 12+ character base64 value after it. */
+    private val basicAuth = Regex("(?i)\\bauthorization\\s*[:=]\\s*basic\\s+[A-Za-z0-9+/]{12,}={0,2}")
+
+    /** A secret carried in a link's query ("?token=...", "&api_key=..."): the value must be 8+ characters. */
+    private val querySecret = Regex(
+        "(?i)[?&;](?:access[_-]?token|refresh[_-]?token|auth[_-]?token|id[_-]?token|token|secret|client[_-]?secret|password|passwd|pwd|api[_-]?key|apikey|signature|sig)=[^\\s&#]{8,}",
+    )
+
     /**
      * "Bearer <token>" (an Authorization header or a pasted one). The word "bearer" alone is ordinary English ("the bearer of
      * this letter"), so it counts only when what follows looks like a token: 16+ token characters with at least one digit, or
@@ -101,6 +114,7 @@ object DraftFilter {
         if (tokenLike.containsMatchIn(text)) return Reason.CREDENTIAL
         if (credentialWords.containsMatchIn(text)) return Reason.CREDENTIAL
         if (bearer(text)) return Reason.CREDENTIAL
+        if (urlCredentials.containsMatchIn(text) || basicAuth.containsMatchIn(text) || querySecret.containsMatchIn(text)) return Reason.CREDENTIAL
         if (cardCandidate.findAll(text).any { luhn(it.value.filter(Char::isDigit)) }) return Reason.PAYMENT
         if (cardSecurity.containsMatchIn(text) && someDigits.containsMatchIn(text)) return Reason.PAYMENT
         if (bankWords.containsMatchIn(text) && someDigits.containsMatchIn(text)) return Reason.PAYMENT

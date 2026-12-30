@@ -916,6 +916,8 @@ A text you send from a Twilio alias or a Matrix room after Draft reply is labell
 
 Draft reply also leaves out a message that contains a "Bearer" token before anything goes to your PC. Ordinary sentences that use the word "bearer" are not affected.
 
+Draft reply also leaves out a message with a password in a web address (`https://name:password@site`), a pasted "Authorization: Basic" header, or a link that carries a token, key or password in its address (`?token=...`). Ordinary links are not affected.
+
 
 ## Privacy of the audit log and draft status
 
