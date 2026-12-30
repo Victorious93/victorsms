@@ -37,6 +37,7 @@ The first-run screen walks through these, and none of them is required. As the s
 
 ## Features
 
+- [Compare texting adapters](pc/persona/README.md#compare-with-the-active-version) on the same reviewed exam before switching. The PC reports losses and per-reply win counts. You keep control of promotion.
 - [Night School idle training](pc/persona/README.md#optional-ubuntu-idle-training) lets a private Ubuntu PC train from reviewed examples while you are away. You choose whether to activate each candidate.
 
 Everything optional stays **off by default**. Each item is described in the [manual](docs/MANUAL.md). Items below are in the code; none of them have been tried on a phone.
