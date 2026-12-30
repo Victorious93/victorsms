@@ -201,3 +201,38 @@ def test_nothing_the_endpoint_handles_is_written_to_logs_or_the_console(monkeypa
     seen = caplog.text + out.out + out.err
     for s in secrets:
         assert s not in seen
+
+
+def test_oversized_or_oddly_shaped_messages_are_refused_before_any_model_call(monkeypatch):
+    calls = []
+    fake_ollama(monkeypatch, calls=calls)
+    ok = {"role": "user", "content": "hi"}
+    odd = (
+        [ok] * (shim.MAX_DRAFT_MESSAGES + 1),
+        ["hi"], [None], [{"role": "user"}], [{"content": "hi"}],
+        [{"role": "user", "content": ["hi"]}], [{"role": "user", "content": 5}],
+        [{"role": "tool", "content": "hi"}], [{"role": ["user"], "content": "hi"}],
+        [{"role": "user", "content": "hi", "tool_calls": [{"x": 1}]}],
+        [{"role": "user", "content": "hi", "images": ["AAAA"]}],
+    )
+    for messages in odd:
+        r = c.post("/v1/draft-chat", headers=AUTH, json={"model": "chosen", "messages": messages})
+        assert r.status_code == 400, messages
+    assert calls == []
+
+
+def test_a_body_over_the_size_limit_is_a_413_without_a_model_call_or_echo(monkeypatch):
+    calls = []
+    fake_ollama(monkeypatch, calls=calls)
+    big = [{"role": "user", "content": "BIG-MARKER-" + "x" * shim.MAX_DRAFT_BODY}]
+    r = c.post("/v1/draft-chat", headers=AUTH, json={"model": "chosen", "messages": big})
+    assert r.status_code == 413 and "BIG-MARKER" not in r.text
+    assert calls == []
+
+
+def test_the_three_chat_roles_and_the_maximum_message_count_still_pass(monkeypatch):
+    calls = []
+    fake_ollama(monkeypatch, calls=calls)
+    messages = [{"role": ("system", "user", "assistant")[i % 3], "content": "m%d" % i} for i in range(shim.MAX_DRAFT_MESSAGES)]
+    r = c.post("/v1/draft-chat", headers=AUTH, json={"model": "chosen", "messages": messages})
+    assert r.status_code == 200 and calls == [{"model": "chosen", "messages": messages, "stream": False}]
