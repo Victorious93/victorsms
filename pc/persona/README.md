@@ -84,6 +84,27 @@ prediction of those tokens. It does not measure personality as a percentage.
 The promotion gate compares with the unadapted base only. Compare against
 the current active version too before replacing it.
 
+### Compare with the active version
+
+```bash
+school compare "$VERSION" "$PAIRS"
+```
+
+The PC reloads the active adapter and candidate one at a time. With no active
+adapter it uses the base. The JSON summary identifies both versions and shows
+mean reply loss, wins and ties. Each example counts once. A win means lower
+loss on that reply. Review actual drafts for style and factual accuracy before
+switching. Comparing leaves the active model and rollback history untouched.
+
+New training reports include a fingerprint of the exact exam pairs. Keep the
+exam fixed when adding training examples. Reordering rows is fine. If either
+report lacks the fingerprint or the exam changed, compare refuses to rank
+the versions. Older versions still support drafts and rollback. Train fresh
+candidates with a shared exam for a verified comparison. Keep reports private
+along with the reviewed examples.
+
+### Select or roll back
+
 After reviewing the candidate, run
 
 ```bash

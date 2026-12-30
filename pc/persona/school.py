@@ -116,15 +116,27 @@ def loss(model, example):
                  labels=torch.tensor([labels], device=model.device), use_cache=False).loss
 
 
-def evaluate(model, exam, guard):
+def exam_id(rows):
+    # Preserve the exact approved contexts and replies, independent of file order.
+    payload = json.dumps(sorted(rows), separators=(",", ":")).encode()
+    return hashlib.sha256(payload).hexdigest()
+
+
+def reply_losses(model, exam, guard):
     import torch
     model.eval()
+    values = []
     with torch.no_grad():
-        result = 0.0
         for row in exam:
             guard()
-            result += loss(model, row).item()
-        result /= len(exam)
+            value = loss(model, row).item()
+            check(math.isfinite(value), "Non-finite evaluation loss")
+            values.append(value)
+    return values
+
+
+def evaluate(model, exam, guard):
+    result = sum(reply_losses(model, exam, guard)) / len(exam)
     check(math.isfinite(result), "Non-finite evaluation loss")
     return result
 
@@ -172,7 +184,7 @@ def fit(args, root, *, guard=lambda final=False: None, snapshot=None, job=None):
         check(math.isclose(score, verified, rel_tol=1e-4), "Reload changed exam loss")
         report = dict(version=version, base=identity, adapter=fingerprint(folder, True),
                       train=len(train), exam=len(exam), epochs=args.epochs,
-                      base_loss=baseline, adapter_loss=verified)
+                      exam_id=exam_id(splits["exam"]), base_loss=baseline, adapter_loss=verified)
         if job is not None:
             report["idle_job"] = job
         (folder / "report.json").write_text(json.dumps(report, indent=2))
@@ -188,6 +200,46 @@ def resolve(root, version, base):
     check(report["version"] == version and report["base"] == fingerprint(base)
           and report["adapter"] == fingerprint(folder, True), "Wrong base or changed adapter")
     return folder, report
+
+
+def compare(root, args):
+    """Score one challenger against the current selection, without writing either."""
+    from peft import PeftModel
+
+    pointer = root / "selection.json"
+
+    def active():
+        return json.loads(pointer.read_text())["active"] if pointer.exists() else None
+
+    current = active()
+    check(current != args.version, "Already active")
+    pairs = dataset(args.data)["exam"]
+    identity = exam_id(pairs)
+
+    def verified(version):
+        folder, report = resolve(root, version, args.base)
+        check(report.get("exam_id") == identity, "Missing or different held-out exam. Use matching training runs.")
+        return folder
+
+    challenger = verified(args.version)
+    incumbent = verified(current) if current else None
+
+    def score(folder):
+        tokenizer, model = load(args.base, args.device)
+        if folder:
+            model = PeftModel.from_pretrained(model, folder, local_files_only=True)
+        rows = (encode(tokenizer, pair) for pair in pairs)
+        return reply_losses(model, rows, lambda: None)
+
+    before = score(incumbent)
+    gc.collect()
+    after = score(challenger)
+    check(active() == current, "Active selection changed. Compare again.")
+    wins = sum(a < b for a, b in zip(after, before))
+    ties = sum(a == b for a, b in zip(after, before))
+    return dict(active=current or "base", candidate=args.version, exam=len(pairs),
+                active_loss=sum(before) / len(pairs), candidate_loss=sum(after) / len(pairs),
+                candidate_wins=wins, ties=ties, active_wins=len(pairs) - wins - ties)
 
 
 def select(root, args):
@@ -293,6 +345,9 @@ def main():
     train.add_argument("data", type=Path)
     train.add_argument("--epochs", type=int, choices=range(1, 11), default=1)
     commands.add_parser("draft").add_argument("--version", default="active")
+    comparison = commands.add_parser("compare")
+    comparison.add_argument("version")
+    comparison.add_argument("data", type=Path)
     promote = commands.add_parser("promote")
     promote.add_argument("version")
     promote.add_argument("--reviewed", action="store_true")
@@ -302,7 +357,8 @@ def main():
     root = args.root
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     check(root.stat().st_mode & 0o077 == 0, "Use a private directory (mode 700)")
-    action = {"practice": lambda: practice(args), "train": lambda: fit(args, root), "draft": lambda: draft(root, args)}
+    action = {"compare": lambda: compare(root, args),
+              "practice": lambda: practice(args), "train": lambda: fit(args, root), "draft": lambda: draft(root, args)}
     print(json.dumps(action.get(args.command, lambda: select(root, args))(), indent=2))
 
 

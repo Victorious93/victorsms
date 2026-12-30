@@ -46,6 +46,8 @@ Handoff: when a ChatGPT draft needs hardening, tests, or review, add it as a Cla
 
 ## Roadmap / Status
 
+- Night School can compare a candidate with the active LoRA or base on matching held-out examples without changing the selection. Paired phone review is still pending.
+
 - Night School idle scheduling restored for the current trainer and imported-model server. Verify on Ubuntu with a real desktop session before claiming live idle detection.
 
 - [Certain] PC shortlist and fictional trials for imported models implemented. Check the model shortlist against the target computer and verify on the phone before release.
@@ -76,6 +78,8 @@ See `ROADMAP.md` in this repo for the full roadmap. Re-check the default branch 
 Keep this section current: check off or remove items when they ship, and add new ones as they come up.
 
 ## Changelog
+
+- 2026-12-30 — Victorious. Night School can compare a candidate with the active LoRA or base on matching held-out examples without changing the selection.
 
 - 30 December 2026 (g): Tests only: `pc/test_draft_chat.py` gains one test (10 total, no source change). Across a successful draft, a wrong token (401), an unapproved model (403) and a reply from the wrong model (502), the prompt text, the token, a wrong token and the model's reply appear in no log record and not on stdout/stderr. Mutation-checked once (a print of the body makes it fail). Only this process's own output is checked, not uvicorn's access log. No Ollama, not on a phone. Fleet Guide: no user-visible change. README: no change.
 - 30 December 2026 (f): Tests only: failure and limit cases of the standalone PC draft endpoint (`pc/persona/test_server_failures.py`, 11 tests, fake model loader, no torch, no behaviour change). Pins: the exact 131072-byte body limit, a crashing model or loader is a 503 that hides the text and file paths, an empty answer is a 409 and drops the cache, adapter-style imports are not listed or served, an unreadable library is a 503 that hides the cause, GGUF always runs on CPU, and the activity marker is only written when `VPE_ROOT` is set. Mutation-checked (body limit and empty-answer check). Not run against a real model. Fleet Guide handbook: no user-visible change; no handbook file in this repo.
