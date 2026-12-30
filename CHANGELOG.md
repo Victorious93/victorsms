@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Optional writing style in the SIM draft preview, derived on the phone from approved training replies in that thread. No global change.
+
 ### Tests (PC draft model list setting, 30 December 2026)
 
 - `pc/test_draft_models_env.py` pins how the shim reads `VSMS_DRAFT_MODELS` (trimmed names, blanks approve nothing, 200-character limit, default when unset). No behaviour change.

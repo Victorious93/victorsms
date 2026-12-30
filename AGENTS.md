@@ -46,6 +46,8 @@ Handoff: when a ChatGPT draft needs hardening, tests, or review, add it as a Cla
 
 ## Roadmap / Status
 
+- [Certain] Implemented an optional SIM draft style preview using local Teach Mode patterns. Claude follow-up: test switching SIM and alias, cancelling preview and deleting a lesson before confirmation on a phone.
+
 - Night School can compare a candidate with the active LoRA or base on matching held-out examples without changing the selection. Paired phone review is still pending.
 
 - Night School idle scheduling restored for the current trainer and imported-model server. Verify on Ubuntu with a real desktop session before claiming live idle detection.
@@ -78,6 +80,8 @@ See `ROADMAP.md` in this repo for the full roadmap. Re-check the default branch 
 Keep this section current: check off or remove items when they ship, and add new ones as they come up.
 
 ## Changelog
+
+- 30 December 2026: Added per-draft style guidance and thread isolation checks. Fleet Guide handoff — In an existing SIM thread, approve at least two training replies in Teach Mode under one profile. When a pattern appears, tap **Draft reply** and choose that profile in the PC preview. Only the displayed style hints are added for this request. The usual persona and filtered chat still go to your PC if you confirm. Exam lessons are excluded. Phone verification pending.
 
 - 2026-12-30 — Victorious. Night School can compare a candidate with the active LoRA or base on matching held-out examples without changing the selection.
 
