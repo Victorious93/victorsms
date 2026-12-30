@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added (ID numbers kept out of AI draft requests, 30 December 2026)
+
+- `DraftFilter` (comms-core) also leaves out a government ID number: a label such as SSN, social security number, passport number, driver's license number or tax ID number with digits next to it, or the shape of a US social security number (123-45-6789; the never-issued 000, 666, 9xx, 00 and 0000 blocks do not count). The whole line is replaced by the usual placeholder and the preview says "looked like an ID number". The label alone ("do you have your passport number?") is ordinary talk and stays. New `DraftFilterIdNumberTest` (5 tests); all 34 DraftFilter tests pass, compiled and run standalone with the Kotlin 2.0.21 compiler from Gradle's lib folder and JUnit 4.13.2, not through Gradle (no dependency access here), so CI is the first Gradle run. Not on a phone. Fleet Guide: Draft reply now also holds back lines that look like ID numbers.
+
 ### Tests (model comparison edge cases, 30 December 2026)
 
 - `pc/persona/test_advisor_edges.py` (13 tests, fake metrics and answers, no torch, no behaviour change): incomplete or part-rated comparisons never recommend, rating and budget blockers, review quit and re-ask, bad names refused before any model runs, no prompts, answers or paths in the report. Not run with real models; not on a phone.
