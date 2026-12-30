@@ -973,3 +973,7 @@ In Assistant & persona, Import a character card: a JSON file, a PNG card picture
 ## Search by meaning and secrets
 
 If your search words look like a verification code, a password or payment details, VictorSMS does not send them to your PC. Keyword results on this phone still show. Saved messages that look like secrets are not sent to the PC for search by meaning.
+
+## Night School scheduling
+
+Use the [optional idle trainer](../pc/persona/README.md#optional-ubuntu-idle-training) on a private PC with a reviewed export. Review each candidate before promotion.
