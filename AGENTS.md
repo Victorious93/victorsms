@@ -46,6 +46,8 @@ Handoff: when a ChatGPT draft needs hardening, tests, or review, add it as a Cla
 
 ## Roadmap / Status
 
+- Night School idle scheduling restored for the current trainer and imported-model server. Verify on Ubuntu with a real desktop session before claiming live idle detection.
+
 - [Certain] PC shortlist and fictional trials for imported models implemented. Check the model shortlist against the target computer and verify on the phone before release.
 
 ### Open tasks (from the previous AGENTS.md)
@@ -76,6 +78,8 @@ Keep this section current: check off or remove items when they ship, and add new
 ## Changelog
 
 - 30 December 2026: Tests only: character-card save, rollback and export checked with fictional profiles (`PersonaStoreTest`, 3 new Robolectric tests, no behaviour change). Pins: rollback restores the exact earlier persona and then refuses a second rollback; a second card save rolls back one step only; export leaves the active persona untouched and reads back as plain V2 without instructions or extensions. Written but not run locally (Gradle could not download dependencies, Maven Central returned 429); CI is the first run. Not on a phone. Fleet Guide handbook: no handbook file in this repo; the PR description carries the entry. README: no user-visible change.
+- 2026-12-29 — Victorious ported the scheduler from #152 to the main branch code. Preserve model imports and owner promotion checks. Fleet Guide entry in the PR.
+
 - 29 December 2026: Tests only: the adapter (`persona:`) path of the PC draft endpoint (`pc/persona/test_adapter_path.py`, 12 tests, fake torch and peft, no behaviour change). Pins: only the current adapter is callable, one cached model with fresh loads on a switch and back, no text crossing between the adapter and an imported model, a selection change mid-draft returns no text, empty and over-long cases refused, errors do not echo the request. Passes with fastapi, httpx and pytest only; real adapter generation not tested (no torch here), not on a phone. Fleet Guide handbook: no handbook file in this repo; the PR description carries the entry. README: no user-visible change.
 - 29 December 2026 — Victorious added the PC advisor shortlist, fictional comparisons, fingerprinted reports and a guard against incomplete trials. Fleet Guide instructions in docs/MANUAL.md.
 
@@ -236,4 +240,3 @@ Whenever you add a feature, add new code, or merge a PR that changes behavior in
 2. Record the change for the Fleet Guide handbook (the offline fleet to-do manual maintained by the Fleet Guide bot), so the handbook stays current.
 
 Shared fleet standard: [victorious-fleet CLAUDE.md](https://github.com/Victorious93/victorious-fleet/blob/main/CLAUDE.md) and [fleet-manifest ROADMAP.md](https://github.com/Victorious93/fleet-manifest/blob/main/ROADMAP.md).
-
