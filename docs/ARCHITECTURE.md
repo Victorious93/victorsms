@@ -1193,3 +1193,7 @@ Status: built. Not run locally because the shared box was overloaded; verificati
 - If the search words look like a verification code, a password or payment details, search by meaning does not contact the PC. Keyword results on this phone stay, and the note says the search was not sent.
 - Saved messages that look like those secrets are left out of the texts sent to the PC for comparison. They can still appear in keyword results.
 - Tests: SemanticSecretFilterTest (3). Not tried on a phone.
+
+## Night School scheduling
+
+The PC idle worker uses logind, a per-root file lock and draft activity markers. It works from a validated in-memory snapshot and publishes candidates without changing selection. CPU fixture tests passed. Desktop timer deployment pending.
