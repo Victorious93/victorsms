@@ -800,6 +800,8 @@ above. Nothing is saved and nothing is sent.
 
 ### Teach Mode in a SIM conversation
 
+In an existing SIM thread, approve at least two training replies in Teach Mode under one profile. When a pattern appears, tap **Draft reply** and choose that profile in the PC preview. Only the displayed style hints are added for this request. The usual persona and filtered chat still go to your PC if you confirm. Exam lessons are excluded. Tap the selected profile again to remove it. The option starts off for each new draft. It neither changes the saved persona nor trains model weights.
+
 1. Open an existing SMS thread. **Take over** hides the drafting, voice and replay controls. **Resume AI** restores them. You still tap Send yourself.
 2. Tap **Teach off**, turn on **Review my new replies**, choose a training profile name and close the panel. This works independently of takeover. The profile keeps examples separate from your active draft persona.
 3. Type and send a reply. Tap **Teach on** to see eligible replies after carrier submission succeeds. Tap a reply to edit, or **Skip**. Prefilled, copied-from-receipt and assistant drafts remain excluded until you clear the composer. Some phones may not match a send receipt to a thread. Pasted text can appear as typed, so approve only your own words.

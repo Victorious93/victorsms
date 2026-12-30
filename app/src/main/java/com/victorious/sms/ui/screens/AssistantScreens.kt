@@ -1,5 +1,9 @@
 package com.victorious.sms.ui.screens
 
+import com.victorious.sms.assist.LessonBook
+import com.victorious.sms.assist.ThreadStyle
+import com.victorious.sms.assist.threadStyles
+import com.victorious.sms.assist.withThreadStyle
 import android.content.Intent
 import android.media.MediaPlayer
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -301,7 +305,7 @@ sealed interface VoiceTarget {
 
 /** Draft + voice-note controls for a thread. Never sends by itself: the draft goes into the composer, and a voice note leaves only after you confirm. */
 @Composable
-fun AssistBar(contact: String, history: () -> List<Pair<Boolean, String>>, draft: String, voiceTarget: VoiceTarget? = null, onDraft: (String) -> Unit) {
+fun AssistBar(contact: String, history: () -> List<Pair<Boolean, String>>, draft: String, voiceTarget: VoiceTarget? = null, simThread: Long = 0L, onDraft: (String) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -310,7 +314,12 @@ fun AssistBar(contact: String, history: () -> List<Pair<Boolean, String>>, draft
     var confirmRoom by remember { mutableStateOf(false) }
     var translateDraft by remember { mutableStateOf<String?>(null) }
     var review by remember { mutableStateOf<Drafter.Prepared?>(null) }
+    var options by remember { mutableStateOf<List<ThreadStyle>>(emptyList()) }
+    fun styles(): List<ThreadStyle> = if (simThread > 0) {
+        threadStyles(simThread, LessonBook(ctx.applicationContext).read())
+    } else emptyList()
     review?.let { p ->
+        var selected by remember(p) { mutableStateOf<ThreadStyle?>(null) }
         AlertDialog(
             onDismissRequest = { review = null },
             title = { Text("Send this to your PC?") },
@@ -319,15 +328,33 @@ fun AssistBar(contact: String, history: () -> List<Pair<Boolean, String>>, draft
                     Text("To: " + p.destination.model + " at " + p.destination.url, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     p.filterNote?.let { Text(it, fontSize = 12.sp, color = Cyan) }
                     Text("Also sent: your persona text (" + p.personaChars + " characters) and the drafting instructions.", fontSize = 12.sp)
+                    if (options.isNotEmpty()) {
+                        Text("Optional style from this SIM thread", fontWeight = FontWeight.Bold)
+                        Text("Only the guidance below is added. Your usual persona and recent chat still go to the PC.", fontSize = 12.sp)
+                        options.forEach { option ->
+                            TextButton(onClick = { selected = if (selected == option) null else option }) {
+                                Text((if (selected == option) "Remove" else "Use") + " · " + option.profile +
+                                    " (" + option.sources.size + " replies)")
+                            }
+                            Text(option.guidance, fontSize = 12.sp)
+                        }
+                        Text(selected?.let { "Added for this draft: " + it.guidance } ?: "No extra style added.", color = Cyan)
+                    }
                     Text(Drafter.previewText(p), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
+                    val choice = selected
                     review = null
                     busy = true
                     scope.launch {
-                        runCatching { withContext(Dispatchers.IO) { Drafter.send(ctx, p) } }
+                        runCatching {
+                            withContext(Dispatchers.IO) {
+                                val current = if (choice == null) emptyList() else styles()
+                                Drafter.send(ctx, p.withThreadStyle(choice, current))
+                            }
+                        }
                             .onSuccess { onDraft(it.text); info = "Draft ready. Review and edit before sending." + (it.filterNote?.let { n -> " $n" } ?: "") }
                             .onFailure { info = "Draft failed: ${it.message ?: it.javaClass.simpleName}" }
                         busy = false
@@ -343,8 +370,17 @@ fun AssistBar(contact: String, history: () -> List<Pair<Boolean, String>>, draft
         TextButton(enabled = !busy, onClick = {
             busy = true
             scope.launch {
-                runCatching { withContext(Dispatchers.IO) { Drafter.prepare(ctx, contact, history()) } }
-                    .onSuccess { review = it; info = null }
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        val prepared = Drafter.prepare(ctx, contact, history())
+                        prepared to runCatching { styles() }.getOrDefault(emptyList())
+                    }
+                }
+                    .onSuccess { (prepared, available) ->
+                        options = available
+                        review = prepared
+                        info = null
+                    }
                     .onFailure {
                         info = if (it is Drafter.NothingSafeToSend) it.message else "Draft failed: ${it.message ?: it.javaClass.simpleName}"
                     }

@@ -110,6 +110,8 @@ The PC-side persona and voice stack is a separate setup: see [pc/README.md](pc/R
 
 ## Manual
 
+In an existing SIM thread, approve at least two training replies in Teach Mode under one profile. When a pattern appears, tap **Draft reply** and choose that profile in the PC preview. Only the displayed style hints are added for this request. The usual persona and filtered chat still go to your PC if you confirm. Exam lessons are excluded.
+
 How-to: [docs/MANUAL.md](docs/MANUAL.md)
 
 Also: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/BRIDGES.md](docs/BRIDGES.md) · [docs/EDITIONS.md](docs/EDITIONS.md)

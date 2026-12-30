@@ -1,5 +1,10 @@
 # Roadmap — VictorSMS
 
+### Integrated teaching from the SMS thread
+
+- In review — optional style guidance for a single draft from approved replies in the same thread and profile. Verify on a phone.
+- Next — keep correction pairs separate from owner-written lessons, add explicit review for each, and show training and exam readiness before handoff to Night School. Keep model comparison and activation separate from example collection.
+
 Phase plan. Status: **done** = merged with tests · **next** · **queued** · **owner** = needs the
 owner (device, carrier, decision or release). Nothing has been run on a phone yet. Per-feature
 detail lives in `docs/ARCHITECTURE.md`; the cross-repo communications tracker is droidcommand-AI

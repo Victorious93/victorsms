@@ -46,6 +46,8 @@ Handoff: when a ChatGPT draft needs hardening, tests, or review, add it as a Cla
 
 ## Roadmap / Status
 
+- [Certain] Implemented an optional SIM draft style preview using local Teach Mode patterns. Claude follow-up: test switching SIM and alias, cancelling preview and deleting a lesson before confirmation on a phone.
+
 - Night School can compare a candidate with the active LoRA or base on matching held-out examples without changing the selection. Paired phone review is still pending.
 
 - Night School idle scheduling restored for the current trainer and imported-model server. Verify on Ubuntu with a real desktop session before claiming live idle detection.
@@ -80,6 +82,8 @@ Keep this section current: check off or remove items when they ship, and add new
 ## Changelog
 
 - 30 December 2026 (h): PC shim `/v1/draft-chat` now refuses a body over 512 KiB (413), more than 64 messages, and any message that is not exactly `{role, content}` with role system/user/assistant and text content (400), all before any model call and without echoing the text. The phone already sends only that shape; extra fields (tools, images) were forwarded to the model before. `pc/test_draft_chat.py` gains 3 tests (13 total); the 413 check was mutation-checked once. Python tests only, no Ollama, not on a phone. Fleet Guide: no user-visible change. README: no change.
+- 30 December 2026: Added per-draft style guidance and thread isolation checks. Fleet Guide handoff — In an existing SIM thread, approve at least two training replies in Teach Mode under one profile. When a pattern appears, tap **Draft reply** and choose that profile in the PC preview. Only the displayed style hints are added for this request. The usual persona and filtered chat still go to your PC if you confirm. Exam lessons are excluded. Phone verification pending.
+
 - 2026-12-30 — Victorious. Night School can compare a candidate with the active LoRA or base on matching held-out examples without changing the selection.
 
 - 30 December 2026 (g): Tests only: `pc/test_draft_chat.py` gains one test (10 total, no source change). Across a successful draft, a wrong token (401), an unapproved model (403) and a reply from the wrong model (502), the prompt text, the token, a wrong token and the model's reply appear in no log record and not on stdout/stderr. Mutation-checked once (a print of the body makes it fail). Only this process's own output is checked, not uvicorn's access log. No Ollama, not on a phone. Fleet Guide: no user-visible change. README: no change.

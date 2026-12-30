@@ -17,6 +17,7 @@ import com.victorious.sms.assist.LessonBook
 import com.victorious.sms.assist.PersonaStore
 import com.victorious.sms.assist.TeachMode
 import com.victorious.sms.assist.teachable
+import com.victorious.sms.assist.threadStyles
 import com.victorious.sms.sms.SmsMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -46,6 +47,7 @@ internal fun TeachPanel(thread: Long, messages: List<SmsMessage>, mode: TeachMod
     var context by remember(target) { mutableStateOf("") }
     val profile = name.trim()
     val saved = remember(rows, profile) { rows.filter { it.profile == profile } }
+    val draftStyle = remember(thread, saved) { threadStyles(thread, saved).firstOrNull() }
     val fixed = saved.firstOrNull { it.thread == thread }?.split
     var exam by remember(profile, fixed) { mutableStateOf(fixed == "exam") }
     var exportRows by remember { mutableStateOf<List<Lesson>?>(null) }
@@ -159,6 +161,13 @@ internal fun TeachPanel(thread: Long, messages: List<SmsMessage>, mode: TeachMod
                     item {
                         Text("Saved in $profile", style = MaterialTheme.typography.titleMedium)
                         Text("${saved.count { it.split == "train" }} training · ${saved.count { it.split == "exam" }} exam")
+                        if (draftStyle != null) {
+                            Text("Ready for Draft reply in this SIM thread")
+                            Text(draftStyle.guidance)
+                            Text("Choose $profile in the PC preview to use this style once. The active persona stays the same.")
+                        } else if (fixed != "exam") {
+                            Text("Approve at least two training replies here. When a pattern appears, you can use it in Draft reply.")
+                        }
                         if (saved.isNotEmpty()) {
                             Text("Export writes all these examples as readable JSONL. Choose private local storage. A cloud folder may sync them.")
                             OutlinedButton(enabled = !busy && exportRows == null, onClick = {

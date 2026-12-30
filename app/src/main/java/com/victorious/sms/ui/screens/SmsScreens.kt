@@ -344,9 +344,11 @@ fun SmsThreadScreen(threadId: Long, address: String, initialBody: String = "", o
             }
         }
         // Removing AssistBar cancels its scope. A stale result cannot overwrite a manual edit.
-        if (!teach.takeover) androidx.compose.runtime.key(threadId, to) {
+        if (!teach.takeover) androidx.compose.runtime.key(threadId, to, identity) {
             val revision = requestKey
-            AssistBar(to, { msgs.map { it.outgoing to it.body } }, draft, VoiceTarget.Mms { mmsInitial = listOf(it); showMms = true }) {
+            AssistBar(to, { msgs.map { it.outgoing to it.body } }, draft, VoiceTarget.Mms { mmsInitial = listOf(it); showMms = true },
+                simThread = if (identity == com.victorious.sms.twilio.Identity.Sim) threadId else 0L,
+            ) {
                 if (!sending && !teach.takeover && revision == requestKey) { editDraft(it); aiDraft = it }
             }
         }

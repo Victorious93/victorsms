@@ -786,6 +786,8 @@ has no composer, send, training or automatic storage path. Android device testin
 
 ## Live SMS teaching
 
+SIM draft preview can derive optional style phrases from up to 20 eligible approved training replies per profile in the current thread. A second local read checks the chosen source IDs and guidance before dispatch. The additional instructions contain no lesson bodies, situations, IDs or profile labels. Recent history is filtered independently as usual. Device verification pending.
+
 Implemented for existing SIM threads. Device verification pending. SmsThreadScreen
 captures a session UUID and manual draft origin at the owner tap. TeachMode holds
 at most 100 matching receipt IDs in memory and uses the same thread snapshot as
