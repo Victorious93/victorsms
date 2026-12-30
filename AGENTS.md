@@ -116,6 +116,7 @@ Keep this section current: check off or remove items when they ship, and add new
 
 Running dated log. Newest at top. Add an entry every time a feature ships, new code lands, or a PR merges.
 
+- 31 December 2026 (a): Tests only: edge cases of the PC shim `GET /node` (`pc/test_node_edges.py`, 9 tests, fake Ollama and fake torch, no behaviour change). Pins: an error status, non-JSON or wrongly shaped Ollama answer means unreachable (never a 500), rows without a text name are ignored, `:latest` matches only a bare model name, an invalid or blank embed model name turns embeddings off, a broken torch reports GPU unchecked without leaking its error, and the node name is cleaned and capped at 64. One deliberate break (cap 64 to 65) was caught. Not run against a real Ollama; not on a phone. Run it on its own (`cd pc && python3 -m pytest test_node_edges.py`): test files in `pc/` set their own environment at import, so one combined pytest run of several of them already fails. Fleet Guide: no user-visible change. README: no change.
 - 2026-12-27 — Victorious: merged the earlier separate agent files (Claude tasks, ChatGPT tasks, and the shared handoff log) into this single AGENTS.md. The earlier handoff notes are kept below.
 
 ### Earlier handoff notes (from the former shared handoff log)
