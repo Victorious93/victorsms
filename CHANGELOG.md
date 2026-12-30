@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Tests (model comparison edge cases, 30 December 2026)
+
+- `pc/persona/test_advisor_edges.py` (13 tests, fake metrics and answers, no torch, no behaviour change): incomplete or part-rated comparisons never recommend, rating and budget blockers, review quit and re-ask, bad names refused before any model runs, no prompts, answers or paths in the report. Not run with real models; not on a phone.
+
 ### Tests (PC draft endpoint adapter path, 29 December 2026)
 
 - `pc/persona/test_adapter_path.py` (12 tests): the `persona:` adapter path of `POST /v1/draft-chat` with fake torch and peft. Only the current adapter can be called; a switch to an imported model and back loads fresh with no text crossing over; a selection change mid-draft returns no text; empty output and an over-long prompt are refused; errors do not echo the request. No behaviour change; real adapter generation is not covered here.
