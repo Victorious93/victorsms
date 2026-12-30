@@ -152,3 +152,44 @@ def test_non_finite_numbers_are_refused(monkeypatch):
         return httpx.Response(200, content=b'{"embeddings": [[NaN, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1]]}', headers={"content-type": "application/json"})
     monkeypatch.setattr(httpx.AsyncClient, "post", post)
     assert c.post("/embed", headers=AUTH, json={"texts": ["a"]}).status_code == 502
+
+
+def test_limits_are_inclusive_and_a_full_request_is_accepted(monkeypatch):
+    enable(monkeypatch)
+    monkeypatch.setattr(httpx.AsyncClient, "get", tags("nomic-embed-text"))
+    # 32 texts is the most allowed; 20 x 2000 chars = 40000 is exactly the total limit.
+    monkeypatch.setattr(httpx.AsyncClient, "post", embed_reply([[0.1] * 8] * 32))
+    assert c.post("/embed", headers=AUTH, json={"texts": ["a"] * 32}).status_code == 200
+    monkeypatch.setattr(httpx.AsyncClient, "post", embed_reply([[0.1] * 8] * 20))
+    assert c.post("/embed", headers=AUTH, json={"texts": ["y" * 2000] * 20}).status_code == 200
+    monkeypatch.setattr(httpx.AsyncClient, "post", embed_reply([[0.1] * 8]))
+    assert c.post("/embed", headers=AUTH, json={"texts": ["x" * 2000]}).status_code == 200
+
+
+def test_vector_length_limits_are_inclusive(monkeypatch):
+    enable(monkeypatch)
+    monkeypatch.setattr(httpx.AsyncClient, "get", tags("nomic-embed-text"))
+    monkeypatch.setattr(httpx.AsyncClient, "post", embed_reply([[0.1] * 4096]))
+    assert c.post("/embed", headers=AUTH, json={"texts": ["a"]}).status_code == 200
+    monkeypatch.setattr(httpx.AsyncClient, "post", embed_reply([[0.1] * 4097]))
+    assert c.post("/embed", headers=AUTH, json={"texts": ["a"]}).status_code == 502
+    monkeypatch.setattr(httpx.AsyncClient, "post", embed_reply([[0.1] * 7]))
+    assert c.post("/embed", headers=AUTH, json={"texts": ["a"]}).status_code == 502
+
+
+def test_unreadable_ollama_answers_are_502_and_never_echo_the_text(monkeypatch):
+    enable(monkeypatch)
+    monkeypatch.setattr(httpx.AsyncClient, "get", tags("nomic-embed-text"))
+    answers = [
+        httpx.Response(200, content=b"<html>" + SECRET.encode() + b"</html>"),   # not JSON
+        httpx.Response(200, json={"other": []}),                                  # no embeddings key
+        httpx.Response(200, json=[1, 2, 3]),                                      # not an object
+        httpx.Response(200, json={"embeddings": None}),
+    ]
+    for answer in answers:
+        async def post(self, url, json=None, _a=answer, **kw):
+            return _a
+        monkeypatch.setattr(httpx.AsyncClient, "post", post)
+        r = c.post("/embed", headers=AUTH, json={"texts": [SECRET]})
+        assert r.status_code == 502, answer.content[:30]
+        assert SECRET not in r.text
