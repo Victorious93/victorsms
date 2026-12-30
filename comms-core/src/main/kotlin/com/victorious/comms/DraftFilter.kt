@@ -11,13 +11,15 @@ package com.victorious.comms
  * The checks are pattern-based and err toward leaving a message out. They cannot recognise every secret. Since
  * 25 December 2026 a code written in number words ("four eight two nine") next to a code word, and a password-looking
  * value given with a short label such as "pw", "pass", "login" or "wifi", are left out too. A password with no label
- * and no recognisable shape is still not caught.
+ * and no recognisable shape is still not caught. Since 30 December 2026 a government ID number is left out too: a label
+ * such as "SSN" or "passport number" with digits next to it, or the shape of a US social security number (123-45-6789).
  */
 object DraftFilter {
     enum class Reason(val plain: String) {
         CODE("a verification code"),
         CREDENTIAL("a password or key"),
         PAYMENT("payment details"),
+        IDENTITY("an ID number"),
     }
 
     /** [lines] are (owner wrote it, text) as given; [heldBack] counts lines left out by reason; [masked] counts identifiers masked. */
@@ -45,6 +47,14 @@ object DraftFilter {
     private val bankWords = Regex("(?i)\\b(account (number|no\\.?)|acct\\.? ?(no\\.?|#)|routing (number|no\\.?)|sort code|iban|swift|bic)\\b")
     private val ibanCandidate = Regex("\\b[A-Z]{2}\\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\\b")
     private val someDigits = Regex("\\d{3,}")
+
+    /** A label for a government ID number. With digits next to it the line is left out; the label alone is ordinary talk. */
+    private val idWords = Regex(
+        "(?i)\\b(ssn|social security (number|no\\.?)|social insurance number|national insurance number|passport (number|no\\.?)|driver'?s? licen[cs]e (number|no\\.?)|tax id(entification)? number)\\b",
+    )
+
+    /** The shape of a US social security number, 123-45-6789, without the never-issued 000, 666, 9xx, 00 and 0000 blocks. */
+    private val ssnShape = Regex("(?<!\\d)(?!000|666|9\\d\\d)\\d{3}-(?!00)\\d{2}-(?!0000)\\d{4}(?![\\d-])")
     /**
      * "Bearer <token>" (an Authorization header or a pasted one). The word "bearer" alone is ordinary English ("the bearer of
      * this letter"), so it counts only when what follows looks like a token: 16+ token characters with at least one digit, or
@@ -95,6 +105,8 @@ object DraftFilter {
         if (cardSecurity.containsMatchIn(text) && someDigits.containsMatchIn(text)) return Reason.PAYMENT
         if (bankWords.containsMatchIn(text) && someDigits.containsMatchIn(text)) return Reason.PAYMENT
         if (ibanCandidate.findAll(text).any { iban(it.value.replace(" ", "")) }) return Reason.PAYMENT
+        if (idWords.containsMatchIn(text) && someDigits.containsMatchIn(text)) return Reason.IDENTITY
+        if (ssnShape.containsMatchIn(text)) return Reason.IDENTITY
         if (codeWords.containsMatchIn(text)) {
             val joined = spacedDigits.replace(text) { m -> m.value.filter(Char::isDigit) }
             if (codeToken.containsMatchIn(joined)) return Reason.CODE
