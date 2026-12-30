@@ -186,6 +186,21 @@ DRAFT_MODELS = frozenset(
 )
 
 
+# Size and shape of a draft request. The phone sends only {"role","content"} text pairs.
+MAX_DRAFT_BODY = 512 * 1024
+MAX_DRAFT_MESSAGES = 64
+DRAFT_ROLES = frozenset({"system", "user", "assistant"})
+
+
+def draft_messages_ok(messages) -> bool:
+    if len(messages) > MAX_DRAFT_MESSAGES:
+        return False
+    return all(
+        isinstance(m, dict) and set(m) == {"role", "content"} and isinstance(m["role"], str) and m["role"] in DRAFT_ROLES and isinstance(m["content"], str)
+        for m in messages
+    )
+
+
 async def installed_draft_models() -> list[str]:
     try:
         async with httpx.AsyncClient(timeout=5, trust_env=False) as client:
@@ -207,11 +222,16 @@ async def draft_models():
 
 @app.post("/v1/draft-chat", dependencies=[Depends(require_auth)])
 async def draft_chat(request: Request):
+    raw = await request.body()
+    if len(raw) > MAX_DRAFT_BODY:
+        raise HTTPException(413, "Request too large")
     try:
-        body = await request.json()
+        body = json.loads(raw)
     except ValueError:
         raise HTTPException(400, "Invalid JSON")
     if not isinstance(body, dict) or not isinstance(body.get("messages"), list):
+        raise HTTPException(400, "Messages required")
+    if not draft_messages_ok(body["messages"]):
         raise HTTPException(400, "Messages required")
     name = body.get("model")
     if not isinstance(name, str) or name not in DRAFT_MODELS:
