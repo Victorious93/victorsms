@@ -187,3 +187,47 @@ def test_practice_requires_confirmation(tmp_path, monkeypatch):
     assert school.practice(args)["saved"]
     row = json.loads(args.data.read_text())
     assert row["reply"] == "my answer" and row["context"] == "free on day 0"
+
+
+def test_compare_reloads_both_versions_without_changing_selection(tmp_path):
+    base = tmp_path / "base"
+    tiny(base)
+    args = SimpleNamespace(base=base, data=write(tmp_path / "pairs", examples()),
+                           device="cpu", epochs=3, command="promote", reviewed=True)
+    first = school.fit(args, tmp_path)
+    args.version = first["version"]
+    initial = school.compare(tmp_path, args)
+    assert initial["active"] == "base"
+    assert initial["active_loss"] == pytest.approx(first["base_loss"])
+    assert initial["candidate_loss"] == pytest.approx(first["adapter_loss"])
+    assert not (tmp_path / "selection.json").exists()
+    school.select(tmp_path, args)
+    pointer = tmp_path / "selection.json"
+    original = pointer.read_bytes()
+    with pytest.raises(ValueError, match="Already active"):
+        school.compare(tmp_path, args)
+
+    args.epochs = 1
+    second = school.fit(args, tmp_path)
+    args.version = second["version"]
+    write(args.data, examples()[::-1])
+    result = school.compare(tmp_path, args)
+    assert result["active"] == first["version"] and result["candidate"] == second["version"]
+    assert result["active_loss"] == pytest.approx(first["adapter_loss"])
+    assert result["candidate_loss"] == pytest.approx(second["adapter_loss"])
+    assert result["active_wins"] + result["candidate_wins"] + result["ties"] == result["exam"] == 2
+    assert "free on day" not in json.dumps(result)
+    assert pointer.read_bytes() == original
+
+    changed = examples()
+    changed[-1]["reply"] = "different reply"
+    write(args.data, changed)
+    with pytest.raises(ValueError, match="held-out exam"):
+        school.compare(tmp_path, args)
+    write(args.data, examples())
+    report = tmp_path / first["version"] / "report.json"
+    first.pop("exam_id")
+    report.write_text(json.dumps(first))
+    with pytest.raises(ValueError, match="held-out exam"):
+        school.compare(tmp_path, args)
+    assert pointer.read_bytes() == original
