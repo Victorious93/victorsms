@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Tests (PC draft endpoint adapter path, 29 December 2026)
+
+- `pc/persona/test_adapter_path.py` (12 tests): the `persona:` adapter path of `POST /v1/draft-chat` with fake torch and peft. Only the current adapter can be called; a switch to an imported model and back loads fresh with no text crossing over; a selection change mid-draft returns no text; empty output and an over-long prompt are refused; errors do not echo the request. No behaviour change; real adapter generation is not covered here.
+
 ### PC model advisor
 
 - Shortlist registered models by task and memory without loading them. Compare your own imports on fictional texts, see the deciding factor and keep incomplete results out of recommendations.
