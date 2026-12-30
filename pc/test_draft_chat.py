@@ -179,3 +179,25 @@ def test_the_installed_list_failing_fails_closed(monkeypatch):
         assert c.get("/v1/draft-models", headers=AUTH).status_code == 502
         assert c.post("/v1/draft-chat", headers=AUTH, json={"model": "chosen", "messages": MESSAGES}).status_code == 502
     assert calls == []
+
+
+def test_nothing_the_endpoint_handles_is_written_to_logs_or_the_console(monkeypatch, caplog, capsys):
+    """Prompt text, the token and the model's reply must not show up in any log record or on stdout/stderr, on the
+    success path and on every refusal path. (Only what this process writes is checked, not uvicorn's access log.)"""
+    import logging
+    caplog.set_level(logging.DEBUG)
+    prompt = [{"role": "user", "content": "PROMPT-MARKER-4471"}]
+    secrets = ["PROMPT-MARKER-4471", TOKEN, "REPLY-MARKER-8802", "bad-token-" + "x" * 33]
+
+    fake_ollama(monkeypatch, reply=httpx.Response(200, json={"model": "chosen", "message": {"content": "REPLY-MARKER-8802"}}))
+    assert c.post("/v1/draft-chat", headers=AUTH, json={"model": "chosen", "messages": prompt}).status_code == 200
+    assert c.post("/v1/draft-chat", headers={"Authorization": "Bearer " + secrets[3]},
+                  json={"model": "chosen", "messages": prompt}).status_code == 401
+    assert c.post("/v1/draft-chat", headers=AUTH, json={"model": "unapproved", "messages": prompt}).status_code == 403
+    fake_ollama(monkeypatch, reply=httpx.Response(200, json={"model": "other", "message": {"content": "REPLY-MARKER-8802"}}))
+    assert c.post("/v1/draft-chat", headers=AUTH, json={"model": "chosen", "messages": prompt}).status_code == 502
+
+    out = capsys.readouterr()
+    seen = caplog.text + out.out + out.err
+    for s in secrets:
+        assert s not in seen
