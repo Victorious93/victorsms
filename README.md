@@ -111,6 +111,8 @@ The PC-side persona and voice stack is a separate setup: see [pc/README.md](pc/R
 
 ## Manual
 
+Open Settings → Teach Mode progress to check each profile. Use separate SIM threads for training and exam replies. Review a profile with both sets before exporting readable JSONL to private storage. Droidcommand can open this screen without receiving any examples or counts.
+
 In an existing SIM thread, approve at least two training replies in Teach Mode under one profile. When a pattern appears, tap **Draft reply** and choose that profile in the PC preview. Only the displayed style hints are added for this request. The usual persona and filtered chat still go to your PC if you confirm. Exam lessons are excluded.
 
 How-to: [docs/MANUAL.md](docs/MANUAL.md)

@@ -257,6 +257,10 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="com.victorious.sms.action.TEACH_PROGRESS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
             <!-- Import Center share target: conversation exports (WhatsApp "Export chat" shares text/plain). The file is
                  only read after the owner reviews a preview; nothing is saved until they confirm. -->
             <intent-filter>
