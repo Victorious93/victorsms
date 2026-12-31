@@ -97,6 +97,10 @@ class MainActivity : ComponentActivity() {
                                 else -> "welcome"
                             }
                             nav.navigate(start) { popUpTo("splash") { inclusive = true } }
+                            if (intent?.action == "com.victorious.sms.action.TEACH_PROGRESS") {
+                                if (start == "rooms") nav.navigate("teaching_progress")
+                                return@SplashScreen
+                            }
                             val alertAcc = intent?.getStringExtra(EXTRA_OPEN_ROOM_ACCOUNT)
                             val alertRoom = intent?.getStringExtra(EXTRA_OPEN_ROOM_ID)
                             if (ok && !alertAcc.isNullOrBlank() && !alertRoom.isNullOrBlank()) {
@@ -157,6 +161,7 @@ class MainActivity : ComponentActivity() {
                                 "Spam folder" to { nav.navigate("spam") },
                                 "Caller lookup" to { nav.navigate("lookup") },
                                 "Twilio alias number" to { nav.navigate("twilio") },
+                                "Teach Mode progress" to { nav.navigate("teaching_progress") },
                                 "Assistant & persona" to { nav.navigate("assistant") },
                                 "SMS remote-command trigger" to { nav.navigate("sms_trigger") },
                                 "Phone (keypad + recents)" to {
@@ -224,6 +229,9 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     composable("sms_trigger") { com.victorious.sms.ui.screens.SmsTriggerScreen { nav.popBackStack() } }
+                    composable("teaching_progress") {
+                        if (!locked.value) com.victorious.sms.ui.screens.TeachingProgress { nav.popBackStack() }
+                    }
                     composable("assistant") { com.victorious.sms.ui.screens.AssistantSettingsScreen { nav.popBackStack() } }
                     composable("twilio") { com.victorious.sms.ui.screens.TwilioScreen { nav.popBackStack() } }
                     composable("lookup") { com.victorious.sms.ui.screens.LookupSettingsScreen { nav.popBackStack() } }

@@ -46,6 +46,8 @@ Handoff: when a ChatGPT draft needs hardening, tests, or review, add it as a Cla
 
 ## Roadmap / Status
 
+- [Certain] Teach Mode progress handoff implemented. Verify first launch, locked state, missing app and manual export on a phone.
+
 - [Certain] Implemented an optional SIM draft style preview using local Teach Mode patterns. Claude follow-up: test switching SIM and alias, cancelling preview and deleting a lesson before confirmation on a phone.
 
 - Night School can compare a candidate with the active LoRA or base on matching held-out examples without changing the selection. Paired phone review is still pending.
@@ -80,6 +82,8 @@ See `ROADMAP.md` in this repo for the full roadmap. Re-check the default branch 
 Keep this section current: check off or remove items when they ship, and add new ones as they come up.
 
 ## Changelog
+
+- 31 December 2026 · Victorious · Fleet Guide handoff — Open Settings → Teach Mode progress to check each profile. Use separate SIM threads for training and exam replies. Review a profile with both sets before exporting readable JSONL to private storage. Droidcommand can open this screen without receiving any examples or counts.
 
 - 30 December 2026 (h): PC shim `/v1/draft-chat` now refuses a body over 512 KiB (413), more than 64 messages, and any message that is not exactly `{role, content}` with role system/user/assistant and text content (400), all before any model call and without echoing the text. The phone already sends only that shape; extra fields (tools, images) were forwarded to the model before. `pc/test_draft_chat.py` gains 3 tests (13 total); the 413 check was mutation-checked once. Python tests only, no Ollama, not on a phone. Fleet Guide: no user-visible change. README: no change.
 - 30 December 2026: Added per-draft style guidance and thread isolation checks. Fleet Guide handoff — In an existing SIM thread, approve at least two training replies in Teach Mode under one profile. When a pattern appears, tap **Draft reply** and choose that profile in the PC preview. Only the displayed style hints are added for this request. The usual persona and filtered chat still go to your PC if you confirm. Exam lessons are excluded. Phone verification pending.

@@ -1,5 +1,7 @@
 # VictorSMS User Manual
 
+Open Settings → Teach Mode progress to check each profile. Use separate SIM threads for training and exam replies. Review a profile with both sets before exporting readable JSONL to private storage. Droidcommand can open this screen without receiving any examples or counts.
+
 For optional local model training, see [PC persona training](../pc/persona/README.md). The phone's persona examples stay separate from the reviewed PC dataset.
 
 > Current state: **v0.1.0 dev**. Matrix login, multiple accounts, room list, timeline + send,

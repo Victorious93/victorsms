@@ -786,6 +786,8 @@ has no composer, send, training or automatic storage path. Android device testin
 
 ## Live SMS teaching
 
+The package-scoped TEACH_PROGRESS action opens the same local progress screen as Settings via MainActivity. Setup and lock remain in effect. No result is returned. The owner can expand approved examples and use the document picker. Export rechecks the profile snapshot. The PC remains responsible for full validation.
+
 SIM draft preview can derive optional style phrases from up to 20 eligible approved training replies per profile in the current thread. A second local read checks the chosen source IDs and guidance before dispatch. The additional instructions contain no lesson bodies, situations, IDs or profile labels. Recent history is filtered independently as usual. Device verification pending.
 
 Implemented for existing SIM threads. Device verification pending. SmsThreadScreen

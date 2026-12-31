@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Teach Mode progress lists approved counts by profile and opens review before manual export. Optional Droidcommand entry point.
+
 - Optional writing style in the SIM draft preview, derived on the phone from approved training replies in that thread. No global change.
 
 ### Tests (PC /embed edge cases, 30 December 2026)
